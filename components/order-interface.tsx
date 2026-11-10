@@ -230,7 +230,28 @@ export default function OrderInterface({
       now.setHours(8, 30, 0, 0)
     }
 
-    return now.toISOString().slice(0, 16) // Format: YYYY-MM-DDTHH:MM
+    const allowedDate = getAllowedDecemberDate(now, 1)
+    allowedDate.setHours(now.getHours(), now.getMinutes(), 0, 0)
+    return formatLocalDate(allowedDate).slice(0, 16) // Format: YYYY-MM-DDTHH:MM
+  }
+
+  const allowedPickupDays = [23, 24, 30, 31]
+
+  const getAllowedDecemberDate = (sourceDate = new Date(), direction = 1) => {
+    const date = new Date(sourceDate)
+    const year = date.getFullYear()
+    const candidates = allowedPickupDays.map((day) => new Date(year, 11, day))
+    const reference = new Date(date)
+    reference.setHours(0, 0, 0, 0)
+
+    if (date.getMonth() !== 11) {
+      return direction >= 0 ? candidates[0] : candidates[candidates.length - 1]
+    }
+
+    const matching = candidates.find((candidate) =>
+      direction >= 0 ? candidate >= reference : candidate <= reference,
+    )
+    return matching || (direction >= 0 ? new Date(year + 1, 11, 23) : new Date(year - 1, 11, 31))
   }
 
   const calculateDefaultPickupTime = () => {
@@ -257,7 +278,9 @@ export default function OrderInterface({
       now.setHours(8, 30, 0, 0)
     }
 
-    return now.toISOString().slice(0, 16) // Format: YYYY-MM-DDTHH:MM
+    const allowedDate = getAllowedDecemberDate(now, 1)
+    allowedDate.setHours(now.getHours(), now.getMinutes(), 0, 0)
+    return formatLocalDate(allowedDate).slice(0, 16) // Format: YYYY-MM-DDTHH:MM
   }
 
   const validatePickupTime = (dateTimeString: string): { valid: boolean; message?: string } => {
@@ -273,9 +296,10 @@ export default function OrderInterface({
       parsedDate.getFullYear() !== year ||
       parsedDate.getMonth() !== month - 1 ||
       parsedDate.getDate() !== day ||
+      month !== 12 ||
       ![23, 24, 30, 31].includes(day)
     ) {
-      return { valid: false, message: "Solo se pueden retirar pedidos los días 23, 24, 30 y 31 de cada mes válido." }
+      return { valid: false, message: "Solo se pueden retirar pedidos los días 23, 24, 30 y 31 de diciembre." }
     }
 
     // Extraer la parte de tiempo del string ISO (formato: "2025-10-16T08:18")
@@ -2465,7 +2489,7 @@ export default function OrderInterface({
                                           : new Date()
                                         const newDate = new Date(currentDate)
                                         newDate.setDate(newDate.getDate() + 1)
-                                        const dateStr = formatLocalDate(newDate).split("T")[0]
+                                        const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                         const timeValue = customer?.fechaEnvio
                                           ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                           : "11:00"
@@ -2494,7 +2518,7 @@ export default function OrderInterface({
                                         const today = new Date()
                                         today.setHours(0, 0, 0, 0)
                                         if (newDate >= today) {
-                                          const dateStr = formatLocalDate(newDate).split("T")[0]
+                                          const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                           const timeValue = customer?.fechaEnvio
                                             ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                             : "11:00"
@@ -2522,7 +2546,7 @@ export default function OrderInterface({
                                           : new Date()
                                         const newDate = new Date(currentDate)
                                         newDate.setMonth(newDate.getMonth() + 1)
-                                        const dateStr = formatLocalDate(newDate).split("T")[0]
+                                        const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                         const timeValue = customer?.fechaEnvio
                                           ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                           : "11:00"
@@ -2553,7 +2577,7 @@ export default function OrderInterface({
                                         const today = new Date()
                                         today.setHours(0, 0, 0, 0)
                                         if (newDate >= today) {
-                                          const dateStr = formatLocalDate(newDate).split("T")[0]
+                                          const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                           const timeValue = customer?.fechaEnvio
                                             ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                             : "11:00"
@@ -2581,7 +2605,7 @@ export default function OrderInterface({
                                           : new Date()
                                         const newDate = new Date(currentDate)
                                         newDate.setFullYear(newDate.getFullYear() + 1)
-                                        const dateStr = formatLocalDate(newDate).split("T")[0]
+                                        const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                         const timeValue = customer?.fechaEnvio
                                           ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                           : "11:00"
@@ -2610,7 +2634,7 @@ export default function OrderInterface({
                                         const today = new Date()
                                         today.setHours(0, 0, 0, 0)
                                         if (newDate >= today) {
-                                          const dateStr = formatLocalDate(newDate).split("T")[0]
+                                          const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                           const timeValue = customer?.fechaEnvio
                                             ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                             : "11:00"
@@ -2647,7 +2671,7 @@ export default function OrderInterface({
 
                                         const dateStr = customer?.fechaEnvio
                                           ? customer.fechaEnvio.split("T")[0]
-                                          : formatLocalDate(new Date()).split("T")[0]
+                                          : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
                                         setCustomer({
                                           ...customer,
                                           fechaEnvio: `${dateStr}T${newHours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`,
@@ -2674,7 +2698,7 @@ export default function OrderInterface({
 
                                         const dateStr = customer?.fechaEnvio
                                           ? customer.fechaEnvio.split("T")[0]
-                                          : formatLocalDate(new Date()).split("T")[0]
+                                          : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
                                         setCustomer({
                                           ...customer,
                                           fechaEnvio: `${dateStr}T${newHours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`,
@@ -2715,7 +2739,7 @@ export default function OrderInterface({
 
                                         const dateStr = customer?.fechaEnvio
                                           ? customer.fechaEnvio.split("T")[0]
-                                          : formatLocalDate(new Date()).split("T")[0]
+                                          : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
                                         setCustomer({
                                           ...customer,
                                           fechaEnvio: `${dateStr}T${hours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`,
@@ -2755,7 +2779,7 @@ export default function OrderInterface({
 
                                         const dateStr = customer?.fechaEnvio
                                           ? customer.fechaEnvio.split("T")[0]
-                                          : formatLocalDate(new Date()).split("T")[0]
+                                          : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
                                         setCustomer({
                                           ...customer,
                                           fechaEnvio: `${dateStr}T${hours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`,
@@ -2788,7 +2812,7 @@ export default function OrderInterface({
                                           : new Date()
                                         const newDate = new Date(currentDate)
                                         newDate.setDate(newDate.getDate() + 1)
-                                        const dateStr = formatLocalDate(newDate).split("T")[0]
+                                        const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                         const timeValue = customer?.fechaRetiro
                                           ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                           : "08:30"
@@ -2817,7 +2841,7 @@ export default function OrderInterface({
                                         const today = new Date()
                                         today.setHours(0, 0, 0, 0)
                                         if (newDate >= today) {
-                                          const dateStr = formatLocalDate(newDate).split("T")[0]
+                                          const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                           const timeValue = customer?.fechaRetiro
                                             ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                             : "08:30"
@@ -2844,7 +2868,7 @@ export default function OrderInterface({
                                           : new Date()
                                         const newDate = new Date(currentDate)
                                         newDate.setMonth(newDate.getMonth() + 1)
-                                        const dateStr = formatLocalDate(newDate).split("T")[0]
+                                        const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                         const timeValue = customer?.fechaRetiro
                                           ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                           : "08:30"
@@ -2875,7 +2899,7 @@ export default function OrderInterface({
                                         const today = new Date()
                                         today.setHours(0, 0, 0, 0)
                                         if (newDate >= today) {
-                                          const dateStr = formatLocalDate(newDate).split("T")[0]
+                                          const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                           const timeValue = customer?.fechaRetiro
                                             ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                             : "08:30"
@@ -2902,7 +2926,7 @@ export default function OrderInterface({
                                           : new Date()
                                         const newDate = new Date(currentDate)
                                         newDate.setFullYear(newDate.getFullYear() + 1)
-                                        const dateStr = formatLocalDate(newDate).split("T")[0]
+                                        const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                         const timeValue = customer?.fechaRetiro
                                           ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                           : "08:30"
@@ -2931,7 +2955,7 @@ export default function OrderInterface({
                                         const today = new Date()
                                         today.setHours(0, 0, 0, 0)
                                         if (newDate >= today) {
-                                          const dateStr = formatLocalDate(newDate).split("T")[0]
+                                          const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                           const timeValue = customer?.fechaRetiro
                                             ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                             : "08:30"
@@ -3566,6 +3590,20 @@ export default function OrderInterface({
                   <CardTitle>Datos del Cliente</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                        <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+                          <label htmlFor="seller-number" className="mb-1 block text-sm font-semibold text-red-900">
+                            NÚMERO DE VENDEDOR <span aria-hidden="true">*</span>
+                          </label>
+                          <input
+                            id="seller-number"
+                            value={sellerNumber}
+                            onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 10))}
+                            inputMode="numeric"
+                            required
+                            className="h-10 w-full rounded-md border border-red-300 bg-white px-3 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
+                            placeholder="Ingrese el número de vendedor"
+                          />
+                        </div>
                   <div className="space-y-3">
                     <label className="text-sm font-medium text-foreground">Buscar Cliente (Teléfono o Nombre)</label>
                     <div className="relative">
@@ -3786,7 +3824,7 @@ export default function OrderInterface({
                                       : new Date()
                                     const newDate = new Date(currentDate)
                                     newDate.setDate(newDate.getDate() + 1)
-                                    const dateStr = formatLocalDate(newDate).split("T")[0]
+                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                     const timeValue = customer?.fechaEnvio
                                       ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                       : "11:00"
@@ -3815,7 +3853,7 @@ export default function OrderInterface({
                                     const today = new Date()
                                     today.setHours(0, 0, 0, 0)
                                     if (newDate >= today) {
-                                      const dateStr = formatLocalDate(newDate).split("T")[0]
+                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                       const timeValue = customer?.fechaEnvio
                                         ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                         : "11:00"
@@ -3843,7 +3881,7 @@ export default function OrderInterface({
                                       : new Date()
                                     const newDate = new Date(currentDate)
                                     newDate.setMonth(newDate.getMonth() + 1)
-                                    const dateStr = formatLocalDate(newDate).split("T")[0]
+                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                     const timeValue = customer?.fechaEnvio
                                       ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                       : "11:00"
@@ -3872,7 +3910,7 @@ export default function OrderInterface({
                                     const today = new Date()
                                     today.setHours(0, 0, 0, 0)
                                     if (newDate >= today) {
-                                      const dateStr = formatLocalDate(newDate).split("T")[0]
+                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                       const timeValue = customer?.fechaEnvio
                                         ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                         : "11:00"
@@ -3900,7 +3938,7 @@ export default function OrderInterface({
                                       : new Date()
                                     const newDate = new Date(currentDate)
                                     newDate.setFullYear(newDate.getFullYear() + 1)
-                                    const dateStr = formatLocalDate(newDate).split("T")[0]
+                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                     const timeValue = customer?.fechaEnvio
                                       ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                       : "11:00"
@@ -3929,7 +3967,7 @@ export default function OrderInterface({
                                     const today = new Date()
                                     today.setHours(0, 0, 0, 0)
                                     if (newDate >= today) {
-                                      const dateStr = formatLocalDate(newDate).split("T")[0]
+                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                       const timeValue = customer?.fechaEnvio
                                         ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
                                         : "11:00"
@@ -3965,7 +4003,7 @@ export default function OrderInterface({
 
                                     const dateStr = customer?.fechaEnvio
                                       ? customer.fechaEnvio.split("T")[0]
-                                      : formatLocalDate(new Date()).split("T")[0]
+                                      : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
                                     setCustomer({
                                       ...customer,
                                       fechaEnvio: `${dateStr}T${newHours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`,
@@ -3991,7 +4029,7 @@ export default function OrderInterface({
 
                                     const dateStr = customer?.fechaEnvio
                                       ? customer.fechaEnvio.split("T")[0]
-                                      : formatLocalDate(new Date()).split("T")[0]
+                                      : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
                                     setCustomer({
                                       ...customer,
                                       fechaEnvio: `${dateStr}T${newHours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`,
@@ -4026,7 +4064,7 @@ export default function OrderInterface({
 
                                     const dateStr = customer?.fechaEnvio
                                       ? customer.fechaEnvio.split("T")[0]
-                                      : formatLocalDate(new Date()).split("T")[0]
+                                      : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
                                     setCustomer({
                                       ...customer,
                                       fechaEnvio: `${dateStr}T${hours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`,
@@ -4060,7 +4098,7 @@ export default function OrderInterface({
 
                                     const dateStr = customer?.fechaEnvio
                                       ? customer.fechaEnvio.split("T")[0]
-                                      : formatLocalDate(new Date()).split("T")[0]
+                                      : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
                                     setCustomer({
                                       ...customer,
                                       fechaEnvio: `${dateStr}T${hours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`,
@@ -4095,7 +4133,7 @@ export default function OrderInterface({
                                       : new Date()
                                     const newDate = new Date(currentDate)
                                     newDate.setDate(newDate.getDate() + 1)
-                                    const dateStr = formatLocalDate(newDate).split("T")[0]
+                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                     const timeValue = customer?.fechaRetiro
                                       ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                       : "08:30"
@@ -4124,7 +4162,7 @@ export default function OrderInterface({
                                     const today = new Date()
                                     today.setHours(0, 0, 0, 0)
                                     if (newDate >= today) {
-                                      const dateStr = formatLocalDate(newDate).split("T")[0]
+                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                       const timeValue = customer?.fechaRetiro
                                         ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                         : "08:30"
@@ -4151,7 +4189,7 @@ export default function OrderInterface({
                                       : new Date()
                                     const newDate = new Date(currentDate)
                                     newDate.setMonth(newDate.getMonth() + 1)
-                                    const dateStr = formatLocalDate(newDate).split("T")[0]
+                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                     const timeValue = customer?.fechaRetiro
                                       ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                       : "08:30"
@@ -4180,7 +4218,7 @@ export default function OrderInterface({
                                     const today = new Date()
                                     today.setHours(0, 0, 0, 0)
                                     if (newDate >= today) {
-                                      const dateStr = formatLocalDate(newDate).split("T")[0]
+                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                       const timeValue = customer?.fechaRetiro
                                         ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                         : "08:30"
@@ -4207,7 +4245,7 @@ export default function OrderInterface({
                                       : new Date()
                                     const newDate = new Date(currentDate)
                                     newDate.setFullYear(newDate.getFullYear() + 1)
-                                    const dateStr = formatLocalDate(newDate).split("T")[0]
+                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                     const timeValue = customer?.fechaRetiro
                                       ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                       : "08:30"
@@ -4236,7 +4274,7 @@ export default function OrderInterface({
                                     const today = new Date()
                                     today.setHours(0, 0, 0, 0)
                                     if (newDate >= today) {
-                                      const dateStr = formatLocalDate(newDate).split("T")[0]
+                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
                                       const timeValue = customer?.fechaRetiro
                                         ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
                                         : "08:30"

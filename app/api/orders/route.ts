@@ -201,7 +201,7 @@ export async function POST(request: Request) {
     const [year, month, day] = (datePart || "").split("-").map(Number)
     const parsedDate = new Date(year, month - 1, day)
     const validCalendarDate = year && month && day && parsedDate.getFullYear() === year && parsedDate.getMonth() === month - 1 && parsedDate.getDate() === day
-    if (!validCalendarDate || ![23, 24, 30, 31].includes(day)) {
+    if (!validCalendarDate || month !== 12 || ![23, 24, 30, 31].includes(day)) {
       return NextResponse.json({ error: "La fecha debe ser un día válido: 23, 24, 30 o 31." }, { status: 400 })
     }
     if (!timePart || !/^([01]\\d|2[0-3]):[0-5]\\d/.test(timePart)) {
