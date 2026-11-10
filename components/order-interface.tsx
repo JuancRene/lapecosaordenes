@@ -1085,7 +1085,21 @@ export default function OrderInterface({
       errors.tipoEntrega = "Seleccione tipo de entrega"
     }
 
+    if (customer?.tipoEntrega === "retiro") {
+      if (!customer.fechaRetiro) {
+        errors.fechaRetiro = "Fecha y hora de retiro requeridas"
+      } else {
+        const pickupValidation = validatePickupTime(customer.fechaRetiro)
+        if (!pickupValidation.valid) {
+          errors.fechaRetiro = pickupValidation.message
+        }
+      }
+    }
+
     if (customer?.tipoEntrega === "envio") {
+      if (!customer.fechaEnvio) {
+        errors.fechaEnvio = "Fecha y hora de envío requeridas"
+      }
       if (!customer.calle?.trim()) {
         errors.calle = "Calle requerida para envío"
       }
@@ -1877,7 +1891,11 @@ export default function OrderInterface({
     }
 
     // Validar fecha y horario según el tipo de entrega antes de guardar
-    if (customer?.tipoEntrega === "retiro" && customer?.fechaRetiro) {
+    if (customer?.tipoEntrega === "retiro") {
+      if (!customer.fechaRetiro) {
+        toast({ title: "Fecha y hora requeridas", description: "Seleccione la fecha y hora de retiro.", variant: "destructive" })
+        return
+      }
       const validation = validatePickupTime(customer.fechaRetiro)
 
       if (!validation.valid) {
@@ -1888,7 +1906,11 @@ export default function OrderInterface({
         })
         return
       }
-    } else if (customer?.tipoEntrega === "envio" && customer?.fechaEnvio) {
+    } else if (customer?.tipoEntrega === "envio") {
+      if (!customer.fechaEnvio) {
+        toast({ title: "Fecha y hora requeridas", description: "Seleccione la fecha y hora de envío.", variant: "destructive" })
+        return
+      }
       // </CHANGE> Eliminada validación de fechaEnvio en edición
       // Si es envío, asegurarse de que hay una dirección válida
       if (!customer.direccion?.trim() && !customer.calle?.trim()) {
@@ -1911,18 +1933,10 @@ export default function OrderInterface({
     }
 
     if (showCustomerForm) {
-      console.log("[v0] Calling handleCustomerSubmit because showCustomerForm is true")
-      await handleCustomerSubmit()
-      console.log("[v0] validationErrors after handleCustomerSubmit:", validationErrors)
-      if (Object.keys(validationErrors).length > 0) {
-        console.log("[v0] Validation errors found, not saving order")
-        toast({
-          title: "Error en los datos del cliente",
-          description: "Por favor completa todos los campos requeridos del formulario",
-          variant: "destructive",
-        })
-        return
-      }
+      // The customer form is the gate before products can be loaded. It owns
+      // validation and only closes itself when every required field is valid.
+      handleCustomerSubmit()
+      return
     }
 
     console.log("[v0] Cart before mapping to orderItems:", cart)
