@@ -398,6 +398,10 @@ export async function generateTicketHTML(
                 <span>Hora:</span>
                 <span>${horaFormateada}</span>
               </div>
+              <div class="row">
+                <span>Vendedor:</span>
+                <span>${(order as any).vendedor_numero || "-"}</span>
+              </div>
             </div>
 
             ${
@@ -955,6 +959,10 @@ export async function generateTicketHTMLFromData(
               <div class="row">
                 <span>Hora:</span>
                 <span>${horaFormateada}</span>
+              </div>
+              <div class="row">
+                <span>Vendedor:</span>
+                <span>${(order as any).vendedor_numero || "-"}</span>
               </div>
             </div>
 

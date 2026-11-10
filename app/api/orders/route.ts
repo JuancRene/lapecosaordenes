@@ -187,12 +187,25 @@ export async function POST(request: Request) {
       return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
     }
 
+    if (!String(vendedorNumero || "").trim()) {
+      return NextResponse.json({ error: "El número de vendedor es obligatorio." }, { status: 400 })
+    }
+
     const fechaRetiro = customer.fechaRetiro || null
     const fechaEnvio = customer.tipoEntrega === "envio" && customer.fechaEnvio ? customer.fechaEnvio : null
     const selectedDate = customer.tipoEntrega === "envio" ? fechaEnvio : fechaRetiro
-    const selectedDay = selectedDate ? Number(String(selectedDate).slice(8, 10)) : 0
-    if (![23, 24, 30, 31].includes(selectedDay)) {
-      return NextResponse.json({ error: "La fecha debe ser el día 23, 24, 30 o 31 del mes." }, { status: 400 })
+    if (!selectedDate) {
+      return NextResponse.json({ error: "La fecha y hora de retiro son obligatorias." }, { status: 400 })
+    }
+    const [datePart, timePart] = String(selectedDate).split("T")
+    const [year, month, day] = (datePart || "").split("-").map(Number)
+    const parsedDate = new Date(year, month - 1, day)
+    const validCalendarDate = year && month && day && parsedDate.getFullYear() === year && parsedDate.getMonth() === month - 1 && parsedDate.getDate() === day
+    if (!validCalendarDate || ![23, 24, 30, 31].includes(day)) {
+      return NextResponse.json({ error: "La fecha debe ser un día válido: 23, 24, 30 o 31." }, { status: 400 })
+    }
+    if (!timePart || !/^([01]\\d|2[0-3]):[0-5]\\d/.test(timePart)) {
+      return NextResponse.json({ error: "La hora de retiro es obligatoria." }, { status: 400 })
     }
 
     let fechaRetiroAjustada = fechaRetiro

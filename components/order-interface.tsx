@@ -262,7 +262,20 @@ export default function OrderInterface({
 
   const validatePickupTime = (dateTimeString: string): { valid: boolean; message?: string } => {
     if (!dateTimeString) {
-      return { valid: true } // Si no hay fecha, es válido (opcional)
+      return { valid: false, message: "La fecha y hora de retiro son obligatorias." }
+    }
+
+    const datePart = dateTimeString.split("T")[0]
+    const [year, month, day] = datePart.split("-").map(Number)
+    const parsedDate = new Date(year, month - 1, day)
+    if (
+      !year || !month || !day ||
+      parsedDate.getFullYear() !== year ||
+      parsedDate.getMonth() !== month - 1 ||
+      parsedDate.getDate() !== day ||
+      ![23, 24, 30, 31].includes(day)
+    ) {
+      return { valid: false, message: "Solo se pueden retirar pedidos los días 23, 24, 30 y 31 de cada mes válido." }
     }
 
     // Extraer la parte de tiempo del string ISO (formato: "2025-10-16T08:18")
@@ -1171,8 +1184,17 @@ export default function OrderInterface({
       return
     }
 
+    if (!sellerNumber.trim()) {
+      toast({
+        title: "Número de vendedor requerido",
+        description: "Ingrese el número de vendedor antes de continuar.",
+        variant: "destructive",
+      })
+      return
+    }
+
     // Validar fecha y horario según el tipo de entrega
-    if (customer?.tipoEntrega === "retiro" && customer?.fechaRetiro) {
+    if (customer?.tipoEntrega === "retiro") {
       const validation = validatePickupTime(customer.fechaRetiro)
       if (!validation.valid) {
         toast({
@@ -1216,6 +1238,13 @@ export default function OrderInterface({
 
     setIsProcessingOrder(true)
     setIsCreatingOrder(true)
+
+    if (!sellerNumber.trim()) {
+      toast({ title: "Número de vendedor requerido", description: "Ingrese el número de vendedor.", variant: "destructive" })
+      setIsProcessingOrder(false)
+      setIsCreatingOrder(false)
+      return
+    }
 
     // Validation for customer name and phone
     if (!customer || !customer.nombre?.trim() || !customer.telefono?.trim()) {
@@ -2201,8 +2230,22 @@ export default function OrderInterface({
                     <CardHeader>
                       <CardTitle>Datos del Cliente</CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="space-y-3">
+                      <CardContent className="space-y-4">
+                        <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+                          <label htmlFor="seller-number" className="mb-1 block text-sm font-semibold text-red-900">
+                            NÚMERO DE VENDEDOR <span aria-hidden="true">*</span>
+                          </label>
+                          <input
+                            id="seller-number"
+                            value={sellerNumber}
+                            onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 10))}
+                            inputMode="numeric"
+                            required
+                            className="h-10 w-full rounded-md border border-red-300 bg-white px-3 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
+                            placeholder="Ingrese el número de vendedor"
+                          />
+                        </div>
+                        <div className="space-y-3">
                         <label className="text-sm font-medium text-foreground">
                           Buscar Cliente (Teléfono o Nombre)
                         </label>
@@ -2730,7 +2773,7 @@ export default function OrderInterface({
                         )}
                         {customer?.tipoEntrega === "retiro" && (
                           <div>
-                            <Label className="text-sm font-medium">Fecha y Hora de Retiro (Opcional)</Label>
+                            <Label className="text-sm font-medium">Fecha y Hora de Retiro (Obligatorio)</Label>
 
                             <div className="flex gap-2">
                               <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
@@ -4037,7 +4080,7 @@ export default function OrderInterface({
                     )}
                     {customer?.tipoEntrega === "retiro" && (
                       <div>
-                        <Label className="text-sm font-medium">Fecha y Hora de Retiro (Opcional)</Label>
+                        <Label className="text-sm font-medium">Fecha y Hora de Retiro (Obligatorio)</Label>
 
                         <div className="flex gap-2">
                           <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
