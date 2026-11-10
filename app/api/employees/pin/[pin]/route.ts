@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { getEmpleadoByPin } from "@/lib/database"
 
-export async function GET(request: NextRequest, { params }: { params: { pin: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ pin: string }> }) {
   try {
-    const { pin } = params
+    const { pin } = await params
 
     if (!pin || pin.length !== 3) {
       return NextResponse.json({ error: "PIN debe tener 3 dígitos" }, { status: 400 })
