@@ -1,0 +1,149 @@
+import { type NextRequest, NextResponse } from "next/server"
+import { getDatabase } from "@/lib/database"
+
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const date = searchParams.get("date")
+    const shift = searchParams.get("shift")
+
+    if (!date) {
+      return NextResponse.json({ error: "Date parameter is required" }, { status: 400 })
+    }
+
+    const db = getDatabase()
+
+    let productionResult
+
+    if (shift === "morning") {
+      productionResult = await db`
+        SELECT 
+          pr.nombre as producto_nombre,
+          pr.categoria,
+          pr.tipo_precio,
+          dp.observaciones,
+          pr.id_producto,
+          dp.unidad_venta,
+          SUM(dp.cantidad) as total_cantidad,
+          SUM(CASE WHEN dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
+          dp.unidad_venta as unidad
+        FROM detalle_pedido dp
+        JOIN productos pr ON dp.id_producto = pr.id_producto
+        JOIN pedidos p ON dp.id_pedido = p.id_pedido
+        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
+          AND pr.activo = true
+          AND dp.id_producto != 999
+          AND EXTRACT(HOUR FROM p.fecha_retiro) >= 5 
+          AND EXTRACT(HOUR FROM p.fecha_retiro) < 14
+        GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta
+        ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
+      `
+    } else if (shift === "afternoon") {
+      productionResult = await db`
+        SELECT 
+          pr.nombre as producto_nombre,
+          pr.categoria,
+          pr.tipo_precio,
+          dp.observaciones,
+          pr.id_producto,
+          dp.unidad_venta,
+          SUM(dp.cantidad) as total_cantidad,
+          SUM(CASE WHEN dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
+          dp.unidad_venta as unidad
+        FROM detalle_pedido dp
+        JOIN productos pr ON dp.id_producto = pr.id_producto
+        JOIN pedidos p ON dp.id_pedido = p.id_pedido
+        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
+          AND pr.activo = true
+          AND dp.id_producto != 999
+          AND EXTRACT(HOUR FROM p.fecha_retiro) >= 17 
+          AND EXTRACT(HOUR FROM p.fecha_retiro) < 22
+        GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta
+        ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
+      `
+    } else {
+      // Ambos turnos o sin filtro
+      productionResult = await db`
+        SELECT 
+          pr.nombre as producto_nombre,
+          pr.categoria,
+          pr.tipo_precio,
+          dp.observaciones,
+          pr.id_producto,
+          dp.unidad_venta,
+          SUM(dp.cantidad) as total_cantidad,
+          SUM(CASE WHEN dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
+          dp.unidad_venta as unidad
+        FROM detalle_pedido dp
+        JOIN productos pr ON dp.id_producto = pr.id_producto
+        JOIN pedidos p ON dp.id_pedido = p.id_pedido
+        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
+          AND pr.activo = true
+          AND dp.id_producto != 999
+        GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta
+        ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
+      `
+    }
+
+    let ordersCountResult
+
+    if (shift === "morning") {
+      ordersCountResult = await db`
+        SELECT COUNT(*) as total_orders
+        FROM pedidos p
+        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
+          AND EXTRACT(HOUR FROM p.fecha_retiro) >= 5 
+          AND EXTRACT(HOUR FROM p.fecha_retiro) < 14
+      `
+    } else if (shift === "afternoon") {
+      ordersCountResult = await db`
+        SELECT COUNT(*) as total_orders
+        FROM pedidos p
+        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
+          AND EXTRACT(HOUR FROM p.fecha_retiro) >= 17 
+          AND EXTRACT(HOUR FROM p.fecha_retiro) < 22
+      `
+    } else {
+      ordersCountResult = await db`
+        SELECT COUNT(*) as total_orders
+        FROM pedidos p
+        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
+      `
+    }
+
+    if (!Array.isArray(productionResult)) {
+      const response = {
+        items: [],
+        totalOrders: Number(ordersCountResult[0]?.total_orders) || 0,
+        date: date,
+      }
+      return NextResponse.json(response)
+    }
+
+    const response = {
+      items: productionResult.map((item) => ({
+        id_producto: item.id_producto,
+        producto_nombre: item.producto_nombre,
+        categoria: item.categoria,
+        tipo_precio: item.tipo_precio,
+        observaciones: item.observaciones || "",
+        total_cantidad: Number(item.total_cantidad) || 0,
+        total_peso: Number(item.total_peso) || 0,
+        unidad: item.unidad_venta || item.unidad,
+      })),
+      totalOrders: Number(ordersCountResult[0]?.total_orders) || 0,
+      date: date,
+    }
+
+    return NextResponse.json(response)
+  } catch (error) {
+    console.error("Error generating production report:", error)
+    return NextResponse.json({ error: "Error generating production report" }, { status: 500 })
+  }
+}
