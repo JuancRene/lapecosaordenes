@@ -103,7 +103,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { customer, cart, employeeId, observaciones, costo_envio } = await request.json()
+    const { customer, cart, employeeId, vendedorNumero, observaciones, costo_envio } = await request.json()
 
     console.log("[v0] API POST - employeeId received:", employeeId)
     console.log("[v0] API POST - costo_envio received:", costo_envio)
@@ -189,6 +189,11 @@ export async function POST(request: Request) {
 
     const fechaRetiro = customer.fechaRetiro || null
     const fechaEnvio = customer.tipoEntrega === "envio" && customer.fechaEnvio ? customer.fechaEnvio : null
+    const selectedDate = customer.tipoEntrega === "envio" ? fechaEnvio : fechaRetiro
+    const selectedDay = selectedDate ? Number(String(selectedDate).slice(8, 10)) : 0
+    if (![23, 24, 30, 31].includes(selectedDay)) {
+      return NextResponse.json({ error: "La fecha debe ser el día 23, 24, 30 o 31 del mes." }, { status: 400 })
+    }
 
     let fechaRetiroAjustada = fechaRetiro
     if (fechaRetiro) {
@@ -302,8 +307,9 @@ export async function POST(request: Request) {
         apellido_cliente,
         telefono_cliente,
         tipo_pedido, 
-        id_empleado, 
-        estado, 
+        id_empleado,
+        vendedor_numero,
+        estado,
         total,
         observaciones,
         hora_creacion,
@@ -318,7 +324,9 @@ export async function POST(request: Request) {
         ${customer.apellido || null},
         ${customer.telefono},
         ${customer.tipoEntrega}, 
-        ${employeeId}, 
+      ${employeeId},
+      ${vendedorNumero || null},
+
         'pendiente', 
         ${Math.round(total)},
         ${observaciones || ""},

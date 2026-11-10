@@ -94,6 +94,7 @@ export default function OrderInterface({
   const [selectedCategory, setSelectedCategory] = useState<string>("Todos")
   const [searchTerm, setSearchTerm] = useState("")
   const [barcodeInput, setBarcodeInput] = useState("")
+  const [sellerNumber, setSellerNumber] = useState("")
   const [cart, setCart] = useState<CartItem[]>([])
   const [customer, setCustomer] = useState<CustomerData | null>({
     nombre: "",
@@ -126,6 +127,15 @@ export default function OrderInterface({
   const [showCart, setShowCart] = useState(true)
   const [currentStep, setCurrentStep] = useState<string>("products")
   const { toast } = useToast()
+
+  useEffect(() => {
+    setSellerNumber(sessionStorage.getItem("seller_number") || "")
+  }, [])
+
+  const handleSellerNumberChange = (value: string) => {
+    setSellerNumber(value)
+    sessionStorage.setItem("seller_number", value)
+  }
 
   const [selectedProduct, setSelectedProduct] = useState<Produto | null>(null)
   const [showProductDialog, setShowProductDialog] = useState(false)
@@ -1371,6 +1381,7 @@ export default function OrderInterface({
           },
           cart: orderItems,
           employeeId: employee.id_empleado,
+        vendedorNumero: sellerNumber || null,
           observaciones: orderNotes || "",
           costo_envio: costoEnvioValue,
         }
@@ -1431,10 +1442,7 @@ export default function OrderInterface({
 
     // If the dialog is closing and the order was successfully created
     if (!open && showSuccessDialog) {
-      // Log out automatically
-      setTimeout(() => {
-        onLogout()
-      }, 500)
+      setShowSuccessDialog(false)
     }
   }
 
@@ -2010,6 +2018,7 @@ export default function OrderInterface({
         },
         cart: orderItems,
         employeeId: employee.id_empleado,
+        vendedorNumero: sellerNumber || null,
         observaciones: orderNotes || "",
         costo_envio: costoEnvioValue,
       }
@@ -2117,7 +2126,8 @@ export default function OrderInterface({
               console.log("[v0] order-interface - setCurrentView called with:", view)
             }}
             onLogout={onLogout}
-            onBarcodeScanner={handleBarcodeScanner}
+            sellerNumber={sellerNumber}
+            onSellerNumberChange={handleSellerNumberChange}
           />
           <ProductsViewPanel
             onBack={() => setCurrentView("home")}
@@ -2139,7 +2149,8 @@ export default function OrderInterface({
             currentView={currentView}
             onNavigate={setCurrentView}
             onLogout={onLogout}
-            onBarcodeScanner={handleBarcodeScanner}
+            sellerNumber={sellerNumber}
+            onSellerNumberChange={handleSellerNumberChange}
           />
           <AdminPanel onBack={() => setCurrentView("home")} onEditOrder={onEditOrder} />
         </div>
@@ -2157,7 +2168,8 @@ export default function OrderInterface({
             currentView={currentView}
             onNavigate={setCurrentView}
             onLogout={onLogout}
-            onBarcodeScanner={handleBarcodeScanner}
+            sellerNumber={sellerNumber}
+            onSellerNumberChange={handleSellerNumberChange}
           />
           <OrdersDashboard employee={employee} onBack={() => setCurrentView("home")} onEditOrder={onEditOrder} />
         </div>
@@ -2177,7 +2189,8 @@ export default function OrderInterface({
             currentView={currentView}
             onNavigate={setCurrentView}
             onLogout={onLogout}
-            onBarcodeScanner={handleBarcodeScanner}
+            sellerNumber={sellerNumber}
+            onSellerNumberChange={handleSellerNumberChange}
           />
           {/* Render the main interface when currentView is 'main' */}
           <div className="flex-1 overflow-hidden">

@@ -1,7 +1,7 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { Home, ChefHat, FileText, Package, Scan, LogOut, ArrowLeft } from "lucide-react"
+import { Home, ChefHat, FileText, Package, LogOut, ArrowLeft } from "lucide-react"
 
 interface AppHeaderProps {
   employee: {
@@ -11,10 +11,11 @@ interface AppHeaderProps {
   currentView: string
   onNavigate: (view: string) => void
   onLogout: () => void
-  onBarcodeScanner: () => void
   isEditMode?: boolean
   editingOrderId?: number
   onCancelEdit?: () => void
+  sellerNumber?: string
+  onSellerNumberChange?: (value: string) => void
 }
 
 export function AppHeader({
@@ -22,10 +23,11 @@ export function AppHeader({
   currentView,
   onNavigate,
   onLogout,
-  onBarcodeScanner,
   isEditMode = false,
   editingOrderId,
   onCancelEdit,
+  sellerNumber = "",
+  onSellerNumberChange,
 }: AppHeaderProps) {
   const handleInicioClick = () => {
     console.log("[v0] AppHeader - Inicio button clicked")
@@ -51,7 +53,20 @@ export function AppHeader({
           </h1>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          {onSellerNumberChange && (
+            <label className="flex items-center gap-2 text-sm font-medium whitespace-nowrap">
+              Vendedor
+              <input
+                value={sellerNumber}
+                onChange={(event) => onSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 10))}
+                inputMode="numeric"
+                aria-label="Número de vendedor"
+                placeholder="N.º"
+                className="h-9 w-20 rounded-md border border-white/40 bg-white px-2 text-center text-sm text-red-700 outline-none placeholder:text-red-300 focus:ring-2 focus:ring-white"
+              />
+            </label>
+          )}
           {!isEditMode && (
             <>
               <Button
@@ -95,16 +110,6 @@ export function AppHeader({
             </>
           )}
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onBarcodeScanner}
-            className="text-white hover:bg-white/20"
-            title="Escáner de Códigos de Barras"
-          >
-            <Scan className="h-4 w-4 mr-2" />
-            Escáner
-          </Button>
           <Button variant="ghost" size="sm" onClick={onLogout} className="text-white hover:bg-white/20">
             <LogOut className="h-4 w-4 mr-2" />
             Salir

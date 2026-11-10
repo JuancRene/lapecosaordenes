@@ -17,7 +17,6 @@ interface OrderSuccessDialogProps {
   orderId: number
   onNewOrder: () => void
   onPrintTicket: (copies?: number, forClient?: boolean) => void
-  onLogout: () => void
 }
 
 export function OrderSuccessDialog({
@@ -26,14 +25,10 @@ export function OrderSuccessDialog({
   orderId,
   onNewOrder,
   onPrintTicket,
-  onLogout,
 }: OrderSuccessDialogProps) {
   const handleNewOrder = () => {
     onOpenChange(false)
     onNewOrder()
-    setTimeout(() => {
-      onLogout()
-    }, 300)
   }
 
   const handlePrint = (forClient = false) => {
@@ -44,9 +39,6 @@ export function OrderSuccessDialog({
   const handleDialogChange = (open: boolean) => {
     if (!open) {
       onOpenChange(false)
-      setTimeout(() => {
-        onLogout()
-      }, 300)
     } else {
       onOpenChange(open)
     }
