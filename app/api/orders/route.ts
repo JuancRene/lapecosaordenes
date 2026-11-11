@@ -323,7 +323,6 @@ export async function POST(request: Request) {
         telefono_cliente,
         tipo_pedido, 
         id_empleado,
-        vendedor_numero,
         estado,
         total,
         observaciones,
@@ -339,9 +338,7 @@ export async function POST(request: Request) {
         ${customer.apellido || null},
         ${customer.telefono},
         ${customer.tipoEntrega}, 
-      ${employeeId},
-      ${vendedorNumero || null},
-
+        ${employeeId},
         'pendiente', 
         ${Math.round(total)},
         ${observaciones || ""},
