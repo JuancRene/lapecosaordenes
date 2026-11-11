@@ -204,8 +204,10 @@ export async function POST(request: Request) {
     if (!validCalendarDate || month !== 12 || ![23, 24, 30, 31].includes(day)) {
       return NextResponse.json({ error: "La fecha debe ser un día válido: 23, 24, 30 o 31." }, { status: 400 })
     }
-    if (!timePart || !/^([01]\\d|2[0-3]):[0-5]\\d/.test(timePart)) {
-      return NextResponse.json({ error: "La hora de retiro es obligatoria." }, { status: 400 })
+    const validTime = typeof timePart === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(timePart)
+    if (!validTime) {
+      const fieldName = customer.tipoEntrega === "envio" ? "envío" : "retiro"
+      return NextResponse.json({ error: `La hora de ${fieldName} es obligatoria o inválida.` }, { status: 400 })
     }
 
     let fechaRetiroAjustada = fechaRetiro
