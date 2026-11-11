@@ -2,9 +2,9 @@ import { type NextRequest, NextResponse } from "next/server"
 import { deletePedido, updatePedidoEstado, getPedidoWithDetails } from "@/lib/database"
 import { neon } from "@neondatabase/serverless"
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const orderId = Number.parseInt(params.id)
+    const orderId = Number.parseInt((await params).id)
 
     if (isNaN(orderId)) {
       return NextResponse.json({ error: "ID de pedido inválido" }, { status: 400 })
@@ -29,9 +29,9 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const orderId = Number.parseInt(params.id)
+    const orderId = Number.parseInt((await params).id)
 
     if (isNaN(orderId)) {
       return NextResponse.json({ error: "ID de pedido inválido" }, { status: 400 })
@@ -59,9 +59,9 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const orderId = Number.parseInt(params.id)
+    const orderId = Number.parseInt((await params).id)
 
     if (isNaN(orderId)) {
       return NextResponse.json({ error: "ID de pedido inválido" }, { status: 400 })
@@ -85,9 +85,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   }
 }
 
-export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const orderId = Number.parseInt(params.id)
+    const orderId = Number.parseInt((await params).id)
     const body = await request.json()
 
     console.log("[v0] PUT order - orderId:", orderId)

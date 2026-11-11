@@ -4,9 +4,9 @@ import { getPedidoById, getDetallePedido } from "@/lib/database"
 export const dynamic = "force-dynamic"
 export const revalidate = 0
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const orderId = Number.parseInt(params.id)
+    const orderId = Number.parseInt((await params).id)
     if (isNaN(orderId)) {
       return NextResponse.json({ error: "Invalid order ID" }, { status: 400 })
     }
