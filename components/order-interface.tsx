@@ -2270,20 +2270,6 @@ export default function OrderInterface({
                       <CardTitle>Datos del Cliente</CardTitle>
                     </CardHeader>
                       <CardContent className="space-y-4">
-                        <div className="inline-block w-fit max-w-full rounded-lg border border-red-200 bg-red-50 p-3 text-[10px] leading-[1.2]">
-                          <label htmlFor="seller-number" className="mb-1 block text-[10px] font-semibold text-red-900">
-                            NÚMERO DE VENDEDOR <span aria-hidden="true">*</span>
-                          </label>
-                          <input
-                            id="seller-number"
-                            value={sellerNumber}
-                            onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 2))}
-                            inputMode="numeric"
-                            required
-                            className="h-9 w-24 max-w-full rounded-md border border-red-300 bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
-                            placeholder="Ingrese el número de vendedor"
-                          />
-                        </div>
                         <div className="space-y-3">
                         <label className="text-sm font-medium text-foreground">
                           Buscar Cliente (Teléfono o Nombre)
@@ -3603,20 +3589,6 @@ export default function OrderInterface({
                   <CardTitle>Datos del Cliente</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                        <div className="inline-block w-fit max-w-full rounded-lg border border-red-200 bg-red-50 p-3 text-[10px] leading-[1.2]">
-                          <label htmlFor="seller-number" className="mb-1 block text-[10px] font-semibold text-red-900">
-                            NÚMERO DE VENDEDOR <span aria-hidden="true">*</span>
-                          </label>
-                          <input
-                            id="seller-number"
-                            value={sellerNumber}
-                            onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 2))}
-                            inputMode="numeric"
-                            required
-                            className="h-9 w-24 max-w-full rounded-md border border-red-300 bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
-                            placeholder="Ingrese el número de vendedor"
-                          />
-                        </div>
                   <div className="space-y-3">
                     <label className="text-sm font-medium text-foreground">Buscar Cliente (Teléfono o Nombre)</label>
                     <div className="relative">
