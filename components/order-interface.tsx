@@ -2270,17 +2270,17 @@ export default function OrderInterface({
                       <CardTitle>Datos del Cliente</CardTitle>
                     </CardHeader>
                       <CardContent className="space-y-4">
-                        <div className="rounded-lg border border-red-200 bg-red-50 p-4">
-                          <label htmlFor="seller-number" className="mb-1 block text-sm font-semibold text-red-900">
+                        <div className="inline-block w-fit max-w-full rounded-lg border border-red-200 bg-red-50 p-3 text-[10px] leading-[1.2]">
+                          <label htmlFor="seller-number" className="mb-1 block text-[10px] font-semibold text-red-900">
                             NÚMERO DE VENDEDOR <span aria-hidden="true">*</span>
                           </label>
                           <input
                             id="seller-number"
                             value={sellerNumber}
-                            onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 10))}
+                            onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 2))}
                             inputMode="numeric"
                             required
-                            className="h-10 w-full rounded-md border border-red-300 bg-white px-3 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
+                            className="h-9 w-24 max-w-full rounded-md border border-red-300 bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
                             placeholder="Ingrese el número de vendedor"
                           />
                         </div>
@@ -3188,9 +3188,7 @@ export default function OrderInterface({
                               </div>
                             </div>
 
-                            <p className="text-xs text-muted-foreground">
-                              Horarios disponibles: 8:30-13:30hs (mañana) o 17:30-21:00hs (tarde)
-                            </p>
+                            
                           </div>
                         )}
                         {customer?.tipoEntrega === "envio" && (
@@ -3605,17 +3603,17 @@ export default function OrderInterface({
                   <CardTitle>Datos del Cliente</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                        <div className="rounded-lg border border-red-200 bg-red-50 p-4">
-                          <label htmlFor="seller-number" className="mb-1 block text-sm font-semibold text-red-900">
+                        <div className="inline-block w-fit max-w-full rounded-lg border border-red-200 bg-red-50 p-3 text-[10px] leading-[1.2]">
+                          <label htmlFor="seller-number" className="mb-1 block text-[10px] font-semibold text-red-900">
                             NÚMERO DE VENDEDOR <span aria-hidden="true">*</span>
                           </label>
                           <input
                             id="seller-number"
                             value={sellerNumber}
-                            onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 10))}
+                            onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 2))}
                             inputMode="numeric"
                             required
-                            className="h-10 w-full rounded-md border border-red-300 bg-white px-3 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
+                            className="h-9 w-24 max-w-full rounded-md border border-red-300 bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
                             placeholder="Ingrese el número de vendedor"
                           />
                         </div>
@@ -4498,9 +4496,7 @@ export default function OrderInterface({
                           </div>
                         </div>
 
-                        <p className="text-xs text-muted-foreground">
-                          Horarios disponibles: 8:30-13:30hs (mañana) o 17:30-21:00hs (tarde)
-                        </p>
+                        
                       </div>
                     )}
                     {customer?.tipoEntrega === "envio" && (
