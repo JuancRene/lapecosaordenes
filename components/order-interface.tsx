@@ -2270,7 +2270,9 @@ export default function OrderInterface({
                       <CardTitle>Datos del Cliente</CardTitle>
                     </CardHeader>
                       <CardContent className="space-y-4">
-                        <div className="space-y-3">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_180px] md:items-start">
+                          <div className="min-w-0 space-y-4">
+                            <div className="space-y-3">
                         <label className="text-sm font-medium text-foreground">
                           Buscar Cliente (Teléfono o Nombre)
                         </label>
@@ -2392,6 +2394,24 @@ export default function OrderInterface({
                             )}
                           </div>
                         </div>
+                          </div>
+                          </div>
+                          <div className="w-fit max-w-full rounded-lg border border-red-200 bg-red-50 p-3">
+                            <label htmlFor="seller-number" className="mb-1 block text-[10px] font-semibold text-red-900">
+                              NÚMERO DE VENDEDOR <span aria-hidden="true">*</span>
+                            </label>
+                            <input
+                              id="seller-number"
+                              value={sellerNumber}
+                              onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 2))}
+                              inputMode="numeric"
+                              required
+                              className="h-9 w-24 rounded-md border border-red-300 bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
+                              placeholder="N.º"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
                             <Label className="text-sm font-medium">¿Pedido tomado por teléfono? *</Label>
@@ -3589,7 +3609,9 @@ export default function OrderInterface({
                   <CardTitle>Datos del Cliente</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="space-y-3">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_180px] md:items-start">
+                    <div className="min-w-0 space-y-4">
+                      <div className="space-y-3">
                     <label className="text-sm font-medium text-foreground">Buscar Cliente (Teléfono o Nombre)</label>
                     <div className="relative">
                       <Input
@@ -3710,6 +3732,24 @@ export default function OrderInterface({
                         )}
                       </div>
                     </div>
+                      </div>
+                      </div>
+                      <div className="w-fit max-w-full rounded-lg border border-red-200 bg-red-50 p-3">
+                        <label htmlFor="seller-number" className="mb-1 block text-[10px] font-semibold text-red-900">
+                          NÚMERO DE VENDEDOR <span aria-hidden="true">*</span>
+                        </label>
+                        <input
+                          id="seller-number"
+                          value={sellerNumber}
+                          onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 2))}
+                          inputMode="numeric"
+                          required
+                          className="h-9 w-24 rounded-md border border-red-300 bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
+                          placeholder="N.º"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <Label className="text-sm font-medium">¿Pedido tomado por teléfono? *</Label>
