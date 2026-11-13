@@ -580,7 +580,7 @@ export async function generateTicketHTML(
                 : ""
             }
 
-            ${forClient ? '<div style="text-align: center; font-size: 9px; margin-top: 12px;">ticket no valido como factura</div>' : ""}
+            ${forClient ? '<div style="text-align: center; font-size: 9px; margin-top: 12px;">TICKET NO VALIDO COMO FACTURA</div>' : ""}
           </div>
         `,
           )
@@ -1144,7 +1144,7 @@ export async function generateTicketHTMLFromData(
                 : ""
             }
 
-            ${forClient ? '<div style="text-align: center; font-size: 9px; margin-top: 12px;">ticket no valido como factura</div>' : ""}
+            ${forClient ? '<div style="text-align: center; font-size: 9px; margin-top: 12px;">TICKET NO VALIDO COMO FACTURA</div>' : ""}
           </div>
         `,
           )
