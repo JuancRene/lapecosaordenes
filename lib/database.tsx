@@ -386,6 +386,7 @@ export async function getPedidosWithDetails(): Promise<any[]> {
         p.costo_envio,
         p.metodo_pago,
         p.id_empleado,
+        p.vendedor_numero,
         p.id_empleado_editor,
         e1.nombre as empleado_nombre,
         e2.nombre as empleado_editor_nombre,

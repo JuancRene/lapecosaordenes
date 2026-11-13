@@ -52,6 +52,7 @@ export async function GET() {
       telefono_cliente: order.telefono_cliente,
       empleado_nombre: order.empleado_nombre || "-",
       empleado_editor_nombre: order.empleado_editor_nombre || "-",
+      vendedor_numero: order.vendedor_numero || null,
       estado: order.estado,
       fecha: order.fecha_string || order.hora_creacion,
       total: order.total || 0,
@@ -104,6 +105,11 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { customer, cart, employeeId, vendedorNumero, observaciones, costo_envio } = await request.json()
+    const vendedorNumeroNormalizado = String(vendedorNumero ?? "").trim()
+
+    if (!/^\d{1,2}$/.test(vendedorNumeroNormalizado)) {
+      return NextResponse.json({ error: "El número de vendedor debe tener uno o dos dígitos." }, { status: 400 })
+    }
 
     console.log("[v0] API POST - employeeId received:", employeeId)
     console.log("[v0] API POST - costo_envio received:", costo_envio)
@@ -185,10 +191,6 @@ export async function POST(request: Request) {
       const minutes = String(date.getMinutes()).padStart(2, "0")
       const seconds = String(date.getSeconds()).padStart(2, "0")
       return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
-    }
-
-    if (!String(vendedorNumero || "").trim()) {
-      return NextResponse.json({ error: "El número de vendedor es obligatorio." }, { status: 400 })
     }
 
     const fechaRetiro = customer.fechaRetiro || null
@@ -323,6 +325,7 @@ export async function POST(request: Request) {
         telefono_cliente,
         tipo_pedido, 
         id_empleado,
+        vendedor_numero,
         estado,
         total,
         observaciones,
@@ -339,6 +342,7 @@ export async function POST(request: Request) {
         ${customer.telefono},
         ${customer.tipoEntrega}, 
         ${employeeId},
+        ${vendedorNumeroNormalizado},
         'pendiente', 
         ${Math.round(total)},
         ${observaciones || ""},
