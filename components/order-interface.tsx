@@ -2502,7 +2502,35 @@ export default function OrderInterface({
                         {/* Selector de fecha y hora de envío */}
                         {customer?.tipoEntrega === "envio" && (
                           <div>
-                            <Label className="text-sm font-medium">Fecha y Hora de Envío</Label>
+                            <Label className="text-sm font-medium">Fecha y Turno de Envío</Label>
+                            <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Turno de envío">
+                              <Button
+                                type="button"
+                                variant={getPickupShift(customer?.fechaEnvio) === "mañana" ? "default" : "outline"}
+                                aria-pressed={getPickupShift(customer?.fechaEnvio) === "mañana"}
+                                onClick={() => {
+                                  const dateValue = customer?.fechaEnvio?.split("T")[0] || formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
+                                  setCustomer({ ...customer, fechaEnvio: `${dateValue}T11:00` })
+                                  if (validationErrors.fechaEnvio) setValidationErrors((prev) => ({ ...prev, fechaEnvio: "" }))
+                                }}
+                                className="h-12 w-full text-sm"
+                              >
+                                Turno mañana
+                              </Button>
+                              <Button
+                                type="button"
+                                variant={getPickupShift(customer?.fechaEnvio) === "tarde" ? "default" : "outline"}
+                                aria-pressed={getPickupShift(customer?.fechaEnvio) === "tarde"}
+                                onClick={() => {
+                                  const dateValue = customer?.fechaEnvio?.split("T")[0] || formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
+                                  setCustomer({ ...customer, fechaEnvio: `${dateValue}T17:30` })
+                                  if (validationErrors.fechaEnvio) setValidationErrors((prev) => ({ ...prev, fechaEnvio: "" }))
+                                }}
+                                className="h-12 w-full text-sm"
+                              >
+                                Turno tarde
+                              </Button>
+                            </div>
 
                             <div className="flex gap-2">
                               <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
@@ -3675,7 +3703,35 @@ export default function OrderInterface({
                     {/* Selector de fecha y hora de envío */}
                     {customer?.tipoEntrega === "envio" && (
                       <div>
-                        <Label className="text-sm font-medium">Fecha y Hora de Envío</Label>
+                        <Label className="text-sm font-medium">Fecha y Turno de Envío</Label>
+                            <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Turno de envío">
+                              <Button
+                                type="button"
+                                variant={getPickupShift(customer?.fechaEnvio) === "mañana" ? "default" : "outline"}
+                                aria-pressed={getPickupShift(customer?.fechaEnvio) === "mañana"}
+                                onClick={() => {
+                                  const dateValue = customer?.fechaEnvio?.split("T")[0] || formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
+                                  setCustomer({ ...customer, fechaEnvio: `${dateValue}T11:00` })
+                                  if (validationErrors.fechaEnvio) setValidationErrors((prev) => ({ ...prev, fechaEnvio: "" }))
+                                }}
+                                className="h-12 w-full text-sm"
+                              >
+                                Turno mañana
+                              </Button>
+                              <Button
+                                type="button"
+                                variant={getPickupShift(customer?.fechaEnvio) === "tarde" ? "default" : "outline"}
+                                aria-pressed={getPickupShift(customer?.fechaEnvio) === "tarde"}
+                                onClick={() => {
+                                  const dateValue = customer?.fechaEnvio?.split("T")[0] || formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
+                                  setCustomer({ ...customer, fechaEnvio: `${dateValue}T17:30` })
+                                  if (validationErrors.fechaEnvio) setValidationErrors((prev) => ({ ...prev, fechaEnvio: "" }))
+                                }}
+                                className="h-12 w-full text-sm"
+                              >
+                                Turno tarde
+                              </Button>
+                            </div>
 
                         <div className="flex gap-2">
                           <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
