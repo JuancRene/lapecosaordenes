@@ -246,7 +246,7 @@ export async function generateTicketHTML(
             width: 80mm;
             margin: 0 auto;
             padding: 5mm;
-            font-size: 16px;
+            font-size: 18px;
             line-height: 1.3;
             font-weight: bold;
           }
@@ -254,7 +254,7 @@ export async function generateTicketHTML(
             margin-bottom: 10mm;
           }
           .tipo-letra {
-            font-size: 100px;
+            font-size: 102px;
             font-weight: bold;
             text-align: center;
             line-height: 0.9;
@@ -267,12 +267,12 @@ export async function generateTicketHTML(
             padding-bottom: 5px;
           }
           .title {
-            font-size: 24px;
+            font-size: 26px;
             font-weight: bold;
             margin-bottom: 2px;
           }
           .subtitle {
-            font-size: 14px;
+            font-size: 16px;
             font-weight: bold;
             margin-bottom: 2px;
           }
@@ -285,11 +285,11 @@ export async function generateTicketHTML(
             display: flex;
             justify-content: space-between;
             margin: 3px 0;
-            font-size: 14px;
+            font-size: 16px;
             font-weight: bold;
           }
           .order-number {
-            font-size: 22px;
+            font-size: 24px;
             font-weight: bold;
           }
           .section {
@@ -298,7 +298,7 @@ export async function generateTicketHTML(
             border-bottom: 1px dashed #000;
           }
           .client-name {
-            font-size: 18px;
+            font-size: 20px;
             font-weight: bold;
           }
           .item {
@@ -307,11 +307,11 @@ export async function generateTicketHTML(
           }
           .item-name {
             font-weight: bold;
-            font-size: 18px;
+            font-size: 20px;
             margin-bottom: 2px;
           }
           .item-details {
-            font-size: 13px;
+            font-size: 15px;
             font-weight: bold;
             color: #333;
             margin: 2px 0;
@@ -319,7 +319,7 @@ export async function generateTicketHTML(
           .item-price {
             display: flex;
             justify-content: space-between;
-            font-size: 14px;
+            font-size: 16px;
             font-weight: bold;
             margin-top: 2px;
           }
@@ -336,13 +336,13 @@ export async function generateTicketHTML(
           .total-row {
             display: flex;
             justify-content: space-between;
-            font-size: 18px;
+            font-size: 20px;
             font-weight: bold;
           }
           .footer {
             text-align: center;
             margin-top: 8px;
-            font-size: 13px;
+            font-size: 15px;
             font-weight: bold;
           }
           .barcode-container {
@@ -361,7 +361,7 @@ export async function generateTicketHTML(
             background-color: #f8f9fa;
             border: 1px solid #dee2e6;
             border-radius: 4px;
-            font-size: 13px;
+            font-size: 15px;
           }
           .employee-row {
             margin: 3px 0;
@@ -372,7 +372,7 @@ export async function generateTicketHTML(
             margin: 8px 0;
             text-align: center;
             font-weight: bold;
-            font-size: 16px;
+            font-size: 18px;
           }
         </style>
       </head>
@@ -488,7 +488,7 @@ export async function generateTicketHTML(
             </div>
 
             <div class="section">
-              <div style="font-weight: bold; margin-bottom: 4px; font-size: 16px;">PRODUCTOS:</div>
+              <div style="font-weight: bold; margin-bottom: 4px; font-size: 18px;">PRODUCTOS:</div>
               ${filteredDetails
                 .map((item: any) => {
                   const isUnit = item.vendido_por_unidad || item.unidad_venta === "unidad"
@@ -547,8 +547,8 @@ export async function generateTicketHTML(
               order.observaciones
                 ? `
             <div class="section">
-              <div style="font-weight: bold; font-size: 16px;">OBSERVACIONES:</div>
-              <div style="font-size: 14px; font-weight: bold; margin-top: 2px;">${order.observaciones.toUpperCase()}</div>
+              <div style="font-weight: bold; font-size: 18px;">OBSERVACIONES:</div>
+              <div style="font-size: 16px; font-weight: bold; margin-top: 2px;">${order.observaciones.toUpperCase()}</div>
             </div>
             `
                 : ""
@@ -585,7 +585,7 @@ export async function generateTicketHTML(
                 : ""
             }
 
-            ${forClient ? '<div style="text-align: center; font-size: 9px; margin-top: 12px;">TICKET NO VALIDO COMO FACTURA</div>' : ""}
+            ${forClient ? '<div style="text-align: center; font-size: 11px; margin-top: 12px;">TICKET NO VALIDO COMO FACTURA</div>' : ""}
           </div>
         `,
           )
@@ -815,7 +815,7 @@ export async function generateTicketHTMLFromData(
             width: 80mm;
             margin: 0 auto;
             padding: 5mm;
-            font-size: 16px;
+            font-size: 18px;
             line-height: 1.3;
             font-weight: bold;
           }
@@ -823,7 +823,7 @@ export async function generateTicketHTMLFromData(
             margin-bottom: 10mm;
           }
           .tipo-letra {
-            font-size: 100px;
+            font-size: 102px;
             font-weight: bold;
             text-align: center;
             line-height: 0.9;
@@ -836,12 +836,12 @@ export async function generateTicketHTMLFromData(
             padding-bottom: 5px;
           }
           .title {
-            font-size: 24px;
+            font-size: 26px;
             font-weight: bold;
             margin-bottom: 2px;
           }
           .subtitle {
-            font-size: 14px;
+            font-size: 16px;
             font-weight: bold;
             margin-bottom: 2px;
           }
@@ -854,11 +854,11 @@ export async function generateTicketHTMLFromData(
             display: flex;
             justify-content: space-between;
             margin: 3px 0;
-            font-size: 14px;
+            font-size: 16px;
             font-weight: bold;
           }
           .order-number {
-            font-size: 22px;
+            font-size: 24px;
             font-weight: bold;
           }
           .section {
@@ -867,7 +867,7 @@ export async function generateTicketHTMLFromData(
             border-bottom: 1px dashed #000;
           }
           .client-name {
-            font-size: 18px;
+            font-size: 20px;
             font-weight: bold;
           }
           .item {
@@ -876,11 +876,11 @@ export async function generateTicketHTMLFromData(
           }
           .item-name {
             font-weight: bold;
-            font-size: 18px;
+            font-size: 20px;
             margin-bottom: 2px;
           }
           .item-details {
-            font-size: 13px;
+            font-size: 15px;
             font-weight: bold;
             color: #333;
             margin: 2px 0;
@@ -888,7 +888,7 @@ export async function generateTicketHTMLFromData(
           .item-price {
             display: flex;
             justify-content: space-between;
-            font-size: 14px;
+            font-size: 16px;
             font-weight: bold;
             margin-top: 2px;
           }
@@ -905,13 +905,13 @@ export async function generateTicketHTMLFromData(
           .total-row {
             display: flex;
             justify-content: space-between;
-            font-size: 18px;
+            font-size: 20px;
             font-weight: bold;
           }
           .footer {
             text-align: center;
             margin-top: 8px;
-            font-size: 13px;
+            font-size: 15px;
             font-weight: bold;
           }
           .barcode-container {
@@ -930,7 +930,7 @@ export async function generateTicketHTMLFromData(
             background-color: #f8f9fa;
             border: 1px solid #dee2e6;
             border-radius: 4px;
-            font-size: 13px;
+            font-size: 15px;
           }
           .employee-row {
             margin: 3px 0;
@@ -941,7 +941,7 @@ export async function generateTicketHTMLFromData(
             margin: 8px 0;
             text-align: center;
             font-weight: bold;
-            font-size: 16px;
+            font-size: 18px;
           }
         </style>
       </head>
@@ -1057,7 +1057,7 @@ export async function generateTicketHTMLFromData(
             </div>
 
             <div class="section">
-              <div style="font-weight: bold; margin-bottom: 4px; font-size: 16px;">PRODUCTOS:</div>
+              <div style="font-weight: bold; margin-bottom: 4px; font-size: 18px;">PRODUCTOS:</div>
               ${filteredDetails
                 .map((item: any) => {
                   const isUnit = item.vendido_por_unidad || item.unidad_venta === "unidad"
@@ -1116,8 +1116,8 @@ export async function generateTicketHTMLFromData(
               order.observaciones
                 ? `
             <div class="section">
-              <div style="font-weight: bold; font-size: 16px;">OBSERVACIONES:</div>
-              <div style="font-size: 14px; font-weight: bold; margin-top: 2px;">${order.observaciones.toUpperCase()}</div>
+              <div style="font-weight: bold; font-size: 18px;">OBSERVACIONES:</div>
+              <div style="font-size: 16px; font-weight: bold; margin-top: 2px;">${order.observaciones.toUpperCase()}</div>
             </div>
             `
                 : ""
@@ -1154,7 +1154,7 @@ export async function generateTicketHTMLFromData(
                 : ""
             }
 
-            ${forClient ? '<div style="text-align: center; font-size: 9px; margin-top: 12px;">TICKET NO VALIDO COMO FACTURA</div>' : ""}
+            ${forClient ? '<div style="text-align: center; font-size: 11px; margin-top: 12px;">TICKET NO VALIDO COMO FACTURA</div>' : ""}
           </div>
         `,
           )
