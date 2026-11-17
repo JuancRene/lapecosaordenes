@@ -2501,9 +2501,9 @@ export default function OrderInterface({
                         </div>
                         {/* Selector de fecha y hora de envío */}
                         {customer?.tipoEntrega === "envio" && (
-                          <div>
-                            <Label className="text-sm font-medium">Fecha y Turno de Envío</Label>
-                            <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Turno de envío">
+                          <div className="grid grid-cols-2 items-center gap-3">
+                            <Label className="col-span-2 text-sm font-medium">Fecha y Turno de Envío</Label>
+                            <div className="col-start-2 row-start-2 grid grid-cols-2 gap-2" role="group" aria-label="Turno de envío">
                               <Button
                                 type="button"
                                 variant={getPickupShift(customer?.fechaEnvio) === "mañana" ? "default" : "outline"}
@@ -2532,8 +2532,8 @@ export default function OrderInterface({
                               </Button>
                             </div>
 
-                            <div className="flex gap-2">
-                              <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
+                            <div className="contents">
+                              <div className="col-start-1 row-start-2 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
                                 <div className="flex items-center justify-center gap-2">
                                   {/* Day selector */}
                                   <div className="flex flex-col items-center gap-1">
@@ -2708,10 +2708,10 @@ export default function OrderInterface({
                                 </div>
                               </div>
 
-                              <span className="text-2xl font-bold text-muted-foreground self-center">:</span>
+                              <span className="hidden">:</span>
 
                               {/* Time selector */}
-                              <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
+                              <div className="hidden">
                                 <div className="flex items-center justify-center gap-2">
                                   {/* Hour selector (11-13) */}
                                   <div className="flex flex-col items-center gap-1">
@@ -3701,10 +3701,10 @@ export default function OrderInterface({
                     </div>
 
                     {/* Selector de fecha y hora de envío */}
-                    {customer?.tipoEntrega === "envio" && (
-                      <div>
-                        <Label className="text-sm font-medium">Fecha y Turno de Envío</Label>
-                            <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Turno de envío">
+{customer?.tipoEntrega === "envio" && (
+                      <div className="grid grid-cols-2 items-center gap-3">
+                        <Label className="col-span-2 text-sm font-medium">Fecha y Turno de Envío</Label>
+                        <div className="col-start-2 row-start-2 grid grid-cols-2 gap-2" role="group" aria-label="Turno de envío">
                               <Button
                                 type="button"
                                 variant={getPickupShift(customer?.fechaEnvio) === "mañana" ? "default" : "outline"}
@@ -3733,8 +3733,8 @@ export default function OrderInterface({
                               </Button>
                             </div>
 
-                        <div className="flex gap-2">
-                          <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
+                        <div className="contents">
+                          <div className="col-start-1 row-start-2 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
                             <div className="flex items-center justify-center gap-2">
                               {/* Day selector */}
                               <div className="flex flex-col items-center gap-1">
@@ -3907,10 +3907,10 @@ export default function OrderInterface({
                             </div>
                           </div>
 
-                          <span className="text-2xl font-bold text-muted-foreground self-center">:</span>
+                          <span className="hidden">:</span>
 
                           {/* Time selector */}
-                          <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
+                          <div className="hidden">
                             <div className="flex items-center justify-center gap-2">
                               {/* Hour selector (11-13) */}
                               <div className="flex flex-col items-center gap-1">
