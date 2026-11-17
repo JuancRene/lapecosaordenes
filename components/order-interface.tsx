@@ -283,9 +283,16 @@ export default function OrderInterface({
     return formatLocalDate(allowedDate).slice(0, 16) // Format: YYYY-MM-DDTHH:MM
   }
 
+  const getPickupShift = (dateTimeString?: string) => {
+    if (!dateTimeString) return null
+    const hour = Number(dateTimeString.split("T")[1]?.slice(0, 2))
+    if (!Number.isInteger(hour)) return null
+    return hour < 14 ? "mañana" : "tarde"
+  }
+
   const validatePickupTime = (dateTimeString: string): { valid: boolean; message?: string } => {
     if (!dateTimeString) {
-      return { valid: false, message: "La fecha y hora de retiro son obligatorias." }
+      return { valid: false, message: "La fecha y el turno de retiro son obligatorios." }
     }
 
     const datePart = dateTimeString.split("T")[0]
@@ -1087,7 +1094,7 @@ export default function OrderInterface({
 
     if (customer?.tipoEntrega === "retiro") {
       if (!customer.fechaRetiro) {
-        errors.fechaRetiro = "Fecha y hora de retiro requeridas"
+        errors.fechaRetiro = "Fecha y turno de retiro requeridos"
       } else {
         const pickupValidation = validatePickupTime(customer.fechaRetiro)
         if (!pickupValidation.valid) {
@@ -1893,7 +1900,7 @@ export default function OrderInterface({
     // Validar fecha y horario según el tipo de entrega antes de guardar
     if (customer?.tipoEntrega === "retiro") {
       if (!customer.fechaRetiro) {
-        toast({ title: "Fecha y hora requeridas", description: "Seleccione la fecha y hora de retiro.", variant: "destructive" })
+        toast({ title: "Fecha y turno requeridos", description: "Seleccione la fecha y el turno de retiro.", variant: "destructive" })
         return
       }
       const validation = validatePickupTime(customer.fechaRetiro)
@@ -2818,9 +2825,9 @@ export default function OrderInterface({
                         )}
                         {customer?.tipoEntrega === "retiro" && (
                           <div>
-                            <Label className="text-sm font-medium">Fecha y Hora de Retiro (Obligatorio)</Label>
+                            <Label className="text-sm font-medium">Fecha y Turno de Retiro (Obligatorio)</Label>
 
-                            <div className="flex gap-2">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                               <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
                                 <div className="flex items-center justify-center gap-2">
                                   {/* Day selector */}
@@ -2994,203 +3001,37 @@ export default function OrderInterface({
                                 </div>
                               </div>
 
-                              <span className="text-2xl font-bold text-muted-foreground self-center">/</span>
-
-                              <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
-                                <div className="flex items-center justify-center gap-2">
-                                  {/* Hour selector */}
-                                  <div className="flex flex-col items-center gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const currentTime =
-                                          customer?.fechaRetiro?.split("T")[1]?.substring(0, 5) || "08:30"
-                                        const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                        let newHours = hours + 1
-                                        if (newHours > 21) newHours = 8
-                                        else if (newHours === 14) newHours = 17
-
-                                        let newMinutes = minutes
-                                        if (newHours === 8) {
-                                          newMinutes = 30
-                                        } else if (newHours === 13) {
-                                          if (minutes > 30) newMinutes = 0
-                                        } else if (newHours === 17) {
-                                          if (minutes > 30) newMinutes = 0
-                                        } else if (newHours === 21) {
-                                          newMinutes = 0
-                                        }
-
-                                        const timeValue = `${newHours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`
-                                        const dateValue = customer?.fechaRetiro
-                                          ? customer.fechaRetiro.split("T")[0]
-                                          : new Date().toISOString().split("T")[0]
-
-                                        // Validar que la fecha/hora no sea pasada
-                                        const selectedDateTime = new Date(`${dateValue}T${timeValue}:00`)
-                                        const now = new Date()
-
-                                        if (selectedDateTime >= now) {
-                                          setCustomer({
-                                            ...customer,
-                                            fechaRetiro: `${dateValue}T${timeValue}`,
-                                          })
-                                        }
-                                      }}
-                                      className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                    >
-                                      <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                    </button>
-                                    <span className="text-3xl font-bold text-foreground tabular-nums">
-                                      {customer?.fechaRetiro
-                                        ? customer.fechaRetiro.split("T")[1]?.substring(0, 2)
-                                        : "08"}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const currentTime =
-                                          customer?.fechaRetiro?.split("T")[1]?.substring(0, 5) || "08:30"
-                                        const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                        let newHours = hours - 1
-                                        if (newHours < 8) newHours = 21
-                                        else if (newHours === 16) newHours = 13
-
-                                        let newMinutes = minutes
-                                        if (newHours === 8) {
-                                          newMinutes = 45
-                                        } else if (newHours === 13) {
-                                          if (minutes > 30) newMinutes = 30
-                                        } else if (newHours === 17) {
-                                          if (minutes > 30) newMinutes = 30
-                                        } else if (newHours === 21) {
-                                          newMinutes = 0
-                                        }
-
-                                        const timeValue = `${newHours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`
-                                        const dateValue = customer?.fechaRetiro
-                                          ? customer.fechaRetiro.split("T")[0]
-                                          : new Date().toISOString().split("T")[0]
-
-                                        // Validar que la fecha/hora no sea pasada
-                                        const selectedDateTime = new Date(`${dateValue}T${timeValue}:00`)
-                                        const now = new Date()
-
-                                        if (selectedDateTime >= now) {
-                                          setCustomer({
-                                            ...customer,
-                                            fechaRetiro: `${dateValue}T${timeValue}`,
-                                          })
-                                        }
-                                      }}
-                                      className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                    >
-                                      <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                    </button>
-                                  </div>
-
-                                  <span className="text-2xl font-bold text-muted-foreground self-center">:</span>
-
-                                  {/* Minute selector */}
-                                  <div className="flex flex-col items-center gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const currentTime =
-                                          customer?.fechaRetiro?.split("T")[1]?.substring(0, 5) || "08:30"
-                                        const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                        let allowedMinutes: number[] = []
-                                        if (hours === 8) {
-                                          allowedMinutes = [30, 45]
-                                        } else if (hours === 13) {
-                                          allowedMinutes = [0, 15, 30]
-                                        } else if (hours === 17) {
-                                          allowedMinutes = [0, 15, 30]
-                                        } else if (hours === 21) {
-                                          allowedMinutes = [0]
-                                        } else {
-                                          allowedMinutes = [0, 15, 30, 45]
-                                        }
-
-                                        const currentIndex = allowedMinutes.indexOf(minutes)
-                                        const nextIndex = (currentIndex + 1) % allowedMinutes.length
-                                        const newMinutes = allowedMinutes[nextIndex]
-
-                                        const timeValue = `${hours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`
-                                        const dateValue = customer?.fechaRetiro
-                                          ? customer.fechaRetiro.split("T")[0]
-                                          : new Date().toISOString().split("T")[0]
-
-                                        // Validar que la fecha/hora no sea pasada
-                                        const selectedDateTime = new Date(`${dateValue}T${timeValue}:00`)
-                                        const now = new Date()
-
-                                        if (selectedDateTime >= now) {
-                                          setCustomer({
-                                            ...customer,
-                                            fechaRetiro: `${dateValue}T${timeValue}`,
-                                          })
-                                        }
-                                      }}
-                                      className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                    >
-                                      <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                    </button>
-                                    <span className="text-3xl font-bold text-foreground tabular-nums">
-                                      {customer?.fechaRetiro
-                                        ? customer.fechaRetiro.split("T")[1]?.substring(3, 5)
-                                        : "30"}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const currentTime =
-                                          customer?.fechaRetiro?.split("T")[1]?.substring(0, 5) || "08:30"
-                                        const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                        let allowedMinutes: number[] = []
-                                        if (hours === 8) {
-                                          allowedMinutes = [30, 45]
-                                        } else if (hours === 13) {
-                                          allowedMinutes = [0, 15, 30]
-                                        } else if (hours === 17) {
-                                          allowedMinutes = [0, 15, 30]
-                                        } else if (hours === 21) {
-                                          allowedMinutes = [0]
-                                        } else {
-                                          allowedMinutes = [0, 15, 30, 45]
-                                        }
-
-                                        const currentIndex = allowedMinutes.indexOf(minutes)
-                                        const prevIndex =
-                                          currentIndex === 0 ? allowedMinutes.length - 1 : currentIndex - 1
-                                        const newMinutes = allowedMinutes[prevIndex]
-
-                                        const timeValue = `${hours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`
-                                        const dateValue = customer?.fechaRetiro
-                                          ? customer.fechaRetiro.split("T")[0]
-                                          : new Date().toISOString().split("T")[0]
-
-                                        // Validar que la fecha/hora no sea pasada
-                                        const selectedDateTime = new Date(`${dateValue}T${timeValue}:00`)
-                                        const now = new Date()
-
-                                        if (selectedDateTime >= now) {
-                                          setCustomer({
-                                            ...customer,
-                                            fechaRetiro: `${dateValue}T${timeValue}`,
-                                          })
-                                        }
-                                      }}
-                                      className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                    >
-                                      <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                    </button>
-                                  </div>
-                                </div>
+                              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Turno de retiro">
+                                <Button
+                                  type="button"
+                                  variant={getPickupShift(customer?.fechaRetiro) === "mañana" ? "default" : "outline"}
+                                  aria-pressed={getPickupShift(customer?.fechaRetiro) === "mañana"}
+                                  onClick={() => {
+                                    const dateValue = customer?.fechaRetiro?.split("T")[0] || formatLocalDate(new Date()).split("T")[0]
+                                    setCustomer({ ...customer, fechaRetiro: `${dateValue}T08:30` })
+                                    if (validationErrors.fechaRetiro) {
+                                      setValidationErrors((prev) => ({ ...prev, fechaRetiro: "" }))
+                                    }
+                                  }}
+                                  className="h-12 w-full text-sm"
+                                >
+                                  Turno mañana
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant={getPickupShift(customer?.fechaRetiro) === "tarde" ? "default" : "outline"}
+                                  aria-pressed={getPickupShift(customer?.fechaRetiro) === "tarde"}
+                                  onClick={() => {
+                                    const dateValue = customer?.fechaRetiro?.split("T")[0] || formatLocalDate(new Date()).split("T")[0]
+                                    setCustomer({ ...customer, fechaRetiro: `${dateValue}T17:30` })
+                                    if (validationErrors.fechaRetiro) {
+                                      setValidationErrors((prev) => ({ ...prev, fechaRetiro: "" }))
+                                    }
+                                  }}
+                                  className="h-12 w-full text-sm"
+                                >
+                                  Turno tarde
+                                </Button>
                               </div>
                             </div>
 
@@ -4143,9 +3984,9 @@ export default function OrderInterface({
                     )}
                     {customer?.tipoEntrega === "retiro" && (
                       <div>
-                        <Label className="text-sm font-medium">Fecha y Hora de Retiro (Obligatorio)</Label>
+                        <Label className="text-sm font-medium">Fecha y Turno de Retiro (Obligatorio)</Label>
 
-                        <div className="flex gap-2">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
                             <div className="flex items-center justify-center gap-2">
                               {/* Day selector */}
@@ -4317,194 +4158,37 @@ export default function OrderInterface({
                             </div>
                           </div>
 
-                          <span className="text-2xl font-bold text-muted-foreground self-center">/</span>
-
-                          <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
-                            <div className="flex items-center justify-center gap-2">
-                              {/* Hour selector */}
-                              <div className="flex flex-col items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentTime = customer?.fechaRetiro?.split("T")[1]?.substring(0, 5) || "08:30"
-                                    const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                    let newHours = hours + 1
-                                    if (newHours > 21) newHours = 8
-                                    else if (newHours === 14) newHours = 17
-
-                                    let newMinutes = minutes
-                                    if (newHours === 8) {
-                                      newMinutes = 30
-                                    } else if (newHours === 13) {
-                                      if (minutes > 30) newMinutes = 0
-                                    } else if (newHours === 17) {
-                                      if (minutes > 30) newMinutes = 0
-                                    } else if (newHours === 21) {
-                                      newMinutes = 0
-                                    }
-
-                                    const timeValue = `${newHours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`
-                                    const dateValue = customer?.fechaRetiro
-                                      ? customer.fechaRetiro.split("T")[0]
-                                      : new Date().toISOString().split("T")[0]
-
-                                    // Validar que la fecha/hora no sea pasada
-                                    const selectedDateTime = new Date(`${dateValue}T${timeValue}:00`)
-                                    const now = new Date()
-
-                                    if (selectedDateTime >= now) {
-                                      setCustomer({
-                                        ...customer,
-                                        fechaRetiro: `${dateValue}T${timeValue}`,
-                                      })
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                                <span className="text-3xl font-bold text-foreground tabular-nums">
-                                  {customer?.fechaRetiro ? customer.fechaRetiro.split("T")[1]?.substring(0, 2) : "08"}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentTime = customer?.fechaRetiro?.split("T")[1]?.substring(0, 5) || "08:30"
-                                    const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                    let newHours = hours - 1
-                                    if (newHours < 8) newHours = 21
-                                    else if (newHours === 16) newHours = 13
-
-                                    let newMinutes = minutes
-                                    if (newHours === 8) {
-                                      newMinutes = 45
-                                    } else if (newHours === 13) {
-                                      if (minutes > 30) newMinutes = 30
-                                    } else if (newHours === 17) {
-                                      if (minutes > 30) newMinutes = 30
-                                    } else if (newHours === 21) {
-                                      newMinutes = 0
-                                    }
-
-                                    const timeValue = `${newHours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`
-                                    const dateValue = customer?.fechaRetiro
-                                      ? customer.fechaRetiro.split("T")[0]
-                                      : new Date().toISOString().split("T")[0]
-
-                                    // Validar que la fecha/hora no sea pasada
-                                    const selectedDateTime = new Date(`${dateValue}T${timeValue}:00`)
-                                    const now = new Date()
-
-                                    if (selectedDateTime >= now) {
-                                      setCustomer({
-                                        ...customer,
-                                        fechaRetiro: `${dateValue}T${timeValue}`,
-                                      })
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                              </div>
-
-                              <span className="text-2xl font-bold text-muted-foreground self-center">:</span>
-
-                              {/* Minute selector */}
-                              <div className="flex flex-col items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentTime = customer?.fechaRetiro?.split("T")[1]?.substring(0, 5) || "08:30"
-                                    const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                    let allowedMinutes: number[] = []
-                                    if (hours === 8) {
-                                      allowedMinutes = [30, 45]
-                                    } else if (hours === 13) {
-                                      allowedMinutes = [0, 15, 30]
-                                    } else if (hours === 17) {
-                                      allowedMinutes = [0, 15, 30]
-                                    } else if (hours === 21) {
-                                      allowedMinutes = [0]
-                                    } else {
-                                      allowedMinutes = [0, 15, 30, 45]
-                                    }
-
-                                    const currentIndex = allowedMinutes.indexOf(minutes)
-                                    const nextIndex = (currentIndex + 1) % allowedMinutes.length
-                                    const newMinutes = allowedMinutes[nextIndex]
-
-                                    const timeValue = `${hours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`
-                                    const dateValue = customer?.fechaRetiro
-                                      ? customer.fechaRetiro.split("T")[0]
-                                      : new Date().toISOString().split("T")[0]
-
-                                    // Validar que la fecha/hora no sea pasada
-                                    const selectedDateTime = new Date(`${dateValue}T${timeValue}:00`)
-                                    const now = new Date()
-
-                                    if (selectedDateTime >= now) {
-                                      setCustomer({
-                                        ...customer,
-                                        fechaRetiro: `${dateValue}T${timeValue}`,
-                                      })
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                                <span className="text-3xl font-bold text-foreground tabular-nums">
-                                  {customer?.fechaRetiro ? customer.fechaRetiro.split("T")[1]?.substring(3, 5) : "30"}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentTime = customer?.fechaRetiro?.split("T")[1]?.substring(0, 5) || "08:30"
-                                    const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                    let allowedMinutes: number[] = []
-                                    if (hours === 8) {
-                                      allowedMinutes = [30, 45]
-                                    } else if (hours === 13) {
-                                      allowedMinutes = [0, 15, 30]
-                                    } else if (hours === 17) {
-                                      allowedMinutes = [0, 15, 30]
-                                    } else if (hours === 21) {
-                                      allowedMinutes = [0]
-                                    } else {
-                                      allowedMinutes = [0, 15, 30, 45]
-                                    }
-
-                                    const currentIndex = allowedMinutes.indexOf(minutes)
-                                    const prevIndex = currentIndex === 0 ? allowedMinutes.length - 1 : currentIndex - 1
-                                    const newMinutes = allowedMinutes[prevIndex]
-
-                                    const timeValue = `${hours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`
-                                    const dateValue = customer?.fechaRetiro
-                                      ? customer.fechaRetiro.split("T")[0]
-                                      : new Date().toISOString().split("T")[0]
-
-                                    // Validar que la fecha/hora no sea pasada
-                                    const selectedDateTime = new Date(`${dateValue}T${timeValue}:00`)
-                                    const now = new Date()
-
-                                    if (selectedDateTime >= now) {
-                                      setCustomer({
-                                        ...customer,
-                                        fechaRetiro: `${dateValue}T${timeValue}`,
-                                      })
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                              </div>
-                            </div>
+                          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Turno de retiro">
+                            <Button
+                              type="button"
+                              variant={getPickupShift(customer?.fechaRetiro) === "mañana" ? "default" : "outline"}
+                              aria-pressed={getPickupShift(customer?.fechaRetiro) === "mañana"}
+                              onClick={() => {
+                                const dateValue = customer?.fechaRetiro?.split("T")[0] || formatLocalDate(new Date()).split("T")[0]
+                                setCustomer({ ...customer, fechaRetiro: `${dateValue}T08:30` })
+                                if (validationErrors.fechaRetiro) {
+                                  setValidationErrors((prev) => ({ ...prev, fechaRetiro: "" }))
+                                }
+                              }}
+                              className="h-12 w-full text-sm"
+                            >
+                              Turno mañana
+                            </Button>
+                            <Button
+                              type="button"
+                              variant={getPickupShift(customer?.fechaRetiro) === "tarde" ? "default" : "outline"}
+                              aria-pressed={getPickupShift(customer?.fechaRetiro) === "tarde"}
+                              onClick={() => {
+                                const dateValue = customer?.fechaRetiro?.split("T")[0] || formatLocalDate(new Date()).split("T")[0]
+                                setCustomer({ ...customer, fechaRetiro: `${dateValue}T17:30` })
+                                if (validationErrors.fechaRetiro) {
+                                  setValidationErrors((prev) => ({ ...prev, fechaRetiro: "" }))
+                                }
+                              }}
+                              className="h-12 w-full text-sm"
+                            >
+                              Turno tarde
+                            </Button>
                           </div>
                         </div>
 

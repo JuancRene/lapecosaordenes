@@ -154,7 +154,12 @@ export async function generateTicketHTML(
       month: "2-digit",
       year: "numeric",
     })
-    horaRetiroFormateada = `${fechaRetiro.getHours().toString().padStart(2, "0")}:${fechaRetiro.getMinutes().toString().padStart(2, "0")}`
+    horaRetiroFormateada =
+      order.tipo_pedido === "retiro"
+        ? fechaRetiro.getHours() < 14
+          ? "Turno mañana"
+          : "Turno tarde"
+        : `${fechaRetiro.getHours().toString().padStart(2, "0")}:${fechaRetiro.getMinutes().toString().padStart(2, "0")}`
   }
 
   const getClientValue = (value1: any, value2: any, defaultValue = "N/A") => {
@@ -734,7 +739,12 @@ export async function generateTicketHTMLFromData(
       month: "2-digit",
       year: "numeric",
     })
-    horaRetiroFormateada = `${fechaRetiro.getHours().toString().padStart(2, "0")}:${fechaRetiro.getMinutes().toString().padStart(2, "0")}`
+    horaRetiroFormateada =
+      order.tipo_pedido === "retiro"
+        ? fechaRetiro.getHours() < 14
+          ? "Turno mañana"
+          : "Turno tarde"
+        : `${fechaRetiro.getHours().toString().padStart(2, "0")}:${fechaRetiro.getMinutes().toString().padStart(2, "0")}`
   }
 
   const getClientValue = (value1: any, value2: any, defaultValue = "N/A") => {

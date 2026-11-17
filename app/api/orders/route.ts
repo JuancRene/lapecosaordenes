@@ -197,7 +197,7 @@ export async function POST(request: Request) {
     const fechaEnvio = customer.tipoEntrega === "envio" && customer.fechaEnvio ? customer.fechaEnvio : null
     const selectedDate = customer.tipoEntrega === "envio" ? fechaEnvio : fechaRetiro
     if (!selectedDate) {
-      return NextResponse.json({ error: "La fecha y hora de retiro son obligatorias." }, { status: 400 })
+      return NextResponse.json({ error: "La fecha y el turno de retiro son obligatorios." }, { status: 400 })
     }
     const [datePart, timePart] = String(selectedDate).split("T")
     const [year, month, day] = (datePart || "").split("-").map(Number)
