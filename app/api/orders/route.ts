@@ -250,11 +250,17 @@ export async function POST(request: Request) {
 
       // 23/12 de mañana: 001 al 050 | 23/12 de tarde: 051 al 100
       // 24/12 de mañana: 101 al 250 | 24/12 de tarde: 251 al 400
+      // 30/12 de mañana: 401 al 450 | 30/12 de tarde: 451 al 500
+      // 31/12 de mañana: 501 al 650 | 31/12 de tarde: 651 al 800
 
-      if (day === 23 || day === 30) {
+      if (day === 23) {
         return shift === "mañana" ? { min: 1, max: 50 } : { min: 51, max: 100 }
-      } else if (day === 24 || day === 31) {
+      } else if (day === 24) {
         return shift === "mañana" ? { min: 101, max: 250 } : { min: 251, max: 400 }
+      } else if (day === 30) {
+        return shift === "mañana" ? { min: 401, max: 450 } : { min: 451, max: 500 }
+      } else if (day === 31) {
+        return shift === "mañana" ? { min: 501, max: 650 } : { min: 651, max: 800 }
       }
 
       return { min: 1, max: 1000 }
