@@ -248,15 +248,13 @@ export async function POST(request: Request) {
       const date = new Date(dateStr)
       const day = date.getDate()
 
-      // 23/12-30/12 de mañana: 1 al 75
-      // 23/12-30/12 de tarde: 76 al 150
-      // 24/12-31/12 de mañana: 151 al 300
-      // 24/12-31/12 de tarde: 301 al 500
+      // 23/12 de mañana: 001 al 050 | 23/12 de tarde: 051 al 100
+      // 24/12 de mañana: 101 al 250 | 24/12 de tarde: 251 al 400
 
       if (day === 23 || day === 30) {
-        return shift === "mañana" ? { min: 1, max: 75 } : { min: 76, max: 150 }
+        return shift === "mañana" ? { min: 1, max: 50 } : { min: 51, max: 100 }
       } else if (day === 24 || day === 31) {
-        return shift === "mañana" ? { min: 151, max: 300 } : { min: 301, max: 500 }
+        return shift === "mañana" ? { min: 101, max: 250 } : { min: 251, max: 400 }
       }
 
       return { min: 1, max: 1000 }
