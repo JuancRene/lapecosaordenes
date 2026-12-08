@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Search, ShoppingCart, Edit2, Trash2, ChevronUp, ChevronDown, RefreshCw } from "lucide-react"
+import { Search, ShoppingCart, Edit2, Trash2, ChevronUp, ChevronDown, RefreshCw, ArrowLeft } from "lucide-react"
 import type { Empleado, Produto, Cliente } from "@/lib/database"
 import { useToast } from "@/hooks/use-toast"
 import { OrdersDashboard } from "@/components/orders-dashboard"
@@ -135,6 +135,7 @@ export default function OrderInterface({
   const handleSellerNumberChange = (value: string) => {
     setSellerNumber(value)
     sessionStorage.setItem("seller_number", value)
+    setValidationErrors((prev) => (prev.sellerNumber ? { ...prev, sellerNumber: "" } : prev))
   }
 
   const [selectedProduct, setSelectedProduct] = useState<Produto | null>(null)
@@ -1070,6 +1071,10 @@ export default function OrderInterface({
 
   const handleCustomerSubmit = () => {
     const errors: ValidationErrors = {}
+
+    if (!sellerNumber.trim()) {
+      errors.sellerNumber = "Número de vendedor requerido"
+    }
 
     if (!customer?.nombre?.trim()) {
       errors.nombre = "Nombre requerido"
@@ -2403,7 +2408,7 @@ export default function OrderInterface({
                         </div>
                           </div>
                           </div>
-                          <div className="w-fit max-w-full rounded-lg border border-red-200 bg-red-50 p-3">
+                          <div className={`w-fit max-w-full rounded-lg border bg-red-50 p-3 ${validationErrors.sellerNumber ? "border-red-500 ring-2 ring-red-500" : "border-red-200"}`}>
                             <label htmlFor="seller-number" className="mb-1 block text-[10px] font-semibold text-red-900">
                               NÚMERO DE VENDEDOR <span aria-hidden="true">*</span>
                             </label>
@@ -2413,7 +2418,7 @@ export default function OrderInterface({
                               onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 2))}
                               inputMode="numeric"
                               required
-                              className="h-9 w-24 rounded-md border border-red-300 bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
+                              className={`h-9 w-24 rounded-md border bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500 ${validationErrors.sellerNumber ? "border-red-500" : "border-red-300"}`}
                               placeholder="N.º"
                             />
                           </div>
@@ -3198,7 +3203,19 @@ export default function OrderInterface({
                   <div className="space-y-6">
                     <div className="mb-8 space-y-6">
                       <div className="flex items-center justify-between">
-                        <h2 className="text-3xl font-bold text-foreground">Seleccionar Productos</h2>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowCustomerForm(true)}
+                            className="flex items-center gap-2 bg-transparent"
+                          >
+                            <ArrowLeft className="h-4 w-4" />
+                            Volver a datos del cliente
+                          </Button>
+                          <h2 className="text-3xl font-bold text-foreground">Seleccionar Productos</h2>
+                        </div>
                         <Button
                           variant="outline"
                           size="sm"
@@ -3603,7 +3620,7 @@ export default function OrderInterface({
                     </div>
                       </div>
                       </div>
-                      <div className="w-fit max-w-full rounded-lg border border-red-200 bg-red-50 p-3">
+                      <div className={`w-fit max-w-full rounded-lg border bg-red-50 p-3 ${validationErrors.sellerNumber ? "border-red-500 ring-2 ring-red-500" : "border-red-200"}`}>
                         <label htmlFor="seller-number" className="mb-1 block text-[10px] font-semibold text-red-900">
                           NÚMERO DE VENDEDOR <span aria-hidden="true">*</span>
                         </label>
@@ -3613,7 +3630,7 @@ export default function OrderInterface({
                           onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 2))}
                           inputMode="numeric"
                           required
-                          className="h-9 w-24 rounded-md border border-red-300 bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500"
+                          className={`h-9 w-24 rounded-md border bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500 ${validationErrors.sellerNumber ? "border-red-500" : "border-red-300"}`}
                           placeholder="N.º"
                         />
                       </div>
@@ -4383,7 +4400,19 @@ export default function OrderInterface({
               <div className="space-y-6">
                 <div className="mb-8 space-y-6">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-3xl font-bold text-foreground">Seleccionar Productos</h2>
+                    <div className="flex flex-wrap items-center gap-3">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowCustomerForm(true)}
+                            className="flex items-center gap-2 bg-transparent"
+                          >
+                            <ArrowLeft className="h-4 w-4" />
+                            Volver a datos del cliente
+                          </Button>
+                          <h2 className="text-3xl font-bold text-foreground">Seleccionar Productos</h2>
+                        </div>
                     <Button
                       variant="outline"
                       size="sm"
