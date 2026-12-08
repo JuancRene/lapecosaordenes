@@ -22,6 +22,25 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { formatAddress } from "@/lib/utils"
+import { Calendar as DayCalendar } from "@/components/ui/calendar"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+
+const toLocalDateString = (date: Date) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${year}-${month}-${day}`
+}
+
+const parseLocalDateString = (dateStr: string) => {
+  const [year, month, day] = dateStr.split("-").map(Number)
+  return new Date(year, month - 1, day)
+}
+
+const formatSummaryDate = (dateStr: string) => {
+  const [year, month, day] = dateStr.split("-")
+  return `${day}/${month}/${year}`
+}
 
 const getHourFromDate = (dateString: string | null | undefined): number => {
   if (!dateString) return 0
@@ -2082,16 +2101,18 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   }
   // </CHANGE>
 
-  const handleDateToggle = (date: string) => {
-    setSelectedDates((prev) => {
-      const newDates = prev.includes(date) ? prev.filter((d) => d !== date) : [...prev, date].sort()
-      if (newDates.length > 0) {
-        fetchSummaryData(newDates)
-      } else {
-        setSummaryData({}) // Clear data if no dates are selected
-      }
-      return newDates
-    })
+  const handleSummaryDatesChange = (dates: Date[] | undefined) => {
+    const newDates = [...new Set((dates ?? []).map(toLocalDateString))].sort()
+    setSelectedDates(newDates)
+    if (newDates.length > 0) {
+      fetchSummaryData(newDates)
+    } else {
+      setSummaryData({}) // Clear data if no dates are selected
+    }
+  }
+
+  const selectTodayForSummary = () => {
+    handleSummaryDatesChange([...selectedDates.map(parseLocalDateString), new Date()])
   }
 
   const handlePrintSummary = () => {
@@ -3146,27 +3167,31 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
           <div className="space-y-6">
             <div>
               <label className="block text-sm font-medium mb-3">1. Seleccionar Días para el Resumen</label>
-              <div className="flex flex-wrap gap-2">
-                {Array.from({ length: 11 }, (_, i) => {
-                  const date = new Date()
-                  date.setDate(date.getDate() + (i - 5)) // -5 a +5
-                  const dateStr = date.toISOString().split("T")[0]
-                  const dayNum = date.getDate()
-                  const isSelected = selectedDates.includes(dateStr)
-
-                  return (
-                    <Button
-                      key={dateStr}
-                      variant={isSelected ? "default" : "outline"}
-                      size="lg"
-                      onClick={() => handleDateToggle(dateStr)}
-                      className="min-w-[60px]"
-                    >
-                      {dayNum}
-                    </Button>
-                  )
-                })}
-              </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="w-full justify-start gap-3 font-normal">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    {selectedDates.length > 0 ? selectedDates.map(formatSummaryDate).join(", ") : "Seleccionar fechas"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <DayCalendar
+                    mode="multiple"
+                    selected={selectedDates.map(parseLocalDateString)}
+                    onSelect={handleSummaryDatesChange}
+                    footer={
+                      <div className="flex items-center justify-between border-t border-gray-200 px-4 py-2">
+                        <Button variant="ghost" size="sm" onClick={() => handleSummaryDatesChange(undefined)}>
+                          Borrar
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={selectTodayForSummary}>
+                          Hoy
+                        </Button>
+                      </div>
+                    }
+                  />
+                </PopoverContent>
+              </Popover>
               {/* </CHANGE> */}
               {selectedDates.length > 0 && (
                 <p className="text-sm text-muted-foreground mt-2">{selectedDates.length} día(s) seleccionado(s)</p>
