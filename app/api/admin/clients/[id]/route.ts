@@ -5,9 +5,9 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 export const fetchCache = "force-no-store"
 
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const clientId = Number.parseInt(params.id)
+    const clientId = Number.parseInt((await params).id)
     const body = await request.json()
     const { nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento } = body
 
@@ -68,10 +68,10 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    console.log("[v0] DELETE client - Start, ID:", params.id)
-    const clientId = Number.parseInt(params.id)
+    const clientId = Number.parseInt((await params).id)
+    console.log("[v0] DELETE client - Start, ID:", clientId)
     const db = getDatabase()
 
     console.log("[v0] Fetching client data for ID:", clientId)
