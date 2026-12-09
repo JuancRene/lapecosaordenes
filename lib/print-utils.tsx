@@ -106,23 +106,9 @@ export async function generateTicketHTML(
 
   const deliveryCost = Number(order.costo_envio || 0)
 
-  const shouldSkipItem = (item: any): boolean => {
-    const tipoPrecio = item.producto_tipo_precio || item.tipo_precio
-    const pesoReal = item.peso_real
-
-    // Only weight-based products need to be weighed
-    // If it's a weight product and doesn't have peso_real, it's pending
-    if (tipoPrecio === "peso" && !pesoReal) return true
-
-    return false
-  }
-
-  const hasPendingProducts = filteredDetails.some((item: any) => shouldSkipItem(item))
-
-  if (forClient || (order.estado === "pendiente" && hasPendingProducts)) {
-    showPrices = false
-    clientPrices = false
-  }
+  // Tickets never print prices, neither internal nor client.
+  showPrices = false
+  clientPrices = false
 
   const totalPedido =
     showPrices || clientPrices
@@ -692,22 +678,9 @@ export async function generateTicketHTMLFromData(
 
   const deliveryCost = Number(order.costo_envio || 0)
 
-  const shouldSkipItem = (item: any): boolean => {
-    const tipoPrecio = item.producto_tipo_precio || item.tipo_precio
-    const pesoReal = item.peso_real
-
-    // Only weight-based products need to be weighed
-    if (tipoPrecio === "peso" && !pesoReal) return true
-
-    return false
-  }
-
-  const hasPendingProducts = filteredDetails.some((item: any) => shouldSkipItem(item))
-
-  if (forClient || (order.estado === "pendiente" && hasPendingProducts)) {
-    showPrices = false
-    clientPrices = false
-  }
+  // Tickets never print prices, neither internal nor client.
+  showPrices = false
+  clientPrices = false
 
   const totalPedido =
     showPrices || clientPrices
