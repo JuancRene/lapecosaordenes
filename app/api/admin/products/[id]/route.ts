@@ -1,10 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { updateProduct, deleteProduct } from "@/lib/database"
 
-export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await params
     const { newId, nombre, categoria, precio, tipo_precio, imagen, permite_venta_por_unidad } = await request.json()
-    const productId = Number.parseInt(params.id)
+    const productId = Number.parseInt(id)
 
     console.log("[v0] Updating product:", { productId, nombre, categoria, precio, tipo_precio })
 
@@ -36,9 +37,10 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const productId = Number.parseInt(params.id)
+    const { id } = await params
+    const productId = Number.parseInt(id)
     console.log(`[v0] DELETE API called for product ID: ${productId}`)
     await deleteProduct(productId)
     console.log(`[v0] Product ${productId} deleted successfully`)
