@@ -119,7 +119,7 @@ export async function generateTicketHTML(
 
   const hasPendingProducts = filteredDetails.some((item: any) => shouldSkipItem(item))
 
-  if (order.estado === "pendiente" && hasPendingProducts) {
+  if (forClient || (order.estado === "pendiente" && hasPendingProducts)) {
     showPrices = false
     clientPrices = false
   }
@@ -704,7 +704,7 @@ export async function generateTicketHTMLFromData(
 
   const hasPendingProducts = filteredDetails.some((item: any) => shouldSkipItem(item))
 
-  if (order.estado === "pendiente" && hasPendingProducts) {
+  if (forClient || (order.estado === "pendiente" && hasPendingProducts)) {
     showPrices = false
     clientPrices = false
   }
