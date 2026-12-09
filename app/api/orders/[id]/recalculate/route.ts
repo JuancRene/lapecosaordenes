@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { calculatePedidoTotal } from "@/lib/database"
 
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const orderId = Number.parseInt(params.id)
+    const orderId = Number.parseInt((await params).id)
 
     if (isNaN(orderId)) {
       return NextResponse.json({ error: "ID de pedido inválido" }, { status: 400 })

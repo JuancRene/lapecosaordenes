@@ -5,10 +5,10 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 
 // PATCH - Update product availability
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { activo } = await request.json()
-    const productId = Number.parseInt(params.id)
+    const productId = Number.parseInt((await params).id)
 
     if (isNaN(productId)) {
       return NextResponse.json({ error: "ID de producto inválido" }, { status: 400 })

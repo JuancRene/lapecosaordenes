@@ -5,10 +5,10 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 export const fetchCache = "force-no-store"
 
-export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const customerData = await request.json()
-    const customer = await updateCustomer(Number(params.id), customerData)
+    const customer = await updateCustomer(Number((await params).id), customerData)
     return NextResponse.json(customer, {
       headers: {
         "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
@@ -23,9 +23,9 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    await deleteCustomer(Number(params.id))
+    await deleteCustomer(Number((await params).id))
     return NextResponse.json(
       { success: true },
       {
