@@ -34,7 +34,6 @@ export type AllocateResult = { ok: true; id: number } | { ok: false; reason: "ra
 /**
  * Elige un id libre y lo inserta. Si otro pedido se quedó con ese número
  * en el medio, reintenta. Si el rango está lleno, no inserta ni borra nada.
- * Misma regla que usa el alta de pedidos del personal.
  */
 export async function allocateUniqueId(options: {
   min: number

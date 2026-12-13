@@ -7,8 +7,11 @@
     "build": "next build",
     "dev": "next dev",
     "lint": "next lint",
+    "start": "next start",
     "test": "node --experimental-strip-types --import ./scripts/register-ts.mjs --test lib/*.test.ts",
-    "start": "next start"
+    "backup:db": "node scripts/db-backup/backup.mjs",
+    "restore:db": "node scripts/db-backup/restore.mjs",
+    "test:backup": "node scripts/db-backup/roundtrip.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

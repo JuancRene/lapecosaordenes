@@ -1,9 +1,10 @@
 import { enforceApiAccess } from "@/lib/guard"
-import { rowsOf } from "@/lib/db-errors"
+import { type NextRequest, NextResponse } from "next/server"
 import { getDatabase } from "@/lib/database"
+import { rowsOf } from "@/lib/db-errors"
 import { ensureOnlineOrdersSchema } from "@/lib/online-schema"
 import { formatAddress } from "@/lib/utils"
-import { NextResponse } from "next/server"
+import { normalizePresentedRevision, revisionMatches } from "@/lib/kitchen-live"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -43,6 +44,20 @@ type KitchenRow = {
   detalles: KitchenDetail[] | string | null
 }
 
+function liveHeaders(revision: string | null): Headers {
+  const headers = new Headers({
+    "Cache-Control": "private, no-store, max-age=0",
+    "CDN-Cache-Control": "no-store",
+    "Vercel-CDN-Cache-Control": "no-store",
+    Pragma: "no-cache",
+  })
+  if (revision) {
+    headers.set("ETag", `"${revision}"`)
+    headers.set("X-Kitchen-Revision", revision)
+  }
+  return headers
+}
+
 function readDetails(value: KitchenRow["detalles"]): KitchenDetail[] {
   if (Array.isArray(value)) return value
   if (typeof value === "string") {
@@ -56,13 +71,27 @@ function readDetails(value: KitchenRow["detalles"]): KitchenDetail[] {
   return []
 }
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const denied = await enforceApiAccess(request)
   if (denied) return denied
 
   try {
     await ensureOnlineOrdersSchema()
     const db = getDatabase()
+    const revision = await readRevision(db)
+    // La página no puede mandar If-None-Match: el navegador lo reserva.
+    // La revisión va en ?rev=. El header se lee igual por si llega de otro cliente.
+    const presented =
+      normalizePresentedRevision(request.nextUrl.searchParams.get("rev")) ||
+      normalizePresentedRevision(request.headers.get("if-none-match"))
+
+    if (revision && revisionMatches(presented, revision)) {
+      return NextResponse.json(
+        { unchanged: true, revision },
+        { headers: liveHeaders(revision) },
+      )
+    }
+
     const result = await db`
       SELECT
         p.id_pedido,
@@ -144,11 +173,80 @@ export async function GET(request: Request) {
       }
     })
 
-    return NextResponse.json(orders, {
-      headers: { "Cache-Control": "no-store" },
-    })
+    return NextResponse.json(orders, { headers: liveHeaders(revision) })
   } catch (error) {
-    console.error("Orders list API error:", error instanceof Error ? error.message : "unknown")
-    return NextResponse.json({ error: "No se pudieron cargar los pedidos de cocina." }, { status: 500 })
+    console.error("Orders list API error:", error)
+    return NextResponse.json(
+      { error: "No se pudieron cargar los pedidos de cocina." },
+      { status: 500, headers: { "Cache-Control": "private, no-store" } },
+    )
+  }
+}
+
+async function readRevision(db: ReturnType<typeof getDatabase>): Promise<string | null> {
+  try {
+    const result = await db`
+      WITH open AS MATERIALIZED (
+        SELECT
+          id_pedido,
+          estado,
+          total,
+          observaciones,
+          nombre_cliente,
+          apellido_cliente,
+          telefono_cliente,
+          tipo_pedido,
+          costo_envio,
+          hora_creacion
+        FROM pedidos
+        WHERE COALESCE(lower(trim(estado)), '') NOT IN ('completado', 'cancelado')
+      )
+      SELECT md5(
+        COALESCE((
+          SELECT string_agg(
+            concat_ws(
+              chr(31),
+              id_pedido::text,
+              COALESCE(estado, ''),
+              COALESCE(total::text, ''),
+              COALESCE(observaciones, ''),
+              COALESCE(nombre_cliente, ''),
+              COALESCE(apellido_cliente, ''),
+              COALESCE(telefono_cliente, ''),
+              COALESCE(tipo_pedido, ''),
+              COALESCE(costo_envio::text, ''),
+              COALESCE(hora_creacion::text, '')
+            ),
+            chr(30)
+            ORDER BY id_pedido
+          )
+          FROM open
+        ), '')
+        || chr(30) ||
+        COALESCE((
+          SELECT string_agg(
+            concat_ws(
+              chr(31),
+              dp.id_pedido::text,
+              dp.id_detalle::text,
+              COALESCE(dp.id_producto::text, ''),
+              COALESCE(dp.cantidad::text, ''),
+              COALESCE(dp.observaciones, ''),
+              COALESCE(dp.precio::text, '')
+            ),
+            chr(30)
+            ORDER BY dp.id_pedido, dp.id_detalle
+          )
+          FROM detalle_pedido dp
+          WHERE dp.id_pedido IN (SELECT id_pedido FROM open)
+            AND dp.id_producto IS DISTINCT FROM 999
+        ), '')
+      ) AS revision
+    `
+    const revision = rowsOf<{ revision: string | null }>(result)[0]?.revision
+    return typeof revision === "string" && /^[a-f0-9]{32}$/i.test(revision) ? revision.toLowerCase() : null
+  } catch (error) {
+    console.error("Kitchen revision error:", error)
+    return null
   }
 }

@@ -2,6 +2,7 @@ import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { getProducts, createProduct, getDatabase } from "@/lib/database"
 import { ensureOnlineOrdersSchema } from "@/lib/online-schema"
+import { parsePositiveInt, parsePositivePrice } from "@/lib/numbers"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -37,24 +38,31 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "El ID es obligatorio" }, { status: 400 })
     }
 
-    const customId = Number.parseInt(id)
-    if (isNaN(customId) || customId <= 0) {
-      return NextResponse.json({ error: "El ID debe ser un número positivo" }, { status: 400 })
+    const customId = parsePositiveInt(id)
+    if (customId == null) {
+      return NextResponse.json(
+        { error: "El ID tiene que ser un número entero positivo, sin letras ni decimales." },
+        { status: 400 },
+      )
     }
 
     if (!nombre || !categoria) {
       return NextResponse.json({ error: "Nombre y categoría son requeridos" }, { status: 400 })
     }
 
-    if (!precio || Number.parseFloat(precio) <= 0) {
-      return NextResponse.json({ error: "El precio es obligatorio y debe ser mayor a 0" }, { status: 400 })
+    const parsedPrice = parsePositivePrice(precio)
+    if (parsedPrice == null) {
+      return NextResponse.json(
+        { error: "El precio es obligatorio y tiene que ser un número mayor a 0." },
+        { status: 400 },
+      )
     }
 
     await ensureOnlineOrdersSchema()
     const product = await createProduct(
       nombre,
       categoria,
-      Number.parseFloat(precio),
+      parsedPrice,
       tipo_venta || "unidad",
       imagen || "/placeholder.svg?height=200&width=200",
       customId,
