@@ -8,7 +8,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Input } from "@/components/ui/input"
 import { Clock, User, Phone, MapPin, ChefHat, Trash2, LogOut, Search, ArrowLeft } from "lucide-react"
-import { formatAddress } from "@/lib/utils"
 import { isAdminRole } from "@/lib/pin"
 
 interface OrderDetail {
@@ -35,6 +34,27 @@ interface Order {
   detalles: OrderDetail[]
   costo_envio?: number | string
   tipo_pedido?: string
+  origen?: string
+  fecha_retiro?: string | null
+}
+
+const KITCHEN_STATUSES = [
+  { value: "pendiente_confirmar", label: "Pendiente de confirmar" },
+  { value: "pendiente", label: "Pendiente" },
+  { value: "en_cocina", label: "En cocina" },
+  { value: "para_retirar", label: "Para retirar" },
+  { value: "para_enviar", label: "Para enviar" },
+  { value: "completado", label: "Completado" },
+  { value: "cancelado", label: "Cancelado" },
+]
+
+function isOpenKitchenOrder(estado: string) {
+  const normalized = (estado || "").trim().toLowerCase()
+  return normalized !== "completado" && normalized !== "cancelado"
+}
+
+function statusLabel(estado: string) {
+  return KITCHEN_STATUSES.find((status) => status.value === estado)?.label || estado
 }
 
 interface KitchenInterfaceProps {
@@ -67,10 +87,11 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
       }
       if (response.ok) {
         const data = await response.json()
-        // Filter only active orders for kitchen
-        const activeOrders = data.filter(
-          (order: Order) => order.estado === "Activo" || order.estado === "Pendiente de precio",
-        )
+        const activeOrders = (Array.isArray(data) ? data : []).filter((order: Order) => isOpenKitchenOrder(order.estado))
+        activeOrders.sort((a: Order, b: Order) => {
+          const rank = (estado: string) => (estado === "pendiente_confirmar" ? 0 : 1)
+          return rank(a.estado) - rank(b.estado) || b.id_pedido - a.id_pedido
+        })
         setOrders(activeOrders)
       }
     } catch (error) {
@@ -121,17 +142,23 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   }
 
   const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Activo":
-        return "bg-red-600"
-      case "Pendiente de precio":
-        return "bg-red-400"
-      case "Completado":
-        return "bg-red-800"
-      case "Cancelado":
-        return "bg-red-300"
+    switch ((status || "").toLowerCase()) {
+      case "pendiente_confirmar":
+        return "bg-amber-600"
+      case "pendiente":
+        return "bg-yellow-500"
+      case "en_cocina":
+        return "bg-orange-600"
+      case "para_retirar":
+        return "bg-green-700"
+      case "para_enviar":
+        return "bg-blue-700"
+      case "completado":
+        return "bg-emerald-700"
+      case "cancelado":
+        return "bg-gray-500"
       default:
-        return "bg-red-500"
+        return "bg-red-600"
     }
   }
 
@@ -245,12 +272,20 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredOrders.map((order) => (
-              <Card key={order.id_pedido} className="border-l-4 border-l-red-600">
+              <Card
+                key={order.id_pedido}
+                className={`border-l-4 ${order.origen === "online" ? "border-l-amber-500" : "border-l-red-600"}`}
+              >
                 <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <CardTitle className="text-lg">Pedido #{order.id_pedido}</CardTitle>
-                    <Badge className={`${getStatusColor(order.estado)} text-white`}>{order.estado}</Badge>
+                    <Badge className={`${getStatusColor(order.estado)} text-white`}>{statusLabel(order.estado)}</Badge>
                   </div>
+                  {order.origen === "online" && (
+                    <Badge variant="outline" className="w-fit border-amber-500 text-amber-800">
+                      Online
+                    </Badge>
+                  )}
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Clock className="h-4 w-4" />
                     {formatTime(order.hora_creacion)}
@@ -271,7 +306,7 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                     {order.direccion_cliente && (
                       <div className="flex items-start gap-2 text-sm text-red-600">
                         <MapPin className="h-4 w-4 mt-0.5" />
-                        <span className="text-xs">{formatAddress(order.direccion_cliente)}</span>
+                        <span className="text-xs">{order.direccion_cliente}</span>
                       </div>
                     )}
                   </div>
@@ -316,6 +351,20 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                   <Separator />
 
                   {/* Status Update */}
+                  {order.estado === "pendiente_confirmar" && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2">
+                      <p className="text-sm font-medium text-amber-900">Hay que confirmar este pedido online antes de prepararlo.</p>
+                      <div className="flex gap-2">
+                        <Button size="sm" className="bg-amber-700 hover:bg-amber-800" onClick={() => updateOrderStatus(order.id_pedido, "pendiente")}>
+                          Confirmar
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => updateOrderStatus(order.id_pedido, "cancelado")}>
+                          Rechazar
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Cambiar estado:</label>
                     <Select value={order.estado} onValueChange={(value) => updateOrderStatus(order.id_pedido, value)}>
@@ -323,9 +372,14 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Pendiente de precio">Pendiente de precio</SelectItem>
-                        <SelectItem value="Completado">Completado</SelectItem>
-                        <SelectItem value="Cancelado">Cancelado</SelectItem>
+                        {KITCHEN_STATUSES.map((status) => (
+                          <SelectItem key={status.value} value={status.value}>
+                            {status.label}
+                          </SelectItem>
+                        ))}
+                        {!KITCHEN_STATUSES.some((status) => status.value === order.estado) && order.estado ? (
+                          <SelectItem value={order.estado}>{order.estado}</SelectItem>
+                        ) : null}
                       </SelectContent>
                     </Select>
                   </div>

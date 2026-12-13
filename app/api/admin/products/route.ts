@@ -1,6 +1,7 @@
 import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
-import { getProducts, createProduct } from "@/lib/database"
+import { getProducts, createProduct, getDatabase } from "@/lib/database"
+import { ensureOnlineOrdersSchema } from "@/lib/online-schema"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -10,6 +11,7 @@ export async function GET(request: Request) {
   const denied = await enforceApiAccess(request)
   if (denied) return denied
   try {
+    await ensureOnlineOrdersSchema()
     const products = await getProducts()
     return NextResponse.json(products, {
       headers: {
@@ -29,7 +31,7 @@ export async function POST(request: NextRequest) {
   const denied = await enforceApiAccess(request)
   if (denied) return denied
   try {
-    const { id, nombre, categoria, precio, tipo_venta, imagen, permite_venta_por_unidad } = await request.json()
+    const { id, nombre, categoria, precio, tipo_venta, imagen, permite_venta_por_unidad, descripcion } = await request.json()
 
     if (!id) {
       return NextResponse.json({ error: "El ID es obligatorio" }, { status: 400 })
@@ -48,6 +50,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "El precio es obligatorio y debe ser mayor a 0" }, { status: 400 })
     }
 
+    await ensureOnlineOrdersSchema()
     const product = await createProduct(
       nombre,
       categoria,
@@ -57,6 +60,11 @@ export async function POST(request: NextRequest) {
       customId,
       permite_venta_por_unidad || false,
     )
+    if (typeof descripcion === "string") {
+      const texto = descripcion.trim().slice(0, 500)
+      const db = getDatabase()
+      await db`UPDATE productos SET descripcion = ${texto || null} WHERE id_producto = ${customId}`
+    }
     return NextResponse.json(product)
   } catch (error) {
     console.error("Error creating product:", error)

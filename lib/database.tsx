@@ -75,6 +75,7 @@ export interface Pedido {
   fecha_envio?: string
   costo_envio?: number
   metodo_pago?: string
+  origen?: string
   cliente_direccion?: string
   cliente_calle?: string
   cliente_numero_calle?: string
@@ -250,7 +251,9 @@ export async function getProducts(): Promise<any[]> {
       precio_unitario as precio, 
       tipo_precio,
       imagen,
-      permite_venta_por_unidad
+      permite_venta_por_unidad,
+      descripcion,
+      COALESCE(disponible_online, false) AS disponible_online
     FROM productos 
     WHERE activo = true 
     ORDER BY categoria, nombre
@@ -410,6 +413,7 @@ export async function getPedidosWithDetails(): Promise<any[]> {
         p.fecha_envio,
         p.costo_envio,
         p.metodo_pago,
+        p.origen,
         p.id_empleado,
         p.vendedor_numero,
         p.id_empleado_editor,

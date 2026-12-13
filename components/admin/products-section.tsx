@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import {
@@ -29,6 +30,7 @@ interface Product {
   precio: number | null
   tipo_precio: "porcion" | "peso" | "unidad"
   permite_venta_por_unidad?: boolean
+  descripcion?: string | null
 }
 
 interface ProductsSectionProps {
@@ -55,6 +57,7 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
     precio: "",
     tipo_precio: "unidad" as "porcion" | "peso" | "unidad",
     permite_venta_por_unidad: false,
+    descripcion: "",
   })
   const [editForm, setEditForm] = useState({
     id: "", // Include ID in edit form
@@ -63,6 +66,7 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
     precio: "",
     tipo_precio: "unidad" as "porcion" | "peso" | "unidad",
     permite_venta_por_unidad: false,
+    descripcion: "",
   })
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [showReassignDialog, setShowReassignDialog] = useState(false)
@@ -259,6 +263,7 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
           precio: addForm.precio ? Number.parseFloat(addForm.precio) : null,
           tipo_venta: addForm.tipo_precio,
           permite_venta_por_unidad: addForm.permite_venta_por_unidad,
+          descripcion: addForm.descripcion,
         }),
       })
 
@@ -270,6 +275,7 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
           precio: "",
           tipo_precio: "unidad",
           permite_venta_por_unidad: false,
+          descripcion: "",
         })
         setNewCategoryInput("")
 
@@ -346,6 +352,7 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
           precio: editForm.precio ? Number.parseFloat(editForm.precio) : null,
           tipo_venta: editForm.tipo_precio,
           permite_venta_por_unidad: editForm.permite_venta_por_unidad,
+          descripcion: editForm.descripcion,
         }),
       })
 
@@ -359,6 +366,7 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
           precio: "",
           tipo_precio: "unidad",
           permite_venta_por_unidad: false,
+          descripcion: "",
         })
         await fetchProducts()
         localStorage.setItem("products_updated", Date.now().toString())
@@ -387,6 +395,7 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
       precio: product.precio?.toString() || "",
       tipo_precio: product.tipo_precio,
       permite_venta_por_unidad: product.permite_venta_por_unidad || false,
+      descripcion: product.descripcion || "",
     })
     setEditDialogOpen(true)
   }
@@ -841,6 +850,17 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
                 </div>
               </div>
 
+              <div>
+                <Label htmlFor="add-descripcion">Descripción para la web</Label>
+                <Textarea
+                  id="add-descripcion"
+                  value={addForm.descripcion}
+                  onChange={(e) => setAddForm({ ...addForm, descripcion: e.target.value })}
+                  placeholder="Opcional. Se muestra en el menú online si el producto está habilitado."
+                  maxLength={500}
+                />
+              </div>
+
               {addForm.tipo_precio === "peso" && (
                 <div className="bg-muted/50 border border-border p-4 rounded-lg">
                   <div className="flex items-start space-x-3">
@@ -1287,6 +1307,17 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
                     <option value="peso">⚖️ Por Peso</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <Label htmlFor="edit-descripcion">Descripción para la web</Label>
+                <Textarea
+                  id="edit-descripcion"
+                  value={editForm.descripcion}
+                  onChange={(e) => setEditForm({ ...editForm, descripcion: e.target.value })}
+                  placeholder="Opcional. Se muestra en el menú online si el producto está habilitado."
+                  maxLength={500}
+                />
               </div>
 
               {editForm.tipo_precio === "peso" && (

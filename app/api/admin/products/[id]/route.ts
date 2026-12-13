@@ -1,13 +1,15 @@
 import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
-import { updateProduct, deleteProduct } from "@/lib/database"
+import { updateProduct, deleteProduct, getDatabase } from "@/lib/database"
+import { ensureOnlineOrdersSchema } from "@/lib/online-schema"
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const denied = await enforceApiAccess(request)
   if (denied) return denied
   try {
     const { id } = await params
-    const { newId, nombre, categoria, precio, tipo_precio, imagen, permite_venta_por_unidad } = await request.json()
+    const { newId, nombre, categoria, precio, tipo_precio, imagen, permite_venta_por_unidad, descripcion } =
+      await request.json()
     const productId = Number.parseInt(id)
 
     if (!nombre || !categoria) {
@@ -18,6 +20,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: "El precio es obligatorio y debe ser mayor a 0" }, { status: 400 })
     }
 
+    await ensureOnlineOrdersSchema()
     const product = await updateProduct(
       productId,
       nombre,
@@ -29,7 +32,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       permite_venta_por_unidad || false,
     )
 
-    return NextResponse.json(product)
+    const finalId = newId && Number.parseInt(newId) !== productId ? Number.parseInt(newId) : productId
+    if (typeof descripcion === "string") {
+      const texto = descripcion.trim().slice(0, 500)
+      const db = getDatabase()
+      await db`UPDATE productos SET descripcion = ${texto || null} WHERE id_producto = ${finalId}`
+    }
+
+    return NextResponse.json({ ...product, descripcion: typeof descripcion === "string" ? descripcion.trim() : undefined })
   } catch (error) {
     console.error("Error updating product:", error)
     return NextResponse.json({ error: "Error updating product" }, { status: 500 })
