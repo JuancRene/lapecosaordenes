@@ -13,6 +13,34 @@ export default function ClientLayout({
   children: React.ReactNode
 }) {
   useEffect(() => {
+    const originalFetch = window.fetch
+    let redirecting = false
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await originalFetch(input, init)
+      const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
+      let path = rawUrl
+      try {
+        path = new URL(rawUrl, window.location.origin).pathname
+      } catch {
+        path = rawUrl
+      }
+      if (
+        response.status === 401 &&
+        path.startsWith("/api/") &&
+        !path.startsWith("/api/auth/session") &&
+        !path.startsWith("/api/auth/login") &&
+        !redirecting
+      ) {
+        redirecting = true
+        if (window.location.pathname === "/") {
+          window.location.reload()
+        } else {
+          window.location.assign("/")
+        }
+      }
+      return response
+    }
+
     // Sobrescribir ResizeObserver para interceptar errores en su origen
     const OriginalResizeObserver = window.ResizeObserver
 
@@ -107,6 +135,7 @@ export default function ClientLayout({
     window.addEventListener("unhandledrejection", handleRejection)
 
     return () => {
+      window.fetch = originalFetch
       window.removeEventListener("error", handleError, true)
       window.removeEventListener("unhandledrejection", handleRejection)
       window.ResizeObserver = OriginalResizeObserver

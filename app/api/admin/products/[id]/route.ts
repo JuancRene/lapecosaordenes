@@ -1,13 +1,14 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { updateProduct, deleteProduct } from "@/lib/database"
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { id } = await params
     const { newId, nombre, categoria, precio, tipo_precio, imagen, permite_venta_por_unidad } = await request.json()
     const productId = Number.parseInt(id)
-
-    console.log("[v0] Updating product:", { productId, nombre, categoria, precio, tipo_precio })
 
     if (!nombre || !categoria) {
       return NextResponse.json({ error: "Nombre y categoría son requeridos" }, { status: 400 })
@@ -28,8 +29,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       permite_venta_por_unidad || false,
     )
 
-    console.log("[v0] Product updated successfully:", product)
-
     return NextResponse.json(product)
   } catch (error) {
     console.error("Error updating product:", error)
@@ -38,12 +37,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { id } = await params
     const productId = Number.parseInt(id)
-    console.log(`[v0] DELETE API called for product ID: ${productId}`)
+
     await deleteProduct(productId)
-    console.log(`[v0] Product ${productId} deleted successfully`)
+
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error("Error deleting product:", error)

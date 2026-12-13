@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { NextResponse } from "next/server"
 import { getCategorias } from "@/lib/database"
 
@@ -8,7 +9,7 @@ async function fetchWithRetry<T>(fn: () => Promise<T>, retries = 3, delay = 1000
     const errorMessage = error instanceof Error ? error.message : String(error)
 
     if (retries > 0 && (errorMessage.includes("rate limit") || errorMessage.includes("Too Many"))) {
-      console.log(`[v0] Rate limited, retrying in ${delay}ms... (${retries} retries left)`)
+
       await new Promise((resolve) => setTimeout(resolve, delay))
       return fetchWithRetry(fn, retries - 1, delay * 2)
     }
@@ -17,7 +18,9 @@ async function fetchWithRetry<T>(fn: () => Promise<T>, retries = 3, delay = 1000
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const categorias = await fetchWithRetry(() => getCategorias())
     return NextResponse.json(categorias)
@@ -33,6 +36,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { categoria } = await request.json()
 
@@ -63,6 +68,8 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { oldCategoria, newCategoria } = await request.json()
 
@@ -87,6 +94,8 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { categoria } = await request.json()
 

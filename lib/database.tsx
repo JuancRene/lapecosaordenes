@@ -21,7 +21,7 @@ function getDatabase() {
     try {
       sql = neon(databaseUrl)
     } catch (error) {
-      console.error("[v0] Error creating database connection:", error)
+      console.error("Error creating database connection:", error)
       throw new Error(`Error connecting to database: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
@@ -33,6 +33,7 @@ export { getDatabase }
 
 // Database types
 export interface Empleado {
+  id?: number
   id_empleado: number
   nombre: string
   pin?: string
@@ -112,42 +113,70 @@ export interface Cliente {
 }
 
 // Database query functions
+function withoutPin(row: Record<string, unknown>): Record<string, unknown> {
+  const copy = { ...row }
+  delete copy.pin
+  return copy
+}
+
+function asRows(result: unknown): Record<string, unknown>[] {
+  return Array.isArray(result) ? (result as Record<string, unknown>[]) : []
+}
+
 export async function getEmpleados(): Promise<Empleado[]> {
   const db = getDatabase()
-  return await db`SELECT * FROM empleados WHERE activo = true ORDER BY nombre`
+  const rows = asRows(await db`SELECT * FROM empleados WHERE activo = true ORDER BY nombre`)
+  return rows.map((row) => withoutPin(row) as unknown as Empleado)
 }
 
 export async function getEmpleadoByPin(pin: string): Promise<Empleado | null> {
   const db = getDatabase()
-  const result = await db`SELECT * FROM empleados WHERE pin = ${pin} AND activo = true`
-  return result[0] || null
+  const result = asRows(await db`SELECT * FROM empleados WHERE pin = ${pin} AND activo = true LIMIT 1`)
+  if (!result[0]) return null
+  return withoutPin(result[0]) as unknown as Empleado
 }
 
 export async function getEmployees(): Promise<Empleado[]> {
   const db = getDatabase()
-  return await db`SELECT id_empleado as id, nombre, pin, COALESCE(rol, 'tomador_pedidos') as rol FROM empleados WHERE activo = true ORDER BY nombre`
+  const rows = asRows(await db`
+    SELECT id_empleado as id, id_empleado, nombre, COALESCE(rol, 'tomador_pedidos') as rol
+    FROM empleados
+    WHERE activo = true
+    ORDER BY nombre
+  `)
+  return rows.map((row) => withoutPin(row) as unknown as Empleado)
 }
 
 export async function createEmployee(nombre: string, pin: string, rol = "tomador_pedidos"): Promise<Empleado> {
   const db = getDatabase()
   const finalRol = rol || "tomador_pedidos"
-  const result = await db`
+  const result = asRows(await db`
     INSERT INTO empleados (nombre, pin, rol)
     VALUES (${nombre}, ${pin}, ${finalRol})
-    RETURNING id_empleado as id, nombre, pin, rol
-  `
-  return result[0]
+    RETURNING id_empleado as id, id_empleado, nombre, rol
+  `)
+  return result[0] as unknown as Empleado
 }
 
-export async function updateEmployee(id: number, nombre: string, pin: string, rol: string): Promise<Empleado> {
+export async function updateEmployee(id: number, nombre: string, pin: string | null, rol: string): Promise<Empleado> {
   const db = getDatabase()
-  const result = await db`
-    UPDATE empleados 
-    SET nombre = ${nombre}, pin = ${pin}, rol = ${rol}
+  if (pin) {
+    const result = asRows(await db`
+      UPDATE empleados
+      SET nombre = ${nombre}, pin = ${pin}, rol = ${rol}
+      WHERE id_empleado = ${id}
+      RETURNING id_empleado as id, id_empleado, nombre, rol
+    `)
+    return result[0] as unknown as Empleado
+  }
+
+  const result = asRows(await db`
+    UPDATE empleados
+    SET nombre = ${nombre}, rol = ${rol}
     WHERE id_empleado = ${id}
-    RETURNING id_empleado as id, nombre, pin, rol
-  `
-  return result[0]
+    RETURNING id_empleado as id, id_empleado, nombre, rol
+  `)
+  return result[0] as unknown as Empleado
 }
 
 export async function deleteEmployee(id: number): Promise<void> {
@@ -189,7 +218,7 @@ export async function getProductos(): Promise<Produto[]> {
       ORDER BY categoria, nome
     `
   } catch (error) {
-    console.error("[v0] Error in getProductos:", error)
+    console.error("Error in getProductos:", error)
     throw new Error(`Error connecting to database: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
@@ -206,7 +235,7 @@ export async function getCategorias(): Promise<string[]> {
       await db`SELECT DISTINCT categoria FROM productos WHERE activo = true AND categoria IS NOT NULL ORDER BY categoria`
     return result.map((row) => row.categoria)
   } catch (error) {
-    console.error("[v0] Error in getCategorias:", error)
+    console.error("Error in getCategorias:", error)
     throw new Error(`Error connecting to database: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
@@ -269,8 +298,6 @@ export async function updateProduct(
 ): Promise<Produto> {
   const db = getDatabase()
 
-  console.log("[v0] updateProduct called with:", { id_produto, nome, categoria, precio, newId })
-
   if (newId && newId !== id_produto) {
     await db`
       INSERT INTO productos (id_producto, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad)
@@ -299,7 +326,6 @@ export async function updateProduct(
       WHERE id_producto = ${newId}
     `
 
-    console.log("[v0] Product updated with new ID:", result[0])
     return result[0]
   }
 
@@ -310,7 +336,6 @@ export async function updateProduct(
     RETURNING id_producto as id_produto, nombre as nome, categoria, precio_unitario as precio, tipo_precio, imagen, permite_venta_por_unidad
   `
 
-  console.log("[v0] Product updated:", result[0])
   return result[0]
 }
 
@@ -695,23 +720,23 @@ export async function generatePrintableTicket(id_pedido: number): Promise<string
 </head>
 <body>
   <div class="tipo-pedido">${tipoLetra}</div>
-  
+
   <div class="header">
     <div class="empresa">LA PECOSA</div>
     <div class="info">Rotisería & Comidas Rápidas</div>
     <div class="info">CUIT: 30-67117475-1</div>
     <div class="info">MEJICO 569</div>
   </div>
-  
+
   <div class="separator"></div>
-  
+
   <div class="fecha-ticket">
     <span>Fecha: ${fecha}</span>
     <span>Ticket Nº: ${String(id_pedido).padStart(6, "0")}</span>
   </div>
-  
+
   <div class="separator"></div>
-  
+
   <div class="productos">
 `
 
@@ -725,18 +750,18 @@ export async function generatePrintableTicket(id_pedido: number): Promise<string
   })
 
   ticket += `  </div>
-  
+
   <div class="separator"></div>
-  
+
   <div class="total">
     <span>TOTAL</span>
     <span>$${Number(pedido.total || 0).toFixed(0)}</span>
   </div>
-  
+
   <div class="separator"></div>
-  
+
   <div class="pago">Pago: Efectivo</div>
-  
+
   <div class="gracias">¡Gracias por su compra!</div>
 </body>
 </html>
@@ -853,7 +878,6 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
   const db = getDatabase()
 
   try {
-    console.log("[v0] getPedidosByDate called with date:", date)
 
     const result = await db`
       SELECT 
@@ -892,14 +916,11 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
       ORDER BY COALESCE(p.fecha_retiro, p.hora_creacion) DESC
     `
 
-    console.log("[v0] Query returned rows:", result.length)
-
     const retiroCount = result.filter((r: any) => r.tipo_pedido === "retiro").length
     const envioCount = result.filter((r: any) => r.tipo_pedido === "envio").length
-    console.log(`[v0] Orders by type - Retiro: ${retiroCount}, Envio: ${envioCount}`)
 
     if (result.length > 0) {
-      console.log("[v0] First order raw data:", JSON.stringify(result[0], null, 2))
+
     }
 
     return result.map((row: any) => {
@@ -911,11 +932,6 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
           items = []
         }
       }
-
-      console.log(
-        `[v0] Order #${row.id_pedido} - tipo: ${row.tipo_pedido}, items count:`,
-        Array.isArray(items) ? items.length : 0,
-      )
 
       return {
         id_pedido: row.id_pedido,
@@ -933,7 +949,7 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
       }
     })
   } catch (error) {
-    console.error("[v0] Error in getPedidosByDate:", error)
+    console.error("Error in getPedidosByDate:", error)
     throw error
   }
 }

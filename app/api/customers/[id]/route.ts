@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { updateCustomer, deleteCustomer } from "@/lib/database"
 
@@ -6,6 +7,8 @@ export const revalidate = 0
 export const fetchCache = "force-no-store"
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const customerData = await request.json()
     const customer = await updateCustomer(Number((await params).id), customerData)
@@ -24,6 +27,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     await deleteCustomer(Number((await params).id))
     return NextResponse.json(

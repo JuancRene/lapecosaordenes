@@ -1,17 +1,13 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { neon } from "@neondatabase/serverless"
 
 export async function POST(request: NextRequest) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const body = await request.json()
-    const { date, adminPin } = body
-
-    if (!adminPin) {
-      return NextResponse.json(
-        { error: "Se requiere PIN de administrador" },
-        { status: 403 }
-      )
-    }
+    const { date } = body
 
     if (!date) {
       return NextResponse.json(

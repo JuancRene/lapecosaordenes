@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { getProducts, createProduct } from "@/lib/database"
 
@@ -5,7 +6,9 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 export const fetchCache = "force-no-store"
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const products = await getProducts()
     return NextResponse.json(products, {
@@ -23,6 +26,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { id, nombre, categoria, precio, tipo_venta, imagen, permite_venta_por_unidad } = await request.json()
 

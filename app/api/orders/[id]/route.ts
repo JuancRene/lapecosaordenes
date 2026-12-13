@@ -1,8 +1,11 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { deletePedido, updatePedidoEstado, getPedidoWithDetails } from "@/lib/database"
 import { neon } from "@neondatabase/serverless"
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const orderId = Number.parseInt((await params).id)
 
@@ -30,18 +33,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const orderId = Number.parseInt((await params).id)
 
     if (isNaN(orderId)) {
       return NextResponse.json({ error: "ID de pedido inválido" }, { status: 400 })
-    }
-
-    const body = await request.json().catch(() => ({}))
-    const { adminPin } = body
-
-    if (!adminPin) {
-      return NextResponse.json({ error: "Se requiere PIN de administrador para eliminar pedidos" }, { status: 403 })
     }
 
     await deletePedido(orderId)
@@ -60,6 +58,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const orderId = Number.parseInt((await params).id)
 
@@ -86,13 +86,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 }
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const orderId = Number.parseInt((await params).id)
     const body = await request.json()
-
-    console.log("[v0] PUT order - orderId:", orderId)
-    console.log("[v0] PUT order - id_empleado_editor received:", body.id_empleado_editor)
-    console.log("[v0] PUT order - nombre_empleado_editor received:", body.nombre_empleado_editor)
 
     const {
       estado,
@@ -117,8 +115,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     const sql = neon(process.env.DATABASE_URL!)
 
-    console.log("[v0] About to UPDATE with id_empleado_editor:", id_empleado_editor, "nombre:", nombre_empleado_editor)
-
     await sql`
       UPDATE pedidos
       SET 
@@ -139,7 +135,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     const verificacion =
       await sql`SELECT id_empleado, id_empleado_editor, nombre_empleado_editor FROM pedidos WHERE id_pedido = ${orderId}`
-    console.log("[v0] After UPDATE - pedido data:", verificacion[0])
 
     if (telefono_cliente && (calle || numero_calle || piso || departamento)) {
       await sql`

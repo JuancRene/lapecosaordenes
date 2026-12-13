@@ -8,7 +8,6 @@ type TicketClientProps = {
 
 export function TicketClient({ orderId }: TicketClientProps) {
   useEffect(() => {
-    console.log("[v0] Ticket Client: Auto-printing ticket for order", orderId)
     const timer = setTimeout(() => {
       window.print()
     }, 500)

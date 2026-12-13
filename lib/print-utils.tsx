@@ -59,7 +59,7 @@ async function fetchOrderDetailsWithRetry(
 
         // If data doesn't match and we have retries left, wait and try again
         if (!allMatch && attempt < maxRetries) {
-          console.log(`[v0] Data mismatch on attempt ${attempt}, retrying...`)
+
           await new Promise((resolve) => setTimeout(resolve, delay * attempt))
           continue
         }
@@ -70,7 +70,7 @@ async function fetchOrderDetailsWithRetry(
       if (attempt === maxRetries) {
         throw error
       }
-      console.log(`[v0] Fetch failed on attempt ${attempt}, retrying...`)
+
       await new Promise((resolve) => setTimeout(resolve, delay * attempt))
     }
   }
@@ -181,18 +181,6 @@ export async function generateTicketHTML(
     const numero = order.cliente_numero_calle || ""
     const direccion = order.cliente_direccion || order.direccion_cliente || ""
 
-    console.log("[v0] Generando ticket para pedido de envío #", orderId)
-    console.log("[v0] Datos de dirección disponibles:", {
-      cliente_calle: order.cliente_calle,
-      cliente_numero_calle: order.cliente_numero_calle,
-      cliente_direccion: order.cliente_direccion,
-      direccion_cliente: order.direccion_cliente,
-      cliente_piso: order.cliente_piso,
-      cliente_departamento: order.cliente_departamento,
-      tipo_pedido: order.tipo_pedido,
-      telefono_cliente: order.telefono_cliente,
-    })
-
     if (calle && numero) {
       clientAddress = `${calle} ${numero}`
     } else if (direccion) {
@@ -201,7 +189,6 @@ export async function generateTicketHTML(
       clientAddress = calle
     }
 
-    console.log("[v0] clientAddress construido:", clientAddress)
   }
 
   const clientPiso = order.cliente_piso || order.piso_cliente || ""
@@ -512,7 +499,7 @@ export async function generateTicketHTML(
               `
                 })
                 .join("")}
-              
+
               ${
                 isEnvio && showPrices
                   ? `
@@ -559,7 +546,6 @@ export async function generateTicketHTML(
               <div class="employee-row">Creado por: ${creatorName}</div>
               ${wasEdited ? `<div class="employee-row" style="margin-top: 4px;">Editado por: ${editorName}</div>` : ""}
             </div>
-
 
             ${
               showBarcode && !forClient
@@ -1068,7 +1054,7 @@ export async function generateTicketHTMLFromData(
               `
                 })
                 .join("")}
-              
+
               ${
                 isEnvio && showPrices
                   ? `
@@ -1115,7 +1101,6 @@ export async function generateTicketHTMLFromData(
               <div class="employee-row">Creado por: ${creatorName}</div>
               ${wasEdited ? `<div class="employee-row" style="margin-top: 4px;">Editado por: ${editorName}</div>` : ""}
             </div>
-
 
             ${
               showBarcode && !forClient
