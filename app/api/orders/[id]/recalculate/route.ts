@@ -1,7 +1,10 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { calculatePedidoTotal } from "@/lib/database"
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const orderId = Number.parseInt((await params).id)
 

@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { NextResponse } from "next/server"
 import { getPedidoById, getDetallePedido } from "@/lib/database"
 
@@ -5,6 +6,8 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const orderId = Number.parseInt((await params).id)
     if (isNaN(orderId)) {

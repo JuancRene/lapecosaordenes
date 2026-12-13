@@ -7,7 +7,10 @@
     "build": "next build",
     "dev": "next dev",
     "lint": "next lint",
-    "start": "next start"
+    "start": "next start",
+    "backup:db": "node scripts/db-backup/backup.mjs",
+    "restore:db": "node scripts/db-backup/restore.mjs",
+    "test:backup": "node scripts/db-backup/roundtrip.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

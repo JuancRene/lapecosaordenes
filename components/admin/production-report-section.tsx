@@ -68,9 +68,7 @@ const isMorningShift = (order: {
   const fecha = order.fecha_retiro
   if (!fecha) return false
   const hour = getHourFromDate(fecha)
-  console.log(
-    `[v0] isMorningShift - tipo: ${order.tipo_pedido}, fecha: ${fecha}, extracted hour: ${hour}, result: ${hour >= 5 && hour < 14}`,
-  )
+
   return hour >= 5 && hour < 14
 }
 
@@ -83,9 +81,7 @@ const isAfternoonShift = (order: {
   const fecha = order.fecha_retiro
   if (!fecha) return false
   const hour = getHourFromDate(fecha)
-  console.log(
-    `[v0] isAfternoonShift - tipo: ${order.tipo_pedido}, fecha: ${fecha}, extracted hour: ${hour}, result: ${hour >= 17 && hour < 22}`,
-  )
+
   return hour >= 17 && hour < 22
 }
 
@@ -439,7 +435,6 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   }
 
   const printHTML = (content: string) => {
-    console.log("[v0] printHTML called with content length:", content.length)
 
     const printWindow = window.open("", "_blank", "width=800,height=600")
 
@@ -459,11 +454,8 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
       `)
       printWindow.document.close()
 
-      console.log("[v0] Print window opened, waiting for content to load...")
-
       // Esperar a que el contenido se cargue completamente
       printWindow.onload = () => {
-        console.log("[v0] Print window loaded, waiting for images...")
 
         const images = printWindow.document.getElementsByTagName("img")
         const imagePromises = Array.from(images).map((img) => {
@@ -475,11 +467,10 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
         })
 
         Promise.all(imagePromises).then(() => {
-          console.log("[v0] All images loaded, waiting for layout...")
 
           // Esperar a que el layout esté completamente calculado
           setTimeout(() => {
-            console.log("[v0] Layout ready, opening print dialog...")
+
             printWindow.focus()
 
             setTimeout(() => {
@@ -487,7 +478,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
               // Cerrar la ventana después de un delay
               setTimeout(() => {
-                console.log("[v0] Closing print window...")
+
                 printWindow.close()
               }, 500)
             }, 1000)
@@ -495,7 +486,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
         })
       }
     } else {
-      console.error("[v0] Failed to open print window - popup blocker?")
+      console.error("Failed to open print window - popup blocker?")
       toast({
         title: "Error",
         description: "No se pudo abrir la ventana de impresión. Verifica que los popups estén permitidos.",
@@ -522,7 +513,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     }, 15000)
 
     const handleOrdersUpdate = () => {
-      console.log("[v0] Orders updated event received, refreshing production data...")
+
       if (selectedDate) {
         fetchProductionData(selectedDate, productShift)
         fetchOrdersData(selectedDate)
@@ -531,7 +522,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     }
 
     const handleClientsUpdate = () => {
-      console.log("[v0] Clients updated event received, refreshing production data...")
+
       if (selectedDate) {
         fetchProductionData(selectedDate, productShift)
         fetchOrdersData(selectedDate)
@@ -540,7 +531,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     }
 
     const handleFocus = () => {
-      console.log("[v0] Window focused, refreshing production data...")
+
       if (selectedDate && selectedDate.match(/^\d{4}-\d{2}-\d{2}$/)) {
         fetchProductionData(selectedDate, productShift)
         fetchOrdersData(selectedDate)
@@ -577,7 +568,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
   const fetchProductionData = async (date: string, shift: "morning" | "afternoon" | "both" = "both") => {
     if (!date || !date.match(/^\d{4}-\d{2}-\d{2}$/)) {
-      console.error("[v0] Invalid date format:", date)
+      console.error("Invalid date format:", date)
       return
     }
 
@@ -605,7 +596,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
   const fetchOrdersData = async (date: string) => {
     if (!date || !date.match(/^\d{4}-\d{2}-\d{2}$/)) {
-      console.error("[v0] Invalid date format:", date)
+      console.error("Invalid date format:", date)
       return
     }
 
@@ -617,14 +608,14 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
       const data = await response.json()
       setOrdersData(data.orders || [])
     } catch (error) {
-      console.error("[v0] Error fetching orders:", error)
+      console.error("Error fetching orders:", error)
       setOrdersData([])
     }
   }
 
   const fetchDetailedProductsData = async (date: string, shift: "morning" | "afternoon" | "both" = "both") => {
     if (!date || !date.match(/^\d{4}-\d{2}-\d{2}$/)) {
-      console.error("[v0] Invalid date format:", date)
+      console.error("Invalid date format:", date)
       return
     }
 
@@ -685,7 +676,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
     setLoading(true)
     try {
-      console.log("[v0] fetchSummaryData - Dates received:", dates)
+
       // </CHANGE>
       const summary: SummaryData = {}
 
@@ -697,27 +688,21 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
         const orders = data.orders || []
         const dayNum = Number.parseInt(date.split("-")[2], 10)
 
-        console.log(`[v0] Processing date string: "${date}", extracted day: ${dayNum}`)
         // </CHANGE>
-        console.log(`[v0] Processing date ${date} (day ${dayNum}), total orders: ${orders.length}`)
 
         const morningOrders = orders.filter((order: Order) => {
           const hora = getHourFromDate(order.fecha_retiro || order.fecha_envio)
           const isMorning = hora >= 0 && hora <= 14
-          console.log(`[v0] Order fecha_retiro: ${order.fecha_retiro}, hora: ${hora}, isMorning: ${isMorning}`)
+
           return isMorning
         })
 
         const afternoonOrders = orders.filter((order: Order) => {
           const hora = getHourFromDate(order.fecha_retiro || order.fecha_envio)
           const isAfternoon = hora >= 15 && hora <= 23
-          console.log(`[v0] Order fecha_retiro: ${order.fecha_retiro}, hora: ${hora}, isAfternoon: ${isAfternoon}`)
+
           return isAfternoon
         })
-
-        console.log(
-          `[v0] Day ${dayNum}: ${morningOrders.length} morning orders, ${afternoonOrders.length} afternoon orders`,
-        )
 
         morningOrders.forEach((order: Order) => {
           order.items.forEach((item: OrderItem) => {
@@ -935,13 +920,6 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   }
 
   const formatQuantity = (item: ProductionItem) => {
-    console.log("[v0] formatQuantity called:", {
-      nombre: item.producto_nombre,
-      vendido_por_unidad: item.vendido_por_unidad,
-      unidad: item.unidad,
-      tipo_precio: item.tipo_precio,
-      total_cantidad: item.total_cantidad,
-    })
 
     // Si vendido_por_unidad es true, siempre mostrar como unidad
     if (item.vendido_por_unidad) {
@@ -964,13 +942,6 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   }
 
   const formatOrderQuantity = (item: OrderItem) => {
-    console.log("[v0] formatOrderQuantity called:", {
-      producto: item.producto_nombre,
-      vendido_por_unidad: item.vendido_por_unidad,
-      unidad_venta: item.unidad_venta,
-      tipo_precio: item.tipo_precio,
-      cantidad: item.cantidad,
-    })
 
     // Si vendido_por_unidad es true, siempre mostrar como unidad
     if (item.vendido_por_unidad) {
@@ -1299,12 +1270,6 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   // </CHANGE>
 
   const handlePrintFullReport = () => {
-    console.log("[v0] handlePrintFullReport called")
-    console.log("[v0] ordersData:", ordersData)
-    console.log("[v0] ordersData.length:", ordersData.length)
-    console.log("[v0] filteredOrders:", filteredOrders)
-    console.log("[v0] filteredOrders.length:", filteredOrders.length)
-    console.log("[v0] selectedDate:", selectedDate)
 
     const printContent = generateFullReportContent(filteredOrders) // Pass filtered orders
     printHTML(printContent)
@@ -1662,12 +1627,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
     return Array.from(productMap.entries()).map(([key, data]) => {
       const [productName] = key.split("|||")
-      console.log("[v0] Producto agregado:", {
-        nombre: productName,
-        vendido_por_unidad: data.vendido_por_unidad,
-        unidad_venta: data.unidad_venta,
-        cantidad: data.cantidad,
-      })
+
       return {
         producto_nombre: productName,
         total_cantidad: data.cantidad,
@@ -1881,7 +1841,6 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     `
 
     const categories = Object.keys(data)
-    console.log("[v0] Generating detailed report for categories:", categories)
 
     categories.forEach((category) => {
       const products = data[category]
@@ -1942,7 +1901,6 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
       </html>
     `
 
-    console.log("[v0] Generated HTML length:", html.length)
     return html
   }
   // END: UPDATED FUNCTION
@@ -2176,17 +2134,16 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
     // Crear columnas para cada fecha seleccionada, tanto MAÑANA como TARDE
     const sortedDates = [...selectedDates].sort()
-    console.log("[v0] generateSummaryReportHTML - selectedDates:", selectedDates)
-    console.log("[v0] generateSummaryReportHTML - sortedDates:", sortedDates)
+
     // </CHANGE>
     sortedDates.forEach((date) => {
       const dayNum = Number.parseInt(date.split("-")[2], 10)
-      console.log(`[v0] HTML generation - date: "${date}", extracted day: ${dayNum}`)
+
       // </CHANGE>
       dateShiftColumns.push(`${dayNum} MAÑANA`)
       dateShiftColumns.push(`${dayNum} TARDE`)
     })
-    console.log("[v0] dateShiftColumns:", dateShiftColumns)
+
     // </CHANGE>
 
     const byCategory: { [category: string]: { [productName: string]: (typeof data)[string][] } } = {}

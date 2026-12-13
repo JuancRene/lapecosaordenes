@@ -348,7 +348,7 @@ export default function OrderInterface({
   // </CHANGE> Eliminada función validateDeliveryTime completa
 
   useEffect(() => {
-    console.log("[v0] currentView changed:", currentView)
+
   }, [currentView])
 
   useEffect(() => {
@@ -357,13 +357,13 @@ export default function OrderInterface({
 
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === "products_updated") {
-        console.log("[v0] Storage event detected, reloading products immediately...")
+
         loadData()
       }
     }
 
     const handleProductsUpdated = (e?: CustomEvent) => {
-      console.log("[v0] Custom event detected, reloading products immediately...", e?.detail)
+
       loadData()
     }
 
@@ -373,16 +373,16 @@ export default function OrderInterface({
       channel = new BroadcastChannel("products_channel")
       channel.onmessage = (event) => {
         if (event.data.type === "PRODUCTS_UPDATED") {
-          console.log("[v0] BroadcastChannel message received, reloading products immediately...", event.data)
+
           loadData()
         }
       }
     } catch (e) {
-      console.log("[v0] BroadcastChannel not supported")
+
     }
 
     const handleFocus = () => {
-      console.log("[v0] Window focused, reloading data...")
+
       loadDeliveryCost()
       loadData()
     }
@@ -393,7 +393,7 @@ export default function OrderInterface({
 
     // Polling más agresivo (cada 5 segundos)
     const pollInterval = setInterval(() => {
-      console.log("[v0] Polling: checking for product updates...")
+
       loadData()
     }, 5000)
     // </CHANGE>
@@ -415,9 +415,9 @@ export default function OrderInterface({
   }, [customer?.tipoEntrega, deliveryCost])
 
   useEffect(() => {
-    console.log("[v0] OrderInterface useEffect - editOrderId changed:", editOrderId)
+
     if (editOrderId) {
-      console.log("[v0] OrderInterface - calling loadOrderForEditing with orderId:", editOrderId)
+
       loadOrderForEditing(editOrderId)
     }
   }, [editOrderId])
@@ -555,7 +555,6 @@ export default function OrderInterface({
   const loadData = async () => {
     try {
       const timestamp = new Date().getTime()
-      console.log("[v0] Loading products, timestamp:", timestamp)
 
       const [productosResponse, categoriasResponse] = await Promise.all([
         fetch(`/api/products?t=${timestamp}`, {
@@ -579,7 +578,6 @@ export default function OrderInterface({
 
       const [productosData, categoriasData] = await Promise.all([productosResponse.json(), categoriasResponse.json()])
 
-      console.log("[v0] Products loaded in order interface:", productosData.length, "products")
       // </CHANGE>
 
       setProdutos(productosData)
@@ -611,18 +609,16 @@ export default function OrderInterface({
   }
 
   const loadOrderForEditing = async (orderId: number) => {
-    console.log("[v0] loadOrderForEditing called with orderId:", orderId)
+
     try {
-      console.log("[v0] Fetching order details from API...")
+
       const response = await fetch(`/api/orders/details/${orderId}`)
       if (!response.ok) throw new Error("Error al cargar el pedido")
 
       const data = await response.json()
-      console.log("[v0] Order data loaded:", data)
+
       const order = data.order
       const details = data.details
-
-      console.log("[v0] Order details (items):", JSON.stringify(details, null, 2))
 
       setOrderCreatorName(order.empleado_nombre || null)
       setOrderEditorName(order.empleado_editor_nombre || null)
@@ -649,16 +645,6 @@ export default function OrderInterface({
         const productPrice = item.precio && Number(item.precio) > 0 ? Number(item.precio) : null
         const quantity = item.cantidad || 0
         const productId = item.id_producto
-
-        console.log("[v0] Processing item:", {
-          productName,
-          cantidad: item.cantidad,
-          precio: item.precio,
-          subtotal: item.subtotal,
-          unidad_venta: item.unidad_venta,
-          peso_real: item.peso_real,
-          tipo_precio: item.producto_tipo_precio || item.tipo_precio,
-        })
 
         let tipoPrecio = item.producto_tipo_precio || item.tipo_precio || "unidad"
         if (!item.producto_tipo_precio && item.unidad_venta === "kg") {
@@ -703,19 +689,16 @@ export default function OrderInterface({
           subtotal: item.subtotal || undefined,
         }
 
-        console.log("[v0] Created cartItem:", cartItem)
-
         return cartItem
       })
 
       setCart(cartItems)
       setIsEditMode(true)
-      console.log("[v0] Edit mode activated - cart loaded with", cartItems.length, "items")
-      console.log("[v0] Cart items:", JSON.stringify(cartItems, null, 2))
+
       setEditingOrderId(orderId)
       setShowCustomerForm(true) // Show customer form to confirm/edit details
     } catch (error) {
-      console.error("[v0] Error loading order for editing:", error)
+      console.error("Error loading order for editing:", error)
       toast({
         title: "Error",
         description: "No se pudo cargar el pedido para editar",
@@ -776,12 +759,12 @@ export default function OrderInterface({
   })
 
   const addToCart = (produto: Produto) => {
-    console.log("[v0] addToCart called with produto:", produto.nome)
+
     setSelectedProduct(produto)
     setEditingCartItem(null)
     setEditingCartItemIndex(null) // Reset index when adding new item
     setShowProductDialog(true)
-    console.log("[v0] showProductDialog set to true")
+
   }
 
   const handleProductDialogConfirm = (
@@ -1331,12 +1314,7 @@ export default function OrderInterface({
         if (isWeightBased && !isSoldByUnit) {
           // peso_real es 0 hasta que se pese, pero cantidad debe guardar lo elegido
           cantidad = Number(item.peso) || 0
-          console.log(
-            `[v0] Producto por kg - ${item.produto.nome} - item.peso:`,
-            item.peso,
-            "cantidad asignada:",
-            cantidad,
-          )
+
         } else {
           // Para productos por unidad, usar quantidade o cantidad
           cantidad = Number(item.quantidade || item.cantidad) || 1
@@ -1391,13 +1369,11 @@ export default function OrderInterface({
 
       if (isEditMode && editingOrderId) {
         // Para PUT: usar formato que espera la API PUT
-        console.log("[v0] Editing mode - id_empleado_editor:", employee.id)
-        console.log("[v0] Editing mode - nombre_empleado_editor:", employee.nombre)
 
         const validOrderItems = orderItems.filter((item) => {
           const hasValidId = item.produto?.id_produto != null
           if (!hasValidId) {
-            console.warn("[v0] Filtering out item without valid id_producto:", item)
+            console.warn("Filtering out item without valid id_producto:", item)
           }
           return hasValidId
         })
@@ -1433,16 +1409,10 @@ export default function OrderInterface({
           nombre_empleado_editor: employee.nombre,
         }
 
-        console.log("[v0] updateData.detalles:", JSON.stringify(updateData.detalles, null, 2))
-
         orderData = updateData
       } else {
         // Para POST: usar formato original
         const costoEnvioValue = customer.tipoEntrega === "envio" ? deliveryCost : 0
-        console.log("[v0] POST mode - costo_envio value:", costoEnvioValue)
-        console.log("[v0] POST mode - employee object:", JSON.stringify(employee, null, 2))
-        console.log("[v0] POST mode - employee.id_empleado value:", employee.id_empleado)
-        console.log("[v0] POST mode - employee.id_empleado type:", typeof employee.id_empleado)
 
         orderData = {
           customer: {
@@ -1465,7 +1435,6 @@ export default function OrderInterface({
           costo_envio: costoEnvioValue,
         }
 
-        console.log("[v0] POST orderData:", JSON.stringify(orderData, null, 2))
       }
 
       const response = await fetch(url, {
@@ -1889,9 +1858,6 @@ export default function OrderInterface({
   }
 
   const handleSaveOrder = async () => {
-    console.log("[v0] handleSaveOrder called - isEditMode:", isEditMode)
-    console.log("[v0] showCustomerForm:", showCustomerForm)
-    console.log("[v0] customer data:", customer)
 
     if (cart.length === 0) {
       toast({
@@ -1951,18 +1917,8 @@ export default function OrderInterface({
       return
     }
 
-    console.log("[v0] Cart before mapping to orderItems:", cart)
     cart.forEach((item, index) => {
-      console.log(`[v0] Cart item ${index}:`, {
-        nombre: item.produto.nome,
-        tipo_precio: item.produto.tipo_precio,
-        peso: item.peso,
-        peso_real: item.peso_real,
-        cantidad: item.cantidad,
-        quantidade: item.quantidade,
-        saleUnit: item.saleUnit,
-        unidad_venta: item.unidad_venta,
-      })
+
     })
 
     const orderItems = cart.map((item) => {
@@ -1973,12 +1929,7 @@ export default function OrderInterface({
       if (isWeightBased && !isSoldByUnit) {
         // peso_real es 0 hasta que se pese, pero cantidad debe guardar lo elegido
         cantidad = Number(item.peso) || 0
-        console.log(
-          `[v0] Producto por kg - ${item.produto.nome} - item.peso:`,
-          item.peso,
-          "cantidad asignada:",
-          cantidad,
-        )
+
       } else {
         // Para productos por unidad, usar quantidade o cantidad
         cantidad = Number(item.quantidade || item.cantidad) || 1
@@ -2028,13 +1979,11 @@ export default function OrderInterface({
 
     if (isEditMode && editingOrderId) {
       // Para PUT: usar formato que espera la API PUT
-      console.log("[v0] Editing mode - id_empleado_editor:", employee.id)
-      console.log("[v0] Editing mode - nombre_empleado_editor:", employee.nombre)
 
       const validOrderItems = orderItems.filter((item) => {
         const hasValidId = item.produto?.id_produto != null
         if (!hasValidId) {
-          console.warn("[v0] Filtering out item without valid id_producto:", item)
+          console.warn("Filtering out item without valid id_producto:", item)
         }
         return hasValidId
       })
@@ -2070,16 +2019,10 @@ export default function OrderInterface({
         nombre_empleado_editor: employee.nombre,
       }
 
-      console.log("[v0] updateData.detalles:", JSON.stringify(updateData.detalles, null, 2))
-
       orderData = updateData
     } else {
       // Para POST: usar formato original
       const costoEnvioValue = customer.tipoEntrega === "envio" ? deliveryCost : 0
-      console.log("[v0] POST mode - costo_envio value:", costoEnvioValue)
-      console.log("[v0] POST mode - employee object:", JSON.stringify(employee, null, 2))
-      console.log("[v0] POST mode - employee.id_empleado value:", employee.id_empleado)
-      console.log("[v0] POST mode - employee.id_empleado type:", typeof employee.id_empleado)
 
       orderData = {
         customer: {
@@ -2103,7 +2046,6 @@ export default function OrderInterface({
         costo_envio: costoEnvioValue,
       }
 
-      console.log("[v0] POST orderData:", JSON.stringify(orderData, null, 2))
     }
 
     const url = isEditMode && editingOrderId ? `/api/orders/${editingOrderId}` : "/api/orders"
@@ -2192,7 +2134,7 @@ export default function OrderInterface({
 
   if (currentView === "products") {
     // Added debug log to render ProductsViewPanel
-    console.log("[v0] Rendering ProductsViewPanel")
+
     return (
       <>
         <div className="flex flex-col h-screen bg-background">
@@ -2200,10 +2142,9 @@ export default function OrderInterface({
             employee={employee}
             currentView={currentView}
             onNavigate={(view) => {
-              console.log("[v0] order-interface - onNavigate called with view:", view)
-              console.log("[v0] order-interface - current view before change:", currentView)
+
               setCurrentView(view)
-              console.log("[v0] order-interface - setCurrentView called with:", view)
+
             }}
             onLogout={onLogout}
             sellerNumber={sellerNumber}
@@ -3068,7 +3009,6 @@ export default function OrderInterface({
                               </div>
                             </div>
 
-                            
                           </div>
                         )}
                         {customer?.tipoEntrega === "envio" && (
@@ -4265,7 +4205,6 @@ export default function OrderInterface({
                           </div>
                         </div>
 
-                        
                       </div>
                     )}
                     {customer?.tipoEntrega === "envio" && (

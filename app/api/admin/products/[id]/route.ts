@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { ProductUpdateError, updateProduct, deleteProduct } from "@/lib/database"
 import { parsePositiveInt, parsePositivePrice } from "@/lib/numbers"
@@ -5,12 +6,13 @@ import { parsePositiveInt, parsePositivePrice } from "@/lib/numbers"
 const PRICE_TYPES = new Set(["porcion", "peso", "unidad", "kilo"])
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { id } = await params
     const body = await request.json()
     const { newId, nombre, categoria, precio, tipo_precio, imagen, permite_venta_por_unidad } = body
     const productId = parsePositiveInt(id)
-
     if (productId == null) {
       return NextResponse.json({ error: "El ID del producto tiene que ser un número entero positivo." }, { status: 400 })
     }
@@ -66,6 +68,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { id } = await params
     const productId = parsePositiveInt(id)

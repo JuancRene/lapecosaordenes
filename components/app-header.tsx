@@ -2,11 +2,12 @@
 
 import { Button } from "@/components/ui/button"
 import { Home, ChefHat, FileText, Package, LogOut, ArrowLeft } from "lucide-react"
+import { isAdminRole } from "@/lib/pin"
 
 interface AppHeaderProps {
   employee: {
     nome: string
-    rol: "admin" | "empleado"
+    rol?: string
   }
   currentView: string
   onNavigate: (view: string) => void
@@ -30,11 +31,7 @@ export function AppHeader({
   onSellerNumberChange,
 }: AppHeaderProps) {
   const handleInicioClick = () => {
-    console.log("[v0] AppHeader - Inicio button clicked")
-    console.log("[v0] AppHeader - currentView:", currentView)
-    console.log("[v0] AppHeader - calling onNavigate('home')")
     onNavigate("home")
-    console.log("[v0] AppHeader - onNavigate('home') called")
   }
 
   return (
@@ -78,7 +75,7 @@ export function AppHeader({
                 <Home className="h-4 w-4 mr-2" />
                 Inicio
               </Button>
-              {employee.rol === "admin" && (
+              {isAdminRole(employee.rol) && (
                 <Button
                   variant="ghost"
                   size="sm"

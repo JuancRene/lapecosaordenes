@@ -98,17 +98,9 @@ export function EditOrderClient({
   const [editingItemIndex, setEditingItemIndex] = useState<number | null>(null)
   const [activeTab, setActiveTab] = useState("cliente")
 
-  console.log(
-    "[v0] EditOrderClient props received: initialEmployeeId=",
-    initialEmployeeId,
-    "initialEmployeeName=",
-    initialEmployeeName,
-  )
-
   useEffect(() => {
     const loadData = async () => {
       try {
-        console.log("[v0] Loading order data for orderId:", orderId)
 
         let empId = initialEmployeeId ? Number.parseInt(initialEmployeeId) : null
         let empName = initialEmployeeName || ""
@@ -119,11 +111,11 @@ export function EditOrderClient({
           if (storedEmpId) {
             empId = Number.parseInt(storedEmpId)
             setEmployeeId(empId)
-            console.log("[v0] Set employeeId from sessionStorage to:", empId)
+
           }
         } else {
           setEmployeeId(empId)
-          console.log("[v0] Set employeeId from URL to:", empId)
+
         }
 
         if (!empName) {
@@ -131,18 +123,18 @@ export function EditOrderClient({
           if (storedEmpName) {
             empName = storedEmpName
             setEmployeeName(empName)
-            console.log("[v0] Set employeeName from sessionStorage to:", empName)
+
           }
         } else {
           setEmployeeName(empName)
-          console.log("[v0] Set employeeName from URL to:", empName)
+
         }
 
         if (!empId) {
-          console.error("[v0] No employeeId found in URL parameters or sessionStorage!")
+          console.error("No employeeId found in URL parameters or sessionStorage!")
         }
         if (!empName) {
-          console.error("[v0] No employeeName found in URL parameters or sessionStorage!")
+          console.error("No employeeName found in URL parameters or sessionStorage!")
         }
 
         // Load order
@@ -162,14 +154,13 @@ export function EditOrderClient({
               const deliveryProduct = productsJson.find((p: any) => p.id_produto === 999)
               if (deliveryProduct && deliveryProduct.precio_unitario) {
                 costoEnvio = Number.parseFloat(deliveryProduct.precio_unitario)
-                console.log("[v0] Loaded delivery cost from product 999:", costoEnvio)
+
               }
             } catch (err) {
-              console.error("[v0] Error loading delivery product:", err)
+              console.error("Error loading delivery product:", err)
             }
           }
 
-          console.log("[v0] Final delivery cost:", costoEnvio)
           setDeliveryCost(costoEnvio)
 
           let calleValue = ""
@@ -188,48 +179,40 @@ export function EditOrderClient({
             try {
               let customerJson = []
 
-              console.log("[v0] Attempting to load customer...")
-              console.log("[v0] Order telefono_cliente:", order.telefono_cliente)
-              console.log("[v0] Order nombre_cliente:", order.nombre_cliente)
-              console.log("[v0] Order apellido_cliente:", order.apellido_cliente)
-
               // Si el teléfono es "0" o vacío, buscar por nombre + apellido
               if (!order.telefono_cliente || order.telefono_cliente === "0") {
                 const fullName = `${order.nombre_cliente || ""} ${order.apellido_cliente || ""}`.trim()
-                console.log("[v0] Searching by name:", fullName)
 
                 if (fullName) {
                   const customerRes = await fetch(`/api/customers/search?q=${encodeURIComponent(fullName)}&type=name`)
                   customerJson = await customerRes.json()
-                  console.log("[v0] Search by name response:", customerJson)
 
                   if (customerJson && customerJson.length > 0) {
-                    console.log("[v0] Found customer by name:", customerJson[0])
+
                   } else {
-                    console.log("[v0] No customer found by name, trying by first name only...")
+
                     // Si no encuentra por nombre completo, intentar solo con el nombre
                     if (order.nombre_cliente) {
                       const nameOnlyRes = await fetch(
                         `/api/customers/search?q=${encodeURIComponent(order.nombre_cliente)}&type=name`,
                       )
                       customerJson = await nameOnlyRes.json()
-                      console.log("[v0] Search by first name only response:", customerJson)
+
                     }
                   }
                 }
               } else {
                 // Buscar por teléfono
-                console.log("[v0] Searching by phone:", order.telefono_cliente)
+
                 const customerRes = await fetch(
                   `/api/customers/search?q=${encodeURIComponent(order.telefono_cliente)}&type=phone`,
                 )
                 customerJson = await customerRes.json()
-                console.log("[v0] Search by phone response:", customerJson)
+
               }
 
               if (customerJson && customerJson.length > 0) {
                 const customer = customerJson[0]
-                console.log("[v0] Selected customer:", customer)
 
                 // Use customer's address fields only if order doesn't have them
                 if (!calleValue && customer.calle) {
@@ -239,8 +222,6 @@ export function EditOrderClient({
                   numeroCalleValue = customer.numero_calle
                 }
 
-                console.log("[v0] Loaded customer data:", customer)
-
                 // Use customer's piso/departamento if order doesn't have them
                 if (!pisoCliente && customer.piso) {
                   pisoCliente = customer.piso
@@ -249,15 +230,12 @@ export function EditOrderClient({
                   departamentoCliente = customer.departamento
                 }
               } else {
-                console.log("[v0] No customer found in search results")
+
               }
             } catch (err) {
-              console.error("[v0] Error loading customer data:", err)
+              console.error("Error loading customer data:", err)
             }
           }
-
-          console.log("[v0] Final calleValue:", calleValue)
-          console.log("[v0] Final numeroCalleValue:", numeroCalleValue)
 
           const orderData = {
             id_pedido: order.id_pedido,
@@ -281,7 +259,6 @@ export function EditOrderClient({
             id_empregado_editor: order.id_empleado_editor,
           }
 
-          console.log("[v0] Loaded order data:", orderData)
           setOrderData(orderData)
 
           // Load products
@@ -294,10 +271,9 @@ export function EditOrderClient({
             .filter((d: any) => d.id_producto !== 999) // Exclude delivery cost item
             .map((d: any) => {
               const product = productsMap.get(d.id_producto)
-              console.log("[v0] Processing detail:", d, "Product:", product)
 
               if (!product) {
-                console.warn("[v0] Product not found for id:", d.id_producto)
+                console.warn("Product not found for id:", d.id_producto)
                 return null
               }
 
@@ -361,7 +337,6 @@ export function EditOrderClient({
                 vendido_por_unidad: vendidoPorUnidad,
               }
 
-              console.log("[v0] Created item:", item)
               return item
             })
             .filter((item: OrderItem | null) => item !== null)
@@ -369,7 +344,7 @@ export function EditOrderClient({
           setItems(loadedItems)
         }
       } catch (error) {
-        console.error("[v0] Error loading data:", error)
+        console.error("Error loading data:", error)
       } finally {
         setLoading(false)
       }
@@ -415,7 +390,6 @@ export function EditOrderClient({
     const product = products.find((p) => p.id_produto === productId)
     if (!product) return
 
-    console.log("[v0] Opening dialog for product:", product.nome)
     setSelectedProduct(product)
     setEditingItemIndex(null)
     setShowProductDialog(true)
@@ -443,8 +417,6 @@ export function EditOrderClient({
     } else {
       finalSaleUnit = "unidad"
     }
-
-    console.log("[v0] finalSaleUnit determined:", finalSaleUnit, "isEditing:", editingItemIndex !== null)
 
     if (editingItemIndex !== null) {
       // Update existing item
@@ -499,7 +471,6 @@ export function EditOrderClient({
         updatedItem.subtotal = quantity * effectivePrice
       }
 
-      console.log("[v0] Updated item:", updatedItem)
       newItems[editingItemIndex] = updatedItem
       setItems(newItems)
     } else {
@@ -567,7 +538,7 @@ export function EditOrderClient({
 
   const editItemFromCart = (index: number) => {
     const item = items[index]
-    console.log("[v0] Editing item from cart:", item)
+
     setSelectedProduct(item.produto)
     setEditingItemIndex(index)
     setShowProductDialog(true)
@@ -746,7 +717,7 @@ export function EditOrderClient({
     })
 
     if (hasPendingPrice) {
-      console.log("[v0] calculateTotal: Has pending prices, returning null")
+
       return null // Return null to display "Pendiente"
     }
 
@@ -777,43 +748,30 @@ export function EditOrderClient({
         : employeeId || Number.parseInt(sessionStorage.getItem("employeeId") || "NaN")
     const currentEmployeeName = employeeName || sessionStorage.getItem("employeeName") || ""
 
-    console.log(
-      "[v0] handleSave called - orderData:",
-      !!orderData,
-      "employeeId type:",
-      typeof currentEmployeeId,
-      "employeeId value:",
-      currentEmployeeId,
-      "employeeName:",
-      currentEmployeeName,
-    )
-    console.log("[v0] Items count:", items.length)
-    console.log("[v0] State employeeId:", employeeId, "State employeeName:", employeeName)
-
     if (!orderData || isNaN(currentEmployeeId)) {
-      console.error("[v0] Save failed: Missing orderData or valid employeeId")
-      console.error("[v0] orderData exists:", !!orderData)
-      console.error("[v0] currentEmployeeId:", currentEmployeeId)
-      console.error("[v0] sessionStorage employeeId:", sessionStorage.getItem("employeeId"))
+      console.error("Save failed: Missing orderData or valid employeeId")
+      console.error("orderData exists:", !!orderData)
+      console.error("currentEmployeeId:", currentEmployeeId)
+      console.error("sessionStorage employeeId:", sessionStorage.getItem("employeeId"))
       alert("Datos incompletos. No se pudo identificar al empleado.")
       return
     }
 
     if (items.length === 0) {
-      console.log("[v0] Save failed: No items")
+
       alert("Debe agregar al menos un producto")
       return
     }
 
     if (!orderData.nome_cliente || !orderData.telefone_cliente) {
-      console.log("[v0] Save failed: Missing customer name or phone")
+
       alert("Debe completar nombre y teléfono del cliente")
       return
     }
 
     // Check for address fields based on order type
     if (orderData.tipo_pedido === "envio" && (!orderData.calle || !orderData.numero_calle)) {
-      console.log("[v0] Save failed: Missing address for delivery")
+
       alert("Debe completar la calle y número para envío")
       return
     }
@@ -822,7 +780,6 @@ export function EditOrderClient({
 
     try {
       const total = calculateTotal()
-      console.log("[v0] Calculated total:", total)
 
       const detalles = items.map((item) => {
         const cantidad =
@@ -839,7 +796,6 @@ export function EditOrderClient({
           vendido_por_unidad: item.vendido_por_unidad || false,
         }
 
-        console.log("[v0] Created detalle for product:", item.produto.nome, detalle)
         return detalle
       })
 
@@ -869,8 +825,6 @@ export function EditOrderClient({
         nombre_empleado_editor: currentEmployeeName,
       }
 
-      console.log("[v0] Saving order with data:", updateData)
-
       const res = await fetch(`/api/orders/${orderId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -879,12 +833,11 @@ export function EditOrderClient({
 
       if (!res.ok) {
         const errorData = await res.json()
-        console.log("[v0] Save failed with error:", errorData)
+
         throw new Error(errorData.error || "Error al guardar")
       }
 
       const result = await res.json()
-      console.log("[v0] Save successful:", result)
 
       window.dispatchEvent(new CustomEvent("ordersUpdated"))
       localStorage.setItem("orders_updated", Date.now().toString())
@@ -895,7 +848,7 @@ export function EditOrderClient({
       alert("Pedido actualizado exitosamente")
       router.back()
     } catch (error) {
-      console.error("[v0] Error guardando pedido:", error)
+      console.error("Error guardando pedido:", error)
       alert(`Error al guardar el pedido: ${error instanceof Error ? error.message : "Error desconocido"}`)
     } finally {
       setSaving(false)

@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { NextResponse } from "next/server"
 import { getProductos } from "@/lib/database"
 
@@ -12,7 +13,7 @@ async function fetchWithRetry<T>(fn: () => Promise<T>, retries = 3, delay = 1000
     const errorMessage = error instanceof Error ? error.message : String(error)
 
     if (retries > 0 && (errorMessage.includes("rate limit") || errorMessage.includes("Too Many"))) {
-      console.log(`[v0] Rate limited, retrying in ${delay}ms... (${retries} retries left)`)
+
       await new Promise((resolve) => setTimeout(resolve, delay))
       return fetchWithRetry(fn, retries - 1, delay * 2)
     }
@@ -21,7 +22,9 @@ async function fetchWithRetry<T>(fn: () => Promise<T>, retries = 3, delay = 1000
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const productos = await fetchWithRetry(() => getProductos())
 

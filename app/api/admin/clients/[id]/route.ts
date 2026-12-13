@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { NextResponse } from "next/server"
 import { getDatabase } from "@/lib/database"
 
@@ -6,6 +7,8 @@ export const revalidate = 0
 export const fetchCache = "force-no-store"
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const clientId = Number.parseInt((await params).id)
     const body = await request.json()
@@ -69,30 +72,28 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const clientId = Number.parseInt((await params).id)
-    console.log("[v0] DELETE client - Start, ID:", clientId)
+
     const db = getDatabase()
 
-    console.log("[v0] Fetching client data for ID:", clientId)
     const clientData = await db`SELECT telefono FROM clientes WHERE id = ${clientId}`
-    console.log("[v0] Client data:", clientData)
 
     if (clientData.length > 0) {
       const telefono = clientData[0].telefono
-      console.log("[v0] Client telefono:", telefono)
 
       // Verificar si hay pedidos asociados a este teléfono
-      console.log("[v0] Checking orders for telefono:", telefono)
+
       const ordersCount = await db`
         SELECT COUNT(*) as count 
         FROM pedidos 
         WHERE telefono_cliente = ${telefono}
       `
-      console.log("[v0] Orders count:", ordersCount[0].count)
 
       if (ordersCount[0].count > 0) {
-        console.log("[v0] Client has orders, cannot delete")
+
         return NextResponse.json(
           {
             error: "client_has_orders",
@@ -104,9 +105,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     }
 
     // Eliminamos el cliente solo si no tiene pedidos
-    console.log("[v0] Deleting client ID:", clientId)
+
     await db`DELETE FROM clientes WHERE id = ${clientId}`
-    console.log("[v0] Client deleted successfully")
 
     return NextResponse.json(
       { success: true },
@@ -120,9 +120,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       },
     )
   } catch (error) {
-    console.error("[v0] Error deleting client:", error)
-    console.error("[v0] Error details:", error instanceof Error ? error.message : String(error))
-    console.error("[v0] Error stack:", error instanceof Error ? error.stack : "No stack trace")
+    console.error("Error deleting client:", error)
+    console.error("Error details:", error instanceof Error ? error.message : String(error))
+    console.error("Error stack:", error instanceof Error ? error.stack : "No stack trace")
     return NextResponse.json({ error: "Error al eliminar cliente" }, { status: 500 })
   }
 }

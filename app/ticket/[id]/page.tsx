@@ -173,7 +173,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       </>
     )
   } catch (error) {
-    console.error("[v0] Ticket Page (Server): Error loading order:", error)
+    console.error("Ticket Page (Server): Error loading order:", error)
     return (
       <div className="min-h-screen bg-background p-4 flex items-center justify-center">
         <div className="text-center">

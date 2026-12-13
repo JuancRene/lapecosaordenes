@@ -59,7 +59,7 @@ export function TimeRangePicker({
   const afternoonTimes = !isEnvioMode ? availableTimes.afternoonTimes : []
 
   useEffect(() => {
-    console.log("[v0] TimeRangePicker mounted, value:", value)
+
     if (value) {
       try {
         const dateObj = new Date(value)
@@ -68,10 +68,10 @@ export function TimeRangePicker({
           const hours = String(dateObj.getHours()).padStart(2, "0")
           const minutes = String(dateObj.getMinutes()).padStart(2, "0")
           setTime(`${hours}:${minutes}`)
-          console.log("[v0] TimeRangePicker initialized with date:", dateObj, "time:", `${hours}:${minutes}`)
+
         }
       } catch (error) {
-        console.error("[v0] Error parsing date in TimeRangePicker:", error)
+        console.error("Error parsing date in TimeRangePicker:", error)
       }
     }
   }, [value])
@@ -84,11 +84,11 @@ export function TimeRangePicker({
   }
 
   const handleDateChange = (newDate: Date | undefined) => {
-    console.log("[v0] Date changed:", newDate)
+
     if (!newDate) return
 
     if (isBefore(startOfDay(newDate), startOfDay(new Date()))) {
-      console.log("[v0] Date is in the past, ignoring")
+
       return
     }
 
@@ -104,14 +104,14 @@ export function TimeRangePicker({
   }
 
   const handleTimeChange = (newTime: string) => {
-    console.log("[v0] Time changed:", newTime)
+
     if (!date) {
-      console.log("[v0] No date selected, ignoring time change")
+
       return
     }
 
     if (isTimeInPast(date, newTime)) {
-      console.log("[v0] Time is in the past, ignoring")
+
       return
     }
 
@@ -124,7 +124,7 @@ export function TimeRangePicker({
     const [hours, minutes] = selectedTime.split(":").map(Number)
     const newDate = new Date(selectedDate)
     newDate.setHours(hours, minutes, 0, 0)
-    console.log("[v0] Updating datetime:", newDate.toISOString())
+
     onChange(newDate.toISOString())
   }
 

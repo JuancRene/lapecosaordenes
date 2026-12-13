@@ -44,11 +44,7 @@ export function ProductDialog({
 
   useEffect(() => {
     if (isOpen) {
-      console.log("[v0] ProductDialog opened with product:", product)
-      console.log("[v0] Product permite_venta_por_unidad:", product.permite_venta_por_unidad)
-      console.log("[v0] Product type:", product.type)
-      console.log("[v0] Should show unit selector:", product.type === "weight" && product.permite_venta_por_unidad)
-      console.log("[v0] ProductDialog opened with initialSaleUnit:", initialSaleUnit)
+
       setQuantity(initialQuantity)
       setObservations(initialObservations)
       setCustomPrice(product.price || 0)
@@ -205,7 +201,7 @@ export function ProductDialog({
               <Tabs
                 value={saleUnit}
                 onValueChange={(value) => {
-                  console.log("[v0] SaleUnit changed to:", value)
+
                   setSaleUnit(value as "kg" | "unidad")
                   setQuantity(1)
                   setQuantityInput("1")

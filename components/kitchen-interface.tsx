@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator"
 import { Input } from "@/components/ui/input"
 import { Clock, User, Phone, MapPin, ChefHat, Trash2, LogOut, Search, ArrowLeft, Volume2, VolumeX } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { isAdminRole } from "@/lib/pin"
 import {
   compareKitchenOrders,
   elapsedMs,
@@ -47,6 +48,7 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   const [soundReady, setSoundReady] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [announce, setAnnounce] = useState("")
+  const [canDeleteOrders, setCanDeleteOrders] = useState(false)
   const mutedRef = useRef(muted)
   const soundReadyRef = useRef(soundReady)
   const titleTimerRef = useRef<number | null>(null)
@@ -71,6 +73,10 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   const feed = useKitchenFeed(onNewOrders)
 
   useEffect(() => {
+    fetch("/api/auth/session")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => setCanDeleteOrders(isAdminRole(data?.employee?.rol)))
+      .catch(() => setCanDeleteOrders(false))
     setMuted(readKitchenMuted())
     const tick = window.setInterval(() => setNow(Date.now()), 5000)
     return () => {
@@ -469,17 +475,19 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                       </Select>
                     </div>
 
-                    <div className="pt-2">
-                      <Button
-                        onClick={() => deleteOrder(order.id_pedido)}
-                        variant="outline"
-                        size="sm"
-                        className="w-full border-red-600 text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-4 w-4 mr-2" />
-                        Eliminar Pedido
-                      </Button>
-                    </div>
+                    {canDeleteOrders && (
+                      <div className="pt-2">
+                        <Button
+                          onClick={() => deleteOrder(order.id_pedido)}
+                          variant="outline"
+                          size="sm"
+                          className="w-full border-red-600 text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Eliminar Pedido
+                        </Button>
+                      </div>
+                    )}
 
                     <Separator />
 

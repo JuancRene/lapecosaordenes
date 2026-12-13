@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { deletePedido, updatePedidoEstado, getPedidoWithDetails } from "@/lib/database"
 import { rowsOf } from "@/lib/db-errors"
@@ -5,6 +6,8 @@ import { optionalFinite, parsePositiveInt } from "@/lib/numbers"
 import { neon } from "@neondatabase/serverless"
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const orderId = Number.parseInt((await params).id)
 
@@ -32,18 +35,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const orderId = Number.parseInt((await params).id)
 
     if (isNaN(orderId)) {
       return NextResponse.json({ error: "ID de pedido inválido" }, { status: 400 })
-    }
-
-    const body = await request.json().catch(() => ({}))
-    const { adminPin } = body
-
-    if (!adminPin) {
-      return NextResponse.json({ error: "Se requiere PIN de administrador para eliminar pedidos" }, { status: 403 })
     }
 
     await deletePedido(orderId)
@@ -62,6 +60,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const orderId = Number.parseInt((await params).id)
 
@@ -88,6 +88,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 }
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const orderId = parsePositiveInt((await params).id)
     if (orderId == null) {

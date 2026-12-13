@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { NextResponse } from "next/server"
 import { getPedidosWithDetails } from "@/lib/database"
 import { rowsOf } from "@/lib/db-errors"
@@ -10,43 +11,11 @@ const sql = neon(process.env.DATABASE_URL!)
 export const dynamic = "force-dynamic"
 export const revalidate = 0
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const orders = await getPedidosWithDetails()
-
-    console.log("[v0] Total de pedidos devueltos:", orders.length)
-
-    if (orders.length > 0) {
-      console.log("[v0] Primera orden del DB:", {
-        id: orders[0].id_pedido,
-        cliente: `${orders[0].nombre_cliente} ${orders[0].apellido_cliente}`,
-        id_empleado: orders[0].id_empleado,
-        empleado_nombre: orders[0].empleado_nombre,
-        id_empleado_editor: orders[0].id_empleado_editor,
-        empleado_editor_nombre: orders[0].empleado_editor_nombre,
-      })
-    }
-
-    // Buscar específicamente el pedido de Juan Cruz
-    const juanCruzOrder = orders.find(
-      (o) =>
-        o.telefono_cliente === "3436238873" ||
-        (o.nombre_cliente?.includes("Juan") && o.apellido_cliente?.includes("Rene")),
-    )
-
-    if (juanCruzOrder) {
-      console.log("[v0] Pedido de Juan Cruz encontrado:", {
-        id: juanCruzOrder.id_pedido,
-        nombre: `${juanCruzOrder.nombre_cliente} ${juanCruzOrder.apellido_cliente}`,
-        telefono: juanCruzOrder.telefono_cliente,
-        id_empleado: juanCruzOrder.id_empleado,
-        empleado_nombre: juanCruzOrder.empleado_nombre,
-        id_empleado_editor: juanCruzOrder.id_empleado_editor,
-        empleado_editor_nombre: juanCruzOrder.empleado_editor_nombre,
-      })
-    } else {
-      console.log("[v0] No se encontró el pedido de Juan Cruz en la lista")
-    }
 
     const transformedOrders = orders.map((order) => ({
       id_pedido: order.id_pedido,
@@ -74,15 +43,6 @@ export async function GET() {
       cliente_departamento: order.cliente_departamento,
     }))
 
-    const juanCruzTransformed = transformedOrders.find((o) => o.telefono_cliente === "3436238873")
-    if (juanCruzTransformed) {
-      console.log("[v0] Pedido de Juan Cruz después de transformación:", {
-        id: juanCruzTransformed.id_pedido,
-        empleado_nombre: juanCruzTransformed.empleado_nombre,
-        empleado_editor_nombre: juanCruzTransformed.empleado_editor_nombre,
-      })
-    }
-
     return NextResponse.json(transformedOrders, {
       headers: {
         "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -106,6 +66,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { customer, cart, employeeId, vendedorNumero, observaciones, costo_envio } = await request.json()
     const vendedorNumeroNormalizado = String(vendedorNumero ?? "").trim()
@@ -114,37 +76,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "El número de vendedor debe tener uno o dos dígitos." }, { status: 400 })
     }
 
-    console.log("[v0] API POST - employeeId received:", employeeId)
-    console.log("[v0] API POST - costo_envio received:", costo_envio)
-    console.log("[v0] API POST - customer.tipoEntrega:", customer.tipoEntrega)
-
     const calleValue = customer.calle || ""
     const numeroValue = customer.numero_calle || customer.direccion || ""
     const pisoValue = customer.piso || ""
     const deptoValue = customer.departamento || ""
 
-    console.log("[v0] API POST - Received customer address data:", {
-      calle: customer.calle,
-      numero_calle: customer.numero_calle,
-      piso: customer.piso,
-      departamento: customer.departamento,
-      direccion: customer.direccion,
-      calleValue,
-      numeroValue,
-      pisoValue,
-      deptoValue,
-    })
-
     // Construir dirección completa formateada para el campo 'direccion'
     const direccionCompleta = [calleValue, numeroValue, pisoValue, deptoValue].filter(Boolean).join(" ")
-
-    console.log("[v0] Mapping customer address fields:", {
-      calle: calleValue,
-      numero_calle: numeroValue,
-      piso: pisoValue,
-      departamento: deptoValue,
-      direccion_completa: direccionCompleta,
-    })
 
     // Actualizar o crear cliente con los campos correctamente mapeados y obtener su id
     const clienteResult = await sql`

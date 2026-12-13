@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { createOrUpdateCustomer, getAllCustomers } from "@/lib/database"
 
@@ -6,16 +7,10 @@ export const revalidate = 0
 export const fetchCache = "force-no-store"
 
 export async function POST(request: NextRequest) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const customerData = await request.json()
-
-    console.log("[v0] Creating/updating customer with data:", {
-      calle: customerData.calle,
-      numero_calle: customerData.numero_calle,
-      piso: customerData.piso,
-      departamento: customerData.departamento,
-      direccion: customerData.direccion,
-    })
 
     const customer = await createOrUpdateCustomer({
       nombre: customerData.nombre,
@@ -42,7 +37,9 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const customers = await getAllCustomers()
     return NextResponse.json(customers, {

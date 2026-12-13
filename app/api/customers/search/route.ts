@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { searchCustomersByPhone, searchCustomersByName, searchCustomersByApellido} from "@/lib/database"
 
@@ -6,6 +7,8 @@ export const revalidate = 0
 export const fetchCache = "force-no-store"
 
 export async function GET(request: NextRequest) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { searchParams } = new URL(request.url)
     const query = searchParams.get("q")

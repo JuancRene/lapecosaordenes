@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { ChefHat, Trash2 } from "@/components/ui/simple-icons"
 import { useToast } from "@/hooks/use-toast"
+import { PIN_LENGTH } from "@/lib/pin"
 
 interface LoginScreenProps {
   onLogin: (employee: any) => void
@@ -18,7 +19,7 @@ export function LoginScreen({ onLogin, onAdminAccess }: LoginScreenProps) {
   const { toast } = useToast()
 
   const handleNumberClick = (number: string) => {
-    if (pin.length < 3) {
+    if (pin.length < PIN_LENGTH) {
       setPin(pin + number)
     }
   }
@@ -28,10 +29,10 @@ export function LoginScreen({ onLogin, onAdminAccess }: LoginScreenProps) {
   }
 
   const handleLogin = async () => {
-    if (pin.length !== 3) {
+    if (pin.length !== PIN_LENGTH) {
       toast({
         title: "PIN incompleto",
-        description: "Por favor ingrese un PIN de 3 dígitos",
+        description: `Por favor ingrese un PIN de ${PIN_LENGTH} dígitos`,
         variant: "destructive",
       })
       return
@@ -39,10 +40,16 @@ export function LoginScreen({ onLogin, onAdminAccess }: LoginScreenProps) {
 
     setIsLoading(true)
     try {
-      const response = await fetch(`/api/employees/pin/${pin}`)
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ pin }),
+      })
+      const data = await response.json().catch(() => ({}))
 
-      if (response.ok) {
-        const employee = await response.json()
+      if (response.ok && data.employee) {
+        const employee = data.employee
 
         if (employee.rol === "cocina") {
           window.location.href = "/cocina"
@@ -57,8 +64,8 @@ export function LoginScreen({ onLogin, onAdminAccess }: LoginScreenProps) {
         onLogin(employee)
       } else {
         toast({
-          title: "PIN incorrecto",
-          description: "El PIN ingresado no es válido",
+          title: response.status === 429 ? "Demasiados intentos" : response.status >= 500 ? "Error del servidor" : "PIN incorrecto",
+          description: data.error || "El PIN ingresado no es válido",
           variant: "destructive",
         })
         setPin("")
@@ -105,7 +112,7 @@ export function LoginScreen({ onLogin, onAdminAccess }: LoginScreenProps) {
                 value={pin}
                 readOnly
                 className="text-center text-3xl font-mono w-40 h-20 text-2xl tracking-widest text-destructive border-destructive"
-                placeholder="• • •"
+                placeholder={"•".repeat(PIN_LENGTH)}
               />
             </div>
 
@@ -151,7 +158,7 @@ export function LoginScreen({ onLogin, onAdminAccess }: LoginScreenProps) {
                 size="lg"
                 className="h-20 text-xl font-semibold bg-red-600 hover:bg-red-700 text-white min-w-[80px]"
                 onClick={handleLogin}
-                disabled={isLoading || pin.length !== 3}
+                disabled={isLoading || pin.length !== PIN_LENGTH}
               >
                 {isLoading ? "..." : "Entrar"}
               </Button>

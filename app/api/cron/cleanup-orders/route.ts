@@ -1,24 +1,18 @@
-import { type NextRequest, NextResponse } from "next/server"
+import { NextResponse, type NextRequest } from "next/server"
+import { cronAuthFailure } from "@/lib/cron-auth"
+import { runOrderCleanup } from "@/lib/cleanup-orders"
+
+export const dynamic = "force-dynamic"
 
 export async function GET(request: NextRequest) {
+  const failure = cronAuthFailure(request)
+  if (failure) return NextResponse.json({ error: failure.error }, { status: failure.status })
+
   try {
-    // Call the cleanup endpoint
-    const cleanupResponse = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/orders/cleanup`,
-      { method: "POST" }
-    )
-
-    const result = await cleanupResponse.json()
-
-    return NextResponse.json({
-      success: true,
-      ...result,
-    })
+    const result = await runOrderCleanup()
+    return NextResponse.json({ success: true, ...result })
   } catch (error) {
-    console.error("Error in cron cleanup:", error)
-    return NextResponse.json(
-      { error: "Error en limpieza programada" },
-      { status: 500 }
-    )
+    console.error("Error en cron cleanup:", error)
+    return NextResponse.json({ error: "Error en limpieza programada" }, { status: 500 })
   }
 }

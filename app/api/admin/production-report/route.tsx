@@ -1,7 +1,10 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { getDatabase } from "@/lib/database"
 
 export async function GET(request: NextRequest) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { searchParams } = new URL(request.url)
     const date = searchParams.get("date")

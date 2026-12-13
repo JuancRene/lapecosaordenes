@@ -1,3 +1,4 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { NextResponse } from "next/server"
 import { getDatabase } from "@/lib/database"
 
@@ -6,6 +7,8 @@ export const revalidate = 0
 
 // PATCH - Update product availability
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   try {
     const { activo } = await request.json()
     const productId = Number.parseInt((await params).id)
@@ -39,7 +42,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       },
     })
   } catch (error) {
-    console.error("[v0] Error updating product availability:", error)
+    console.error("Error updating product availability:", error)
     return NextResponse.json({ error: "Error al actualizar disponibilidad del producto" }, { status: 500 })
   }
 }

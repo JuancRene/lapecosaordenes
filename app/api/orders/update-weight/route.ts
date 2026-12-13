@@ -1,7 +1,10 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { calculatePedidoTotal, getDatabase } from "@/lib/database"
 
 export async function POST(request: NextRequest) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
   let body
   try {
     body = await request.json()
@@ -11,8 +14,6 @@ export async function POST(request: NextRequest) {
   }
 
   const { id_detalle, cantidad, precio, peso_real, subtotal } = body
-
-  console.log("[v0 DEBUG] Datos recibidos en API:", { id_detalle, cantidad, precio, peso_real, subtotal })
 
   if (!id_detalle || cantidad === undefined || !precio) {
     console.error("Missing required data:", { id_detalle, cantidad, precio })
@@ -30,14 +31,6 @@ export async function POST(request: NextRequest) {
   try {
     const subtotalAmount = subtotal !== undefined ? subtotal : peso_real ? peso_real * precio : cantidad * precio
 
-    console.log("[v0 DEBUG] Actualizando DB con:", {
-      id_detalle,
-      cantidad,
-      precio,
-      peso_real: peso_real || null,
-      subtotal: subtotalAmount,
-    })
-
     const updateResult = await db`
       UPDATE detalle_pedido 
       SET cantidad = ${cantidad}, 
@@ -52,8 +45,6 @@ export async function POST(request: NextRequest) {
       console.error("No detalle found with id:", id_detalle)
       return NextResponse.json({ error: "Detalle de pedido no encontrado" }, { status: 404 })
     }
-
-    console.log("[v0 DEBUG] DB actualizada, resultado:", updateResult[0])
 
     const id_pedido = updateResult[0].id_pedido
 
@@ -78,11 +69,6 @@ export async function POST(request: NextRequest) {
       WHERE dp.id_pedido = ${id_pedido}
       ORDER BY dp.id_detalle
     `
-
-    console.log("[v0 DEBUG] Pedido actualizado completo:", {
-      pedido: pedidoCompleto[0],
-      detalles: detalles,
-    })
 
     return NextResponse.json({
       success: true,
