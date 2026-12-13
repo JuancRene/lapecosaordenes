@@ -10,6 +10,7 @@ import {
   libpqEnv,
   maskSecrets,
   parseDatabaseUrl,
+  pgBin,
   redact,
   requirePassphrase,
   runCommand,
@@ -70,9 +71,9 @@ async function main() {
 
   try {
     const env = libpqEnv(parsed)
-    const version = await runCommand("pg_dump", ["--version"], env, secrets)
+    const version = await runCommand(pgBin("pg_dump"), ["--version"], env, secrets)
     await runCommand(
-      "pg_dump",
+      pgBin("pg_dump"),
       ["--format=custom", "--no-owner", "--no-acl", "--no-password", "--exclude-schema=neon_auth", "--file", plain],
       env,
       secrets,

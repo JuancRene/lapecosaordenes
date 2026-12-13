@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process"
+import { existsSync } from "node:fs"
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from "node:crypto"
 import { createReadStream, createWriteStream } from "node:fs"
 import { appendFile, chmod, open, rename, stat, unlink } from "node:fs/promises"
@@ -254,6 +255,12 @@ export async function sha256File(path) {
   const hash = createHash("sha256")
   await pipeline(createReadStream(path), hash)
   return hash.digest("hex")
+}
+
+export function pgBin(name) {
+  const preferred = `/usr/lib/postgresql/19/bin/${name}`
+  if (existsSync(preferred)) return preferred
+  return name
 }
 
 export function runCommand(bin, args, env, secrets, { input } = {}) {

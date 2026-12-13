@@ -18,6 +18,7 @@ import {
   sha256File,
   withDatabase,
   libpqEnv,
+  pgBin,
 } from "./lib.mjs"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
@@ -48,7 +49,7 @@ function childEnv(extra) {
 }
 
 function psql(parsed, sql) {
-  const result = spawnSync("psql", ["-q", "-v", "ON_ERROR_STOP=1", "-tA"], {
+  const result = spawnSync(pgBin("psql"), ["-q", "-v", "ON_ERROR_STOP=1", "-tA"], {
     input: sql,
     encoding: "utf8",
     env: libpqEnv(parsed),

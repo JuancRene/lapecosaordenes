@@ -8,6 +8,7 @@ import {
   libpqEnv,
   maskSecrets,
   parseDatabaseUrl,
+  pgBin,
   redact,
   requirePassphrase,
   runCommand,
@@ -84,7 +85,7 @@ async function main() {
     await decryptFile(args.file, plain, passphrase)
     const env = libpqEnv(parsed)
     await runCommand(
-      "pg_restore",
+      pgBin("pg_restore"),
       [
         "--dbname",
         parsed.database,

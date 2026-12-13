@@ -5,13 +5,16 @@
 set -euo pipefail
 
 need=19
+client_bin="/usr/lib/postgresql/${need}/bin"
 
-if command -v pg_dump >/dev/null 2>&1; then
-  major="$(pg_dump --version | grep -oE '[0-9]+' | head -n 1)"
-  if [ "${major:-0}" -ge "$need" ]; then
-    echo "pg_dump ya está: $(pg_dump --version)"
-    exit 0
+# /usr/bin/pg_dump es un wrapper. En los runners de GitHub puede quedar
+# apuntando a un cliente más viejo aunque el 19 ya esté instalado.
+if [ -x "${client_bin}/pg_dump" ]; then
+  echo "pg_dump ya está: $("${client_bin}/pg_dump" --version)"
+  if [ -n "${GITHUB_PATH:-}" ]; then
+    echo "$client_bin" >> "$GITHUB_PATH"
   fi
+  exit 0
 fi
 
 if [ "$(id -u)" -eq 0 ]; then
@@ -31,10 +34,13 @@ echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] h
 $SUDO apt-get update
 $SUDO apt-get install -y "postgresql-client-${need}"
 
-installed="$(pg_dump --version | grep -oE '[0-9]+' | head -n 1)"
-if [ "${installed:-0}" -lt "$need" ]; then
-  echo "pg_dump sigue en una versión vieja (${installed:-desconocida}). Hace falta la ${need} o más nueva."
+if [ ! -x "${client_bin}/pg_dump" ]; then
+  echo "No quedó ${client_bin}/pg_dump."
   exit 1
 fi
 
-echo "Instalado: $(pg_dump --version)"
+if [ -n "${GITHUB_PATH:-}" ]; then
+  echo "$client_bin" >> "$GITHUB_PATH"
+fi
+
+echo "Instalado: $("${client_bin}/pg_dump" --version)"
