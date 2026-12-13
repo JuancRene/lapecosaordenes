@@ -1,5 +1,6 @@
 // Database connection and query utilities
 import { neon } from "@neondatabase/serverless"
+import { isUniqueViolation, rowsOf } from "./db-errors"
 
 let sql: ReturnType<typeof neon> | null = null
 
@@ -286,57 +287,81 @@ export async function createProduct(
   return result[0]
 }
 
+export class ProductUpdateError extends Error {
+  status: number
+
+  constructor(message: string, status = 400) {
+    super(message)
+    this.name = "ProductUpdateError"
+    this.status = status
+  }
+}
+
 export async function updateProduct(
   id_produto: number,
   nome: string,
   categoria: string,
   precio: number,
-  tipo_precio: "porcion" | "peso" | "unidad",
+  tipo_precio: string,
   imagen: string,
   newId?: number,
   permite_venta_por_unidad?: boolean,
 ): Promise<Produto> {
+  if (!Number.isInteger(id_produto) || id_produto <= 0 || !Number.isFinite(precio) || precio <= 0) {
+    throw new ProductUpdateError("El ID o el precio del producto no es válido.")
+  }
+  if (newId != null && (!Number.isInteger(newId) || newId <= 0)) {
+    throw new ProductUpdateError("El ID nuevo tiene que ser un número entero positivo.")
+  }
+
   const db = getDatabase()
+  const permiteVenta = permite_venta_por_unidad || false
 
   if (newId && newId !== id_produto) {
-    await db`
-      INSERT INTO productos (id_producto, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad)
-      SELECT ${newId}, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad
-      FROM productos
-      WHERE id_producto = ${id_produto}
-    `
+    let inserted: unknown
+    try {
+      const results = await db.transaction([
+        db`
+          INSERT INTO productos (id_producto, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad)
+          SELECT ${newId}, ${nome}, ${categoria}, ${precio}, ${tipo_precio}, ${imagen}, activo, fecha_creacion, ${permiteVenta}
+          FROM productos
+          WHERE id_producto = ${id_produto}
+          RETURNING id_producto as id_produto, nombre as nome, categoria, precio_unitario as precio, tipo_precio, imagen, permite_venta_por_unidad
+        `,
+        db`
+          UPDATE detalle_pedido
+          SET id_producto = ${newId}
+          WHERE id_producto = ${id_produto}
+        `,
+        db`DELETE FROM productos WHERE id_producto = ${id_produto}`,
+      ])
+      inserted = Array.isArray(results) ? results[0] : undefined
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ProductUpdateError("Ya existe un producto con ese ID.")
+      }
+      throw error
+    }
 
-    await db`
-      UPDATE productos 
-      SET nombre = ${nome}, categoria = ${categoria}, precio_unitario = ${precio}, tipo_precio = ${tipo_precio}, imagen = ${imagen}, permite_venta_por_unidad = ${permite_venta_por_unidad || false}
-      WHERE id_producto = ${newId}
-    `
-
-    await db`
-      UPDATE detalle_pedido
-      SET id_producto = ${newId}
-      WHERE id_producto = ${id_produto}
-    `
-
-    await db`DELETE FROM productos WHERE id_producto = ${id_produto}`
-
-    const result = await db`
-      SELECT id_producto as id_produto, nombre as nome, categoria, precio_unitario as precio, tipo_precio, imagen, permite_venta_por_unidad
-      FROM productos
-      WHERE id_producto = ${newId}
-    `
-
-    return result[0]
+    const created = rowsOf<Produto>(inserted)[0]
+    if (!created) {
+      throw new ProductUpdateError("No se encontró el producto para actualizar.", 404)
+    }
+    return created
   }
 
   const result = await db`
     UPDATE productos 
-    SET nombre = ${nome}, categoria = ${categoria}, precio_unitario = ${precio}, tipo_precio = ${tipo_precio}, imagen = ${imagen}, permite_venta_por_unidad = ${permite_venta_por_unidad || false}
+    SET nombre = ${nome}, categoria = ${categoria}, precio_unitario = ${precio}, tipo_precio = ${tipo_precio}, imagen = ${imagen}, permite_venta_por_unidad = ${permiteVenta}
     WHERE id_producto = ${id_produto}
     RETURNING id_producto as id_produto, nombre as nome, categoria, precio_unitario as precio, tipo_precio, imagen, permite_venta_por_unidad
   `
 
-  return result[0]
+  const updated = rowsOf<Produto>(result)[0]
+  if (!updated) {
+    throw new ProductUpdateError("No se encontró el producto para actualizar.", 404)
+  }
+  return updated
 }
 
 export async function deleteProduct(id_produto: number): Promise<void> {

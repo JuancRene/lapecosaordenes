@@ -1,6 +1,9 @@
 import { enforceApiAccess } from "@/lib/guard"
 import { NextResponse } from "next/server"
 import { getPedidosWithDetails } from "@/lib/database"
+import { rowsOf } from "@/lib/db-errors"
+import { finiteNumber, parsePositiveInt } from "@/lib/numbers"
+import { allocateUniqueId, getShiftIdRange, shiftFromHour } from "@/lib/order-numbers"
 import { neon } from "@neondatabase/serverless"
 
 const sql = neon(process.env.DATABASE_URL!)
@@ -165,172 +168,150 @@ export async function POST(request: Request) {
       fechaEnvioAjustada = fechaEnvioStr
     }
 
-    const isSpecialDate = (dateStr: string | null) => {
-      if (!dateStr) return false
-      const date = new Date(dateStr)
-      const month = date.getMonth() + 1
-      const day = date.getDate()
-
-      return month === 12 && (day === 23 || day === 24 || day === 30 || day === 31)
+    const hour = Number(timePart.slice(0, 2))
+    const shift = shiftFromHour(hour)
+    const idRange = getShiftIdRange(day, shift)
+    if (!idRange) {
+      return NextResponse.json({ error: "No hay un rango de números para esa fecha." }, { status: 400 })
     }
 
-    const getShiftFromTime = (dateStr: string | null) => {
-      if (!dateStr) return "tarde"
-      const date = new Date(dateStr)
-      const hour = date.getHours()
-
-      return hour < 14 ? "mañana" : "tarde"
-    }
-
-    const getIdRangeForSpecialDate = (dateStr: string, shift: string): { min: number; max: number } => {
-      const date = new Date(dateStr)
-      const day = date.getDate()
-
-      // 23/12 de mañana: 001 al 050 | 23/12 de tarde: 051 al 100
-      // 24/12 de mañana: 101 al 250 | 24/12 de tarde: 251 al 400
-      // 30/12 de mañana: 401 al 450 | 30/12 de tarde: 451 al 500
-      // 31/12 de mañana: 501 al 650 | 31/12 de tarde: 651 al 800
-
-      if (day === 23) {
-        return shift === "mañana" ? { min: 1, max: 50 } : { min: 51, max: 100 }
-      } else if (day === 24) {
-        return shift === "mañana" ? { min: 101, max: 250 } : { min: 251, max: 400 }
-      } else if (day === 30) {
-        return shift === "mañana" ? { min: 401, max: 450 } : { min: 451, max: 500 }
-      } else if (day === 31) {
-        return shift === "mañana" ? { min: 501, max: 650 } : { min: 651, max: 800 }
-      }
-
-      return { min: 1, max: 1000 }
-    }
-
-    let nextOrderId = 1
-
-    if (isSpecialDate(fechaRetiro)) {
-      const shift = getShiftFromTime(fechaRetiro)
-      const fechaRetiroDate = new Date(fechaRetiro!)
-      const dateKey = `${fechaRetiroDate.getFullYear()}-${String(fechaRetiroDate.getMonth() + 1).padStart(2, "0")}-${String(fechaRetiroDate.getDate()).padStart(2, "0")}`
-
-      const idRange = getIdRangeForSpecialDate(fechaRetiro!, shift)
-
-      const existingOrders = await sql`
-        SELECT id_pedido FROM pedidos 
-        WHERE DATE(fecha_retiro AT TIME ZONE 'America/Argentina/Buenos_Aires') = ${dateKey}::date
-        AND id_pedido BETWEEN ${idRange.min} AND ${idRange.max}
-        ORDER BY id_pedido ASC
-      `
-
-      const existingIds = existingOrders.map((row: any) => row.id_pedido)
-      nextOrderId = idRange.min
-
-      for (let i = idRange.min; i <= idRange.max; i++) {
-        if (!existingIds.includes(i)) {
-          nextOrderId = i
-          break
-        }
-      }
-
-      const existingOrder = await sql`
-        SELECT id_pedido FROM pedidos WHERE id_pedido = ${nextOrderId}
-      `
-
-      if (existingOrder.length > 0) {
-
-        await sql`DELETE FROM detalle_pedido WHERE id_pedido = ${nextOrderId}`
-        await sql`DELETE FROM pedidos WHERE id_pedido = ${nextOrderId}`
-      }
-    } else {
-      const existingOrdersResult = await sql`
-        SELECT id_pedido FROM pedidos ORDER BY id_pedido ASC
-      `
-
-      const existingIds = existingOrdersResult.map((row: any) => row.id_pedido)
-
-      for (let i = 0; i < existingIds.length; i++) {
-        if (existingIds[i] !== nextOrderId) {
-          break
-        }
-        nextOrderId++
-      }
-    }
-
-    const orderResult = await sql`
-      INSERT INTO pedidos (
-        id_pedido,
-        nombre_cliente,
-        apellido_cliente,
-        telefono_cliente,
-        tipo_pedido, 
-        id_empleado,
-        vendedor_numero,
-        estado,
-        total,
-        observaciones,
-        hora_creacion,
-        costo_envio,
-        fecha_retiro,
-        fecha_envio,
-        metodo_pago,
-        tomado_por_telefono
-      ) VALUES (
-        ${nextOrderId},
-        ${customer.nombre},
-        ${customer.apellido || null},
-        ${customer.telefono},
-        ${customer.tipoEntrega}, 
-        ${employeeId},
-        ${vendedorNumeroNormalizado},
-        'pendiente', 
-        ${Math.round(total)},
-        ${observaciones || ""},
-        NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires',
-        ${costo_envio || 0},
-        ${fechaRetiroAjustada},
-        ${fechaEnvioAjustada},
-        ${customer.metodoPago || "efectivo"},
-        ${customer.tomadoPorTelefono || false}
-      ) RETURNING id_pedido
-    `
-
-    const orderId = orderResult[0].id_pedido
-
+    const safeTotal = Number.isFinite(total) ? Math.round(total) : 0
+    const lines: Array<{
+      productId: number
+      cantidad: number
+      precio: number
+      subtotal: number
+      observaciones: string
+      vendidoPorUnidad: boolean
+      unidadVenta: string
+      pesoReal: number | null
+    }> = []
     for (const item of cart) {
-      const itemTotal =
-        item.produto.tipo_precio === "peso"
-          ? (item.peso && item.unit === "g" ? item.peso / 1000 : item.peso || item.cantidad) *
-            Number(item.produto.precio_unitario || 0)
-          : item.cantidad * Number(item.produto.precio_unitario || 0)
-
-      const vendidoPorUnidad = item.unidad_venta === "unidad"
-
-      await sql`
-        INSERT INTO detalle_pedido (
-          id_pedido, 
-          id_producto, 
-          cantidad, 
-          precio, 
-          subtotal,
-          observaciones,
-          vendido_por_unidad,
-          unidad_venta,
-          peso_real,
-          fecha_creacion
-        ) VALUES (
-          ${orderId}, 
-          ${item.produto.id_produto}, 
-          ${item.cantidad}, 
-          ${Number(item.produto.precio_unitario || 0)}, 
-          ${Math.round(itemTotal)},
-          ${item.observaciones || ""},
-          ${vendidoPorUnidad},
-          ${item.unidad_venta || "kg"},
-          ${item.peso_real || null},
-          NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires'
+      const productId = parsePositiveInt(item?.produto?.id_produto)
+      if (productId == null) {
+        return NextResponse.json(
+          { error: "Hay un producto del pedido sin un ID válido. No se creó el pedido." },
+          { status: 400 },
         )
-      `
+      }
+
+      const unitPrice = finiteNumber(item?.produto?.precio_unitario, 0)
+      const quantityForTotal =
+        item?.produto?.tipo_precio === "peso"
+          ? finiteNumber(item?.peso && item?.unit === "g" ? Number(item.peso) / 1000 : item?.peso || item?.cantidad, 0)
+          : finiteNumber(item?.cantidad, 0)
+      const itemTotal = quantityForTotal * unitPrice
+
+      lines.push({
+        productId,
+        cantidad: finiteNumber(item?.cantidad, 0),
+        precio: unitPrice,
+        subtotal: Number.isFinite(itemTotal) ? Math.round(itemTotal) : 0,
+        observaciones: item?.observaciones || "",
+        vendidoPorUnidad: item?.unidad_venta === "unidad",
+        unidadVenta: item?.unidad_venta || "kg",
+        pesoReal: item?.peso_real == null || item?.peso_real === "" ? null : finiteNumber(item.peso_real, 0),
+      })
     }
 
-    return NextResponse.json({ orderId, message: "Order created successfully" })
+    const allocation = await allocateUniqueId({
+      min: idRange.min,
+      max: idRange.max,
+      readTaken: async () => {
+        const existing = await sql`
+          SELECT id_pedido FROM pedidos
+          WHERE id_pedido BETWEEN ${idRange.min} AND ${idRange.max}
+        `
+        return rowsOf<{ id_pedido: number }>(existing).map((row) => Number(row.id_pedido))
+      },
+      tryInsert: async (orderId) => {
+        const queries = [
+          sql`
+            INSERT INTO pedidos (
+              id_pedido,
+              nombre_cliente,
+              apellido_cliente,
+              telefono_cliente,
+              tipo_pedido,
+              id_empleado,
+              vendedor_numero,
+              estado,
+              total,
+              observaciones,
+              hora_creacion,
+              costo_envio,
+              fecha_retiro,
+              fecha_envio,
+              metodo_pago,
+              tomado_por_telefono
+            ) VALUES (
+              ${orderId},
+              ${customer.nombre},
+              ${customer.apellido || null},
+              ${customer.telefono},
+              ${customer.tipoEntrega},
+              ${employeeId},
+              ${vendedorNumeroNormalizado},
+              'pendiente',
+              ${safeTotal},
+              ${observaciones || ""},
+              NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires',
+              ${finiteNumber(costo_envio, 0)},
+              ${fechaRetiroAjustada},
+              ${fechaEnvioAjustada},
+              ${customer.metodoPago || "efectivo"},
+              ${customer.tomadoPorTelefono || false}
+            )
+          `,
+          ...lines.map(
+            (item) => sql`
+              INSERT INTO detalle_pedido (
+                id_pedido,
+                id_producto,
+                cantidad,
+                precio,
+                subtotal,
+                observaciones,
+                vendido_por_unidad,
+                unidad_venta,
+                peso_real,
+                fecha_creacion
+              ) VALUES (
+                ${orderId},
+                ${item.productId},
+                ${item.cantidad},
+                ${item.precio},
+                ${item.subtotal},
+                ${item.observaciones},
+                ${item.vendidoPorUnidad},
+                ${item.unidadVenta},
+                ${item.pesoReal},
+                NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires'
+              )
+            `,
+          ),
+        ]
+        await sql.transaction(queries)
+      },
+    })
+
+    if (!allocation.ok && allocation.reason === "range_full") {
+      return NextResponse.json(
+        {
+          error: `El turno del ${day}/12 (${shift}) ya no tiene números libres (del ${idRange.min} al ${idRange.max}). No se creó el pedido para no pisar uno existente.`,
+        },
+        { status: 409 },
+      )
+    }
+
+    if (!allocation.ok) {
+      return NextResponse.json(
+        { error: "No se pudo asignar un número de pedido único. Intentá de nuevo: no se guardó nada." },
+        { status: 503 },
+      )
+    }
+
+    return NextResponse.json({ orderId: allocation.id, message: "Order created successfully" })
   } catch (error) {
     console.error("Orders API: Error creating order:", error)
     return NextResponse.json(

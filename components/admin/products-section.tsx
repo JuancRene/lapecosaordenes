@@ -21,6 +21,7 @@ import {
   RefreshCw,
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { parsePositiveInt, parsePositivePrice } from "@/lib/numbers"
 
 interface Product {
   id: number
@@ -211,11 +212,11 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
       return
     }
 
-    const customId = Number.parseInt(addForm.id)
-    if (isNaN(customId) || customId <= 0) {
+    const customId = parsePositiveInt(addForm.id)
+    if (customId == null) {
       toast({
         title: "Error",
-        description: "El ID debe ser un número positivo",
+        description: "El ID tiene que ser un número entero positivo, sin letras ni decimales.",
         variant: "destructive",
       })
       return
@@ -240,10 +241,11 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
       return
     }
 
-    if (!addForm.precio || Number.parseFloat(addForm.precio) <= 0) {
+    const parsedAddPrice = parsePositivePrice(addForm.precio)
+    if (parsedAddPrice == null) {
       toast({
         title: "Error",
-        description: "El precio es obligatorio y debe ser mayor a 0",
+        description: "El precio es obligatorio y tiene que ser un número mayor a 0.",
         variant: "destructive",
       })
       return
@@ -256,7 +258,7 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
         body: JSON.stringify({
           ...addForm,
           id: customId,
-          precio: addForm.precio ? Number.parseFloat(addForm.precio) : null,
+          precio: parsedAddPrice,
           tipo_venta: addForm.tipo_precio,
           permite_venta_por_unidad: addForm.permite_venta_por_unidad,
         }),
@@ -328,10 +330,21 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
       return
     }
 
-    if (!editForm.precio || Number.parseFloat(editForm.precio) <= 0) {
+    const parsedId = parsePositiveInt(editForm.id)
+    if (parsedId == null) {
       toast({
         title: "Error",
-        description: "El precio es obligatorio y debe ser mayor a 0",
+        description: "El ID tiene que ser un número entero positivo, sin letras ni decimales.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    const parsedPrice = parsePositivePrice(editForm.precio)
+    if (parsedPrice == null) {
+      toast({
+        title: "Error",
+        description: "El precio es obligatorio y tiene que ser un número mayor a 0.",
         variant: "destructive",
       })
       return
@@ -342,10 +355,12 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...editForm,
-          precio: editForm.precio ? Number.parseFloat(editForm.precio) : null,
-          tipo_venta: editForm.tipo_precio,
+          nombre: editForm.nombre,
+          categoria: editForm.categoria,
+          precio: parsedPrice,
+          tipo_precio: editForm.tipo_precio,
           permite_venta_por_unidad: editForm.permite_venta_por_unidad,
+          newId: parsedId !== editingProduct.id ? parsedId : undefined,
         }),
       })
 
@@ -367,6 +382,13 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
         toast({
           title: "Producto actualizado",
           description: "El producto se actualizó correctamente",
+        })
+      } else {
+        const error = await response.json().catch(() => ({}))
+        toast({
+          title: "Error",
+          description: error.error || "No se pudo actualizar el producto",
+          variant: "destructive",
         })
       }
     } catch (error) {
@@ -674,11 +696,11 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
       return
     }
 
-    const precio = Number.parseFloat(newQuickPrice)
-    if (isNaN(precio) || precio <= 0) {
+    const precio = parsePositivePrice(newQuickPrice)
+    if (precio == null) {
       toast({
         title: "Error",
-        description: "El precio debe ser un número mayor a 0",
+        description: "El precio tiene que ser un número mayor a 0.",
         variant: "destructive",
       })
       return
@@ -714,9 +736,10 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
         window.dispatchEvent(new CustomEvent("productsUpdated"))
         window.dispatchEvent(new StorageEvent("storage", { key: "products_updated" }))
       } else {
+        const error = await response.json().catch(() => ({}))
         toast({
           title: "Error",
-          description: "No se pudo actualizar el precio",
+          description: error.error || "No se pudo actualizar el precio",
           variant: "destructive",
         })
       }
