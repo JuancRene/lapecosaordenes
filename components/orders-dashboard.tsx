@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -29,6 +29,7 @@ import { OrderDetailsDialog } from "@/components/order-details-dialog"
 import { formatPrice } from "@/lib/utils"
 import { useRouter } from "next/navigation"
 import { printTicket } from "@/lib/print-utils"
+import { ordersListSearch } from "@/lib/orders-list"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { PIN_LENGTH, isAdminRole } from "@/lib/pin"
@@ -67,35 +68,36 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
   const router = useRouter()
 
   const [sortCriteria, setSortCriteria] = useState<"id" | "fecha_retiro" | "fecha_creacion">("fecha_retiro")
+  const dateFilterRef = useRef(dateFilter)
+  dateFilterRef.current = dateFilter
+  const loadOrdersRef = useRef<() => Promise<void>>(async () => {})
+  const ordersRequestRef = useRef(0)
 
   useEffect(() => {
-    loadOrders()
-    const interval = setInterval(loadOrders, 10000)
+    void loadOrdersRef.current()
+  }, [dateFilter])
 
-    const handleFocus = () => {
-
-      loadOrders()
+  useEffect(() => {
+    const refresh = () => {
+      void loadOrdersRef.current()
     }
+    const interval = setInterval(refresh, 10000)
 
-    const handleOrderUpdate = () => {
-
-      loadOrders()
-    }
-
-    window.addEventListener("focus", handleFocus)
-    window.addEventListener("orderUpdated", handleOrderUpdate)
+    window.addEventListener("focus", refresh)
+    window.addEventListener("orderUpdated", refresh)
 
     return () => {
       clearInterval(interval)
-      window.removeEventListener("focus", handleFocus)
-      window.removeEventListener("orderUpdated", handleOrderUpdate)
+      window.removeEventListener("focus", refresh)
+      window.removeEventListener("orderUpdated", refresh)
     }
   }, [])
 
   const loadOrders = async () => {
+    const requestId = ++ordersRequestRef.current
     try {
       const timestamp = new Date().getTime()
-      const response = await fetch(`/api/orders?t=${timestamp}`, {
+      const response = await fetch(`/api/orders?${ordersListSearch("retiro", dateFilterRef.current)}&t=${timestamp}`, {
         cache: "no-store",
         headers: {
           "Cache-Control": "no-cache",
@@ -105,17 +107,21 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
       if (!response.ok) throw new Error("Error al cargar pedidos")
 
       const data = await response.json()
+      if (requestId !== ordersRequestRef.current) return
+      if (!Array.isArray(data)) throw new Error("Respuesta inválida")
       setOrders(data)
     } catch (error) {
+      if (requestId !== ordersRequestRef.current) return
       toast({
         title: "Error",
         description: "Error al cargar los pedidos",
         variant: "destructive",
       })
     } finally {
-      setIsLoading(false)
+      if (requestId === ordersRequestRef.current) setIsLoading(false)
     }
   }
+  loadOrdersRef.current = loadOrders
 
   const updateOrderStatus = async (orderId: number, newStatus: string) => {
     try {

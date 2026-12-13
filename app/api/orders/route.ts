@@ -1,6 +1,7 @@
 import { enforceApiAccess } from "@/lib/guard"
 import { NextResponse } from "next/server"
-import { getPedidosWithDetails } from "@/lib/database"
+import { getOrderClock, getPedidosForList } from "@/lib/database"
+import { orderListFilter, readOrderListQuery } from "@/lib/orders-list"
 import { rowsOf } from "@/lib/db-errors"
 import { finiteNumber, parsePositiveInt } from "@/lib/numbers"
 import { allocateUniqueId, getShiftIdRange, shiftFromHour } from "@/lib/order-numbers"
@@ -15,7 +16,12 @@ export async function GET(request: Request) {
   const denied = await enforceApiAccess(request)
   if (denied) return denied
   try {
-    const orders = await getPedidosWithDetails()
+    const parsed = readOrderListQuery(new URL(request.url).searchParams)
+    if (parsed.error) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 })
+    }
+    const filter = orderListFilter(parsed.query, await getOrderClock())
+    const orders = await getPedidosForList(filter.where, filter.params)
 
     const transformedOrders = orders.map((order) => ({
       id_pedido: order.id_pedido,

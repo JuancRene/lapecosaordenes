@@ -63,15 +63,20 @@ export function rangeSql(fechaKind: ClockKind, horaKind: ClockKind): string {
   return `(${fechaPresent} AND ${boundsSql("p.fecha_retiro", fechaKind)}) OR (NOT (${fechaPresent}) AND ${boundsSql("p.hora_creacion", horaKind)})`
 }
 
-function boundsSql(column: string, kind: ClockKind): string {
-  if (!/^p\.(fecha_retiro|hora_creacion)$/.test(column)) throw new Error("Columna SQL inesperada")
+export function columnBoundsSql(column: string, kind: ClockKind, startParam: string, endParam: string): string {
+  if (!/^p\.(fecha_retiro|fecha_envio|hora_creacion)$/.test(column)) throw new Error("Columna SQL inesperada")
+  if (!/^\$[1-4]$/.test(startParam) || !/^\$[1-4]$/.test(endParam)) throw new Error("Parámetro SQL inesperado")
   if (kind === "timestamptz") {
-    return `(${column} >= ($1::timestamp AT TIME ZONE '${ZONE}') AND ${column} < ($2::timestamp AT TIME ZONE '${ZONE}'))`
+    return `(${column} >= (${startParam}::timestamp AT TIME ZONE '${ZONE}') AND ${column} < (${endParam}::timestamp AT TIME ZONE '${ZONE}'))`
   }
   if (kind === "text") {
-    return `(NULLIF(btrim(${column}), '')::timestamp >= $1::timestamp AND NULLIF(btrim(${column}), '')::timestamp < $2::timestamp)`
+    return `(NULLIF(btrim(${column}), '')::timestamp >= ${startParam}::timestamp AND NULLIF(btrim(${column}), '')::timestamp < ${endParam}::timestamp)`
   }
-  return `(${column} >= $1::timestamp AND ${column} < $2::timestamp)`
+  return `(${column} >= ${startParam}::timestamp AND ${column} < ${endParam}::timestamp)`
+}
+
+function boundsSql(column: string, kind: ClockKind): string {
+  return columnBoundsSql(column, kind, "$1", "$2")
 }
 
 /** $3 es el turno ('manana', 'tarde' o NULL). El día local ya está en `moment`. */

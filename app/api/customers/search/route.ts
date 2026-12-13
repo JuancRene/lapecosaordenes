@@ -1,6 +1,6 @@
 import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
-import { searchCustomersByPhone, searchCustomersByName, searchCustomersByApellido} from "@/lib/database"
+import { searchCustomers, searchCustomersByPhone, searchCustomersByName } from "@/lib/database"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -19,7 +19,9 @@ export async function GET(request: NextRequest) {
     }
 
     let customers
-    if (type === "phone") {
+    if (type === "both") {
+      customers = await searchCustomers(query)
+    } else if (type === "phone") {
       customers = await searchCustomersByPhone(query)
     } else {
       customers = await searchCustomersByName(query)

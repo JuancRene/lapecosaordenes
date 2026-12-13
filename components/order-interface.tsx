@@ -1,15 +1,13 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react"
+import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Search, ShoppingCart, Edit2, Trash2, ChevronUp, ChevronDown, RefreshCw, ArrowLeft } from "lucide-react"
 import type { Empleado, Produto, Cliente } from "@/lib/database"
 import { useToast } from "@/hooks/use-toast"
-import { OrdersDashboard } from "@/components/orders-dashboard"
-import { AdminPanel } from "@/components/admin-panel"
-import { ProductsViewPanel } from "@/components/products-view-panel"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { formatPrice } from "@/lib/utils"
@@ -19,7 +17,26 @@ import { AppHeader } from "./app-header"
 import { ProductDialog } from "@/components/ui/product-dialog"
 import { OrderSuccessDialog } from "@/components/order-success-dialog" // Import OrderSuccessDialog
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog" // Import Dialog components
-import { BarcodeScannerInterface } from "@/components/barcode-scanner-interface" // Import BarcodeScannerInterface
+
+function PanelLoading() {
+  return <p className="p-6 text-sm text-muted-foreground">Cargando…</p>
+}
+
+const OrdersDashboard = dynamic(
+  () => import("@/components/orders-dashboard").then((mod) => mod.OrdersDashboard),
+  { loading: PanelLoading },
+)
+const AdminPanel = dynamic(() => import("@/components/admin-panel").then((mod) => mod.AdminPanel), {
+  loading: PanelLoading,
+})
+const ProductsViewPanel = dynamic(
+  () => import("@/components/products-view-panel").then((mod) => mod.ProductsViewPanel),
+  { loading: PanelLoading },
+)
+const BarcodeScannerInterface = dynamic(
+  () => import("@/components/barcode-scanner-interface").then((mod) => mod.BarcodeScannerInterface),
+  { loading: PanelLoading },
+)
 
 interface OrderInterfaceProps {
   employee: Empleado
@@ -387,21 +404,28 @@ export default function OrderInterface({
       loadData()
     }
 
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        loadData()
+      }
+    }
+
     window.addEventListener("storage", handleStorageChange)
     window.addEventListener("productsUpdated", handleProductsUpdated as EventListener)
     window.addEventListener("focus", handleFocus)
+    document.addEventListener("visibilitychange", handleVisibility)
 
-    // Polling más agresivo (cada 5 segundos)
+    // Cada 60s, y solo con la pestaña visible. Al volver (focus o visible) se refresca igual.
     const pollInterval = setInterval(() => {
-
+      if (document.visibilityState !== "visible") return
       loadData()
-    }, 5000)
-    // </CHANGE>
+    }, 60_000)
 
     return () => {
       window.removeEventListener("storage", handleStorageChange)
       window.removeEventListener("productsUpdated", handleProductsUpdated as EventListener)
       window.removeEventListener("focus", handleFocus)
+      document.removeEventListener("visibilitychange", handleVisibility)
       clearInterval(pollInterval)
       if (channel) {
         channel.close()
@@ -441,22 +465,12 @@ export default function OrderInterface({
       if (customerSearchTerm.length >= 2) {
         setIsSearchingCustomers(true)
         try {
-          const [phoneResults, nameResults] = await Promise.all([
-            fetch(`/api/customers/search?q=${encodeURIComponent(customerSearchTerm)}&type=phone`).then((res) =>
-              res.json(),
-            ),
-            fetch(`/api/customers/search?q=${encodeURIComponent(customerSearchTerm)}&type=name`).then((res) =>
-              res.json(),
-            ),
-          ])
-
-          // Combine results and remove duplicates
-          const allResults = [...phoneResults, ...nameResults]
-          const uniqueResults = allResults.filter(
-            (customer, index, self) => index === self.findIndex((c) => c.id === customer.id),
+          const response = await fetch(
+            `/api/customers/search?q=${encodeURIComponent(customerSearchTerm)}&type=both`,
           )
-
-          setCustomerSearchResults(uniqueResults)
+          if (!response.ok) throw new Error("Error al buscar clientes")
+          const customers = await response.json()
+          setCustomerSearchResults(Array.isArray(customers) ? customers : [])
           setShowCustomerResults(true)
         } catch (error) {
           console.error("Error searching customers:", error)
@@ -2126,7 +2140,7 @@ export default function OrderInterface({
         <DialogHeader>
           <DialogTitle>Escáner de Códigos de Barras</DialogTitle>
         </DialogHeader>
-        <BarcodeScannerInterface />
+        {isScannerModalOpen ? <BarcodeScannerInterface /> : null}
       </DialogContent>
     </Dialog>
   )

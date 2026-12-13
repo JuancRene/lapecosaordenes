@@ -1,6 +1,9 @@
+import { getCachedCategorias, invalidateCatalogCache } from "@/lib/catalog-cache"
 import { enforceApiAccess } from "@/lib/guard"
 import { NextResponse } from "next/server"
-import { getCategorias } from "@/lib/database"
+
+export const dynamic = "force-dynamic"
+export const revalidate = 0
 
 async function fetchWithRetry<T>(fn: () => Promise<T>, retries = 3, delay = 1000): Promise<T> {
   try {
@@ -22,8 +25,15 @@ export async function GET(request: Request) {
   const denied = await enforceApiAccess(request)
   if (denied) return denied
   try {
-    const categorias = await fetchWithRetry(() => getCategorias())
-    return NextResponse.json(categorias)
+    const categorias = await fetchWithRetry(() => getCachedCategorias())
+    return NextResponse.json(categorias, {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
+        Pragma: "no-cache",
+        Expires: "0",
+        "Surrogate-Control": "no-store",
+      },
+    })
   } catch (error) {
     console.error("Error fetching categories:", error)
     const errorMessage = error instanceof Error ? error.message : "Unknown error"
@@ -60,6 +70,7 @@ export async function POST(request: Request) {
       `
     }
 
+    invalidateCatalogCache()
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error("Error creating category:", error)
@@ -86,6 +97,7 @@ export async function PUT(request: Request) {
       WHERE categoria = ${oldCategoria.trim()}
     `
 
+    invalidateCatalogCache()
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error("Error updating category:", error)
@@ -126,6 +138,7 @@ export async function DELETE(request: Request) {
       WHERE categoria = ${categoria.trim()} AND nombre LIKE '_categoria_%' AND activo = false
     `
 
+    invalidateCatalogCache()
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error("Error deleting category:", error)

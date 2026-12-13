@@ -1,6 +1,8 @@
 // Database connection and query utilities
 import { neon } from "@neondatabase/serverless"
 import { isUniqueViolation, rowsOf } from "./db-errors"
+import { clockKind } from "./stats-sql"
+import { assertOrderListSql, type OrderClock } from "./orders-list"
 
 let sql: ReturnType<typeof neon> | null = null
 
@@ -463,6 +465,88 @@ export async function getPedidosWithDetails(): Promise<any[]> {
   }
 }
 
+const ORDER_LIST_SELECT = `
+  SELECT
+    p.id_pedido,
+    p.nombre_cliente,
+    p.apellido_cliente,
+    p.telefono_cliente,
+    p.tipo_pedido,
+    p.estado,
+    p.total,
+    p.hora_creacion,
+    p.observaciones,
+    p.tomado_por_telefono,
+    p.fecha_retiro,
+    p.fecha_envio,
+    p.costo_envio,
+    p.metodo_pago,
+    p.id_empleado,
+    p.vendedor_numero,
+    p.id_empleado_editor,
+    e1.nombre as empleado_nombre,
+    e2.nombre as empleado_editor_nombre,
+    c.direccion as cliente_direccion,
+    c.calle as cliente_calle,
+    c.numero_calle as cliente_numero_calle,
+    c.piso as cliente_piso,
+    c.departamento as cliente_departamento
+  FROM pedidos p
+  LEFT JOIN empleados e1 ON p.id_empleado = e1.id_empleado
+  LEFT JOIN empleados e2 ON p.id_empleado_editor = e2.id_empleado
+  LEFT JOIN clientes c ON p.telefono_cliente = c.telefono
+`
+
+let orderClockPromise: Promise<OrderClock> | null = null
+
+export function getOrderClock(): Promise<OrderClock> {
+  if (!orderClockPromise) {
+    orderClockPromise = loadOrderClock().catch((error) => {
+      orderClockPromise = null
+      throw error
+    })
+  }
+  return orderClockPromise
+}
+
+async function loadOrderClock(): Promise<OrderClock> {
+  const db = getDatabase()
+  const result: unknown = await db`
+    SELECT column_name, data_type
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'pedidos'
+      AND column_name IN ('fecha_retiro', 'fecha_envio', 'hora_creacion')
+  `
+  const rows = Array.isArray(result) ? (result as Record<string, unknown>[]) : []
+  const types = new Map(rows.map((row) => [String(row.column_name), String(row.data_type)]))
+  const fecha = types.get("fecha_retiro")
+  const hora = types.get("hora_creacion")
+  if (!fecha || !hora) throw new Error("Faltan columnas de fecha en pedidos")
+  const envio = types.get("fecha_envio")
+  return {
+    fecha: clockKind(fecha),
+    envio: envio ? clockKind(envio) : null,
+    hora: clockKind(hora),
+  }
+}
+
+export async function getPedidosForList(whereSql: string, params: unknown[]): Promise<any[]> {
+  assertOrderListSql(whereSql)
+  const db = getDatabase()
+  try {
+    const result: unknown = await db.query(`${ORDER_LIST_SELECT} WHERE ${whereSql} ORDER BY p.id_pedido DESC`, params)
+    const rows = Array.isArray(result) ? result : []
+    return rows.map((pedido: any) => ({
+      ...pedido,
+      detalles: [],
+    }))
+  } catch (error) {
+    console.error("DB: Error in getPedidosForList():", error)
+    throw error
+  }
+}
+
 export async function getPedidoById(id_pedido: number): Promise<Pedido | null> {
   const db = getDatabase()
   const result = await db`
@@ -558,7 +642,30 @@ export async function searchCustomersByName(name: string): Promise<Cliente[]> {
   `
 }
 
-// Added function to search customers by apellido
+// Una sola consulta: teléfono o nombre/apellido, con el mismo tope que antes (10 + 10).
+export async function searchCustomers(query: string): Promise<Cliente[]> {
+  const db = getDatabase()
+  const like = `%${query}%`
+  return (await db`
+    (
+      SELECT * FROM clientes
+      WHERE telefono LIKE ${like}
+      ORDER BY fecha_actualizacion DESC
+      LIMIT 10
+    )
+    UNION
+    (
+      SELECT * FROM clientes
+      WHERE nombre ILIKE '%' || ${query} || '%'
+         OR apellido ILIKE '%' || ${query} || '%'
+         OR (nombre || ' ' || apellido) ILIKE '%' || ${query} || '%'
+      ORDER BY fecha_actualizacion DESC
+      LIMIT 10
+    )
+    ORDER BY fecha_actualizacion DESC
+  `) as Cliente[]
+}
+
 export async function searchCustomersByApellido(apellido: string): Promise<Cliente[]> {
   const db = getDatabase()
   return await db`
