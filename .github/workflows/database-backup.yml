@@ -1,0 +1,132 @@
+name: Backup de la base
+
+on:
+  schedule:
+    # 09:00 UTC = 06:00 en Argentina (UTC−3, sin horario de verano).
+    # GitHub a veces lo corre más tarde. La ventana de Neon cubre esas horas;
+    # este workflow es la copia del día, afuera de Neon.
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  probar-restauracion:
+    name: Probar dump y restauración
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lapecosa
+          POSTGRES_PASSWORD: clave-de-prueba-9f3a
+          POSTGRES_DB: lapecosa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lapecosa -d lapecosa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar cliente de PostgreSQL
+        run: bash scripts/db-backup/install-pg-client.sh
+
+      - name: Dump, cifrado y restauración
+        env:
+          # Base descartable de este job. No es la base de producción.
+          DATABASE_URL: postgres://lapecosa:clave-de-prueba-9f3a@127.0.0.1:5432/lapecosa?sslmode=disable
+          BACKUP_PASSPHRASE: frase-de-prueba-larga
+        run: node scripts/db-backup/roundtrip.test.mjs
+
+  backup-diario:
+    name: Backup cifrado
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
+    concurrency:
+      group: backup-diario
+      cancel-in-progress: false
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar cliente de PostgreSQL
+        run: bash scripts/db-backup/install-pg-client.sh
+
+      - name: Frenar si el repositorio es público
+        if: github.event.repository.private != true
+        run: |
+          echo "El repositorio no es privado. No se hace el backup: cualquiera podría descargar el archivo."
+          exit 1
+
+      - name: Comprobar secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "${DATABASE_URL}" ] || [ -z "${BACKUP_PASSPHRASE}" ]; then
+            echo "Faltan secrets. Cargá DATABASE_URL y BACKUP_PASSPHRASE en Settings → Secrets and variables → Actions."
+            echo "Los pasos están en docs/BACKUPS.md."
+            exit 1
+          fi
+
+      - name: Hacer el backup cifrado
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_ENFORCE_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+          node scripts/db-backup/backup.mjs --out "backup-artifact/lapecosa-${stamp}.dump.enc"
+
+      - name: Comprobar que no se sube el dump en claro
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          root = pathlib.Path("backup-artifact")
+          files = list(root.glob("*.dump.enc"))
+          if not files:
+              raise SystemExit("No está el archivo cifrado.")
+          for path in files:
+              data = path.read_bytes()
+              if data[:8] != b"LPCBKP1\x00":
+                  raise SystemExit(f"Encabezado inesperado en {path.name}. No se sube.")
+              if b"postgresql://" in data or b"postgres://" in data:
+                  raise SystemExit("El archivo parece tener una URL de conexión. No se sube.")
+          for path in root.glob("*.json"):
+              text = path.read_text()
+              lowered = text.lower()
+              if "postgresql://" in lowered or "postgres://" in lowered or "pgpassword" in lowered:
+                  raise SystemExit("El json tiene datos de conexión. No se sube.")
+          print(f"Archivos cifrados listos: {len(files)}")
+          PY
+
+      - name: Subir el archivo cifrado
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: backup-artifact/
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0

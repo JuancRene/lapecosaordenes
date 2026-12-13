@@ -25,3 +25,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# database backups (customer data — never commit)
+/backups/
+/backup-artifact/
+*.dump
+*.dump.enc
+*.dump.enc.json
