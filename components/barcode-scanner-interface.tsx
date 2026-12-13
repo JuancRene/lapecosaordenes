@@ -143,8 +143,6 @@ export function BarcodeScannerInterface() {
       setCurrentWeightIndex(0)
       setProcessedSubtotals(new Map())
 
-      console.log("[v0] Escaneando pedido con ID:", scannedOrderId)
-
       const response = await fetch(`/api/orders/details/${scannedOrderId}?t=${Date.now()}`, {
         cache: "no-store",
         headers: {
@@ -154,22 +152,13 @@ export function BarcodeScannerInterface() {
         },
       })
 
-      console.log("[v0] Response status:", response.status)
-      console.log("[v0] Response ok:", response.ok)
-
       if (!response.ok) {
         const errorText = await response.text()
-        console.log("[v0] Error response body:", errorText)
+
         throw new Error(`Pedido no encontrado (HTTP ${response.status})`)
       }
 
       const data = await response.json()
-
-      console.log("[v0] Datos del pedido recibidos:", {
-        orderId: data.order?.id_pedido,
-        orderDetails: data.details?.length,
-        details: data.details,
-      })
 
       setOrder(data.order)
       setOrderItems(data.details)
@@ -182,26 +171,7 @@ export function BarcodeScannerInterface() {
         )
         .map((item: OrderItem) => ({ ...item, processed: false }))
 
-      console.log("[v0] Productos por peso filtrados:", {
-        count: weightItems.length,
-        products: weightItems.map((p: WeightProduct) => ({
-          id: p.id_detalle,
-          nombre: p.producto_nombre,
-          tipo: p.producto_tipo_precio,
-          unidad: p.unidad_venta,
-        })),
-      })
-
       setWeightProducts(weightItems)
-
-      console.log("[v0] Estado weightProducts actualizado:", {
-        count: weightItems.length,
-        products: weightItems.map((p) => ({
-          id: p.id_detalle,
-          nombre: p.producto_nombre,
-          cantidad: p.cantidad,
-        })),
-      })
 
       if (weightItems.length > 0) {
         setStep("process-weights")
@@ -237,8 +207,8 @@ export function BarcodeScannerInterface() {
         stopCamera()
       }
     } catch (error) {
-      console.error("[v0] Error finding order:", error)
-      console.error("[v0] Error details:", {
+      console.error("Error finding order:", error)
+      console.error("Error details:", {
         message: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : undefined,
       })
@@ -337,16 +307,6 @@ export function BarcodeScannerInterface() {
       const cantidadFinal = isUnitProduct ? currentProduct.cantidad : calculatedWeight
       const pesoRealFinal = isUnitProduct ? calculatedWeight : null
 
-      console.log("[v0 DEBUG] Datos a enviar a la API:", {
-        id_detalle: currentProduct.id_detalle,
-        cantidad: cantidadFinal,
-        peso_real: pesoRealFinal,
-        precio: unitPrice,
-        subtotal: scannedPrice,
-        isUnitProduct,
-        originalQuantity: currentProduct.cantidad,
-      })
-
       const response = await fetch(`/api/orders/update-weight`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -373,7 +333,6 @@ export function BarcodeScannerInterface() {
       }
 
       const apiData = await response.json()
-      console.log("[v0] Datos actualizados recibidos del API:", apiData)
 
       const updatedWeightProducts = [...weightProducts]
       updatedWeightProducts[productIndex] = {
@@ -402,8 +361,6 @@ export function BarcodeScannerInterface() {
 
           setOrder({ ...order, estado: "completado" })
 
-          console.log("[v0] Imprimiendo ticket para pedido:", order.id_pedido)
-
           const expectedSubtotals = new Map<number, number>()
           if (apiData.details) {
             apiData.details.forEach((detail: any) => {
@@ -411,8 +368,6 @@ export function BarcodeScannerInterface() {
             })
           }
           setProcessedSubtotals(expectedSubtotals)
-
-          console.log("[v0] Subtotales del API:", Array.from(expectedSubtotals.entries()))
 
           try {
             await printTicketWithData(order.id_pedido, apiData.order, apiData.details, 1, false, true, false)
@@ -425,7 +380,6 @@ export function BarcodeScannerInterface() {
             })
           }
 
-          console.log("[v0] Emitiendo evento orderUpdated para actualizar paneles")
           window.dispatchEvent(new CustomEvent("orderUpdated", { detail: { orderId: order.id_pedido } }))
 
           setStep("complete")

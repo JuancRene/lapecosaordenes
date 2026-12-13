@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator"
 import { Input } from "@/components/ui/input"
 import { Clock, User, Phone, MapPin, ChefHat, Trash2, LogOut, Search, ArrowLeft } from "lucide-react"
 import { formatAddress } from "@/lib/utils"
+import { isAdminRole } from "@/lib/pin"
 
 interface OrderDetail {
   id_detalle: number
@@ -45,10 +46,14 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
+  const [canDeleteOrders, setCanDeleteOrders] = useState(false)
 
   useEffect(() => {
     loadOrders()
-    // Refresh orders every 30 seconds
+    fetch("/api/auth/session")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => setCanDeleteOrders(isAdminRole(data?.employee?.rol)))
+      .catch(() => setCanDeleteOrders(false))
     const interval = setInterval(loadOrders, 30000)
     return () => clearInterval(interval)
   }, [])
@@ -56,6 +61,10 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   const loadOrders = async () => {
     try {
       const response = await fetch("/api/orders/list")
+      if (response.status === 401) {
+        window.location.href = "/"
+        return
+      }
       if (response.ok) {
         const data = await response.json()
         // Filter only active orders for kitchen
@@ -73,7 +82,6 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
 
   const updateOrderStatus = async (orderId: number, newStatus: string) => {
     try {
-      console.log(`[v0] Updating order ${orderId} status to ${newStatus}`)
       const response = await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -81,13 +89,12 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
       })
 
       if (response.ok) {
-        console.log(`[v0] Successfully updated order ${orderId} status`)
-        loadOrders() // Refresh orders
+        loadOrders()
       } else {
-        console.error(`[v0] Failed to update order status: ${response.status}`)
+        console.error(`No se pudo actualizar el estado del pedido ${orderId}: ${response.status}`)
       }
     } catch (error) {
-      console.error("[v0] Error updating order status:", error)
+      console.error("Error updating order status:", error)
     }
   }
 
@@ -97,20 +104,18 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
     }
 
     try {
-      console.log(`[v0] Deleting order ${orderId}`)
       const response = await fetch(`/api/orders/${orderId}`, {
         method: "DELETE",
       })
 
       if (response.ok) {
-        console.log(`[v0] Successfully deleted order ${orderId}`)
-        loadOrders() // Refresh orders
+        loadOrders()
       } else {
-        console.error(`[v0] Failed to delete order: ${response.status}`)
-        alert("Error al eliminar el pedido")
+        const data = await response.json().catch(() => ({}))
+        alert(data.error || "Error al eliminar el pedido")
       }
     } catch (error) {
-      console.error("[v0] Error deleting order:", error)
+      console.error("Error deleting order:", error)
       alert("Error al eliminar el pedido")
     }
   }
@@ -325,17 +330,19 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                     </Select>
                   </div>
 
-                  <div className="pt-2">
-                    <Button
-                      onClick={() => deleteOrder(order.id_pedido)}
-                      variant="outline"
-                      size="sm"
-                      className="w-full border-red-600 text-red-600 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Eliminar Pedido
-                    </Button>
-                  </div>
+                  {canDeleteOrders && (
+                    <div className="pt-2">
+                      <Button
+                        onClick={() => deleteOrder(order.id_pedido)}
+                        variant="outline"
+                        size="sm"
+                        className="w-full border-red-600 text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Eliminar Pedido
+                      </Button>
+                    </div>
+                  )}
 
                   <Separator />
 

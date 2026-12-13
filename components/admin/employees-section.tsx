@@ -10,11 +10,12 @@ import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ArrowLeft, Users, Plus, Edit, Trash2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { isValidPin, PIN_LENGTH } from "@/lib/pin"
 
 interface Employee {
   id: number
   nombre: string
-  pin: string
+  pin?: string
   rol: string
 }
 
@@ -56,10 +57,10 @@ export function EmployeesSection({ onBack }: EmployeesSectionProps) {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!createForm.nombre || !createForm.pin) {
+    if (!createForm.nombre || !isValidPin(createForm.pin)) {
       toast({
         title: "Error",
-        description: "Nombre y PIN son obligatorios",
+        description: `Nombre y PIN de ${PIN_LENGTH} dígitos son obligatorios`,
         variant: "destructive",
       })
       return
@@ -92,10 +93,19 @@ export function EmployeesSection({ onBack }: EmployeesSectionProps) {
   const handleEdit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!editForm.nombre || !editForm.pin || !editingEmployee) {
+    if (!editForm.nombre || !editingEmployee) {
       toast({
         title: "Error",
-        description: "Nombre y PIN son obligatorios",
+        description: "El nombre es obligatorio",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (editForm.pin && !isValidPin(editForm.pin)) {
+      toast({
+        title: "Error",
+        description: `El PIN debe tener ${PIN_LENGTH} dígitos`,
         variant: "destructive",
       })
       return
@@ -130,7 +140,7 @@ export function EmployeesSection({ onBack }: EmployeesSectionProps) {
     setEditingEmployee(employee)
     setEditForm({
       nombre: employee.nombre,
-      pin: employee.pin,
+      pin: "",
       rol: employee.rol,
     })
     setShowEditDialog(true)
@@ -208,7 +218,7 @@ export function EmployeesSection({ onBack }: EmployeesSectionProps) {
                     value={createForm.pin}
                     onChange={(e) => setCreateForm({ ...createForm, pin: e.target.value })}
                     placeholder="PIN de acceso"
-                    maxLength={3}
+                    maxLength={PIN_LENGTH}
                   />
                 </div>
                 <div>
@@ -298,8 +308,8 @@ export function EmployeesSection({ onBack }: EmployeesSectionProps) {
                   id="edit-pin"
                   value={editForm.pin}
                   onChange={(e) => setEditForm({ ...editForm, pin: e.target.value })}
-                  placeholder="PIN de acceso"
-                  maxLength={3}
+                  placeholder="Vacío para no cambiar"
+                  maxLength={PIN_LENGTH}
                 />
               </div>
               <div>

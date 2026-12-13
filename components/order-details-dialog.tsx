@@ -32,11 +32,7 @@ export function OrderDetailsDialog({ open, onOpenChange, order, onStatusUpdate }
 
   useEffect(() => {
     if (order) {
-      console.log("[v0] OrderDetailsDialog - Full order object:", JSON.stringify(order, null, 2))
-      console.log("[v0] OrderDetailsDialog - tipo_pedido:", order.tipo_pedido)
-      console.log("[v0] OrderDetailsDialog - cliente_direccion:", order.cliente_direccion)
-      console.log("[v0] OrderDetailsDialog - cliente_calle:", order.cliente_calle)
-      console.log("[v0] OrderDetailsDialog - cliente_numero_calle:", order.cliente_numero_calle)
+
     }
   }, [order])
 
@@ -55,7 +51,7 @@ export function OrderDetailsDialog({ open, onOpenChange, order, onStatusUpdate }
       const data = await response.json()
       setOrderDetails(data.details || [])
     } catch (error) {
-      console.error("[v0] Error loading order details:", error)
+      console.error("Error loading order details:", error)
       toast({
         title: "Error",
         description: "Error al cargar los detalles del pedido",

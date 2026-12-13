@@ -66,21 +66,21 @@ export function CalendarPicker({
   }, [])
 
   const handlePickerClick = () => {
-    console.log("[v0] Opening datetime picker modal")
+
     setIsOpen(true)
   }
 
   const handleSave = () => {
     if (selectedDate && selectedTime) {
       const combinedDateTime = `${selectedDate}T${selectedTime}`
-      console.log("[v0] Saving datetime:", combinedDateTime)
+
       onChange(combinedDateTime)
       setIsOpen(false)
     }
   }
 
   const handleCancel = () => {
-    console.log("[v0] Canceling datetime picker")
+
     setIsOpen(false)
   }
 

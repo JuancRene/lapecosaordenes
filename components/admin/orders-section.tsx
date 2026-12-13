@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useToast } from "@/hooks/use-toast"
+import { isAdminRole, PIN_LENGTH } from "@/lib/pin"
 import { Eye, Trash2, Package, ChevronLeftIcon, Truck, Printer } from "lucide-react"
 import { printTicket } from "@/lib/print-utils"
 
@@ -47,7 +48,7 @@ interface OrdersSectionProps {
 }
 
 export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSectionProps) {
-  console.log("[v0] OrdersSection component mounted") // Log de inicialización para confirmar que el componente se renderiza
+   // Log de inicialización para confirmar que el componente se renderiza
 
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
@@ -133,10 +134,9 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
       }
 
       const data = await response.json()
-      console.log("[v0] Órdenes cargadas del API:", data.length, "órdenes")
+
       if (data.length > 0) {
-        console.log("[v0] Primera orden:", data[0])
-        console.log("[v0] empleado_editor_nombre en primera orden:", data[0].empleado_editor_nombre)
+
       }
       setOrders(data)
     } catch (error) {
@@ -232,10 +232,10 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
   }
 
   const confirmDeleteOrder = async () => {
-    if (!orderToDelete || !deletePin) {
+    if (!orderToDelete || deletePin.length !== PIN_LENGTH) {
       toast({
         title: "Error",
-        description: "Se requiere PIN de administrador",
+        description: `Se requiere PIN de administrador (${PIN_LENGTH} dígitos)`,
         variant: "destructive",
       })
       return
@@ -243,10 +243,23 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
 
     setIsDeleting(true)
     try {
+      const pinResponse = await fetch("/api/auth/verify-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: deletePin }),
+      })
+      const pinData = await pinResponse.json().catch(() => ({}))
+      if (!pinResponse.ok || !isAdminRole(pinData.rol)) {
+        toast({
+          title: "Error",
+          description: pinData.error || "Se requiere PIN de administrador",
+          variant: "destructive",
+        })
+        return
+      }
+
       const response = await fetch(`/api/orders/${orderToDelete.id_pedido}`, {
         method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ adminPin: deletePin }),
       })
 
       if (response.ok) {
@@ -320,23 +333,21 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
   }
 
   const verifyPinAndEdit = async () => {
-    if (editPin.length !== 3) {
-      setEditPinError("El PIN debe tener 3 dígitos")
+    if (editPin.length !== PIN_LENGTH) {
+      setEditPinError(`El PIN debe tener ${PIN_LENGTH} dígitos`)
       return
     }
 
     try {
-      const response = await fetch("/api/employees")
-      if (!response.ok) throw new Error("Error al verificar PIN")
-
-      const employees = await response.json()
-
-      const verifiedEmployee = employees.find((emp: any) => {
-        return emp.pin === editPin
+      const response = await fetch("/api/auth/verify-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: editPin }),
       })
+      const verifiedEmployee = await response.json().catch(() => ({}))
 
-      if (!verifiedEmployee) {
-        setEditPinError("PIN incorrecto")
+      if (!response.ok) {
+        setEditPinError(verifiedEmployee.error || "PIN incorrecto")
         setEditPin("")
         return
       }
@@ -444,9 +455,6 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
     let filtered = [...orders]
 
     if (searchTerm) {
-      console.log("[v0] ============ SEARCH FILTER DEBUG ============")
-      console.log("[v0] Search term:", searchTerm)
-      console.log("[v0] Total orders before search:", filtered.length)
 
       const searchLower = searchTerm.toLowerCase().trim()
 
@@ -460,20 +468,12 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
 
         // Log cada pedido que tenga "alo" en el apellido
         if (searchLower.includes("alo") && order.apellido_cliente?.toLowerCase().includes("alo")) {
-          console.log("[v0] Order with 'alo' in apellido:", {
-            id: order.id_pedido,
-            nombre: order.nombre_cliente,
-            apellido: order.apellido_cliente,
-            matchApellido,
-            matches,
-          })
+
         }
 
         return matches
       })
 
-      console.log("[v0] Total orders after search:", filtered.length)
-      console.log("[v0] ============================================")
     }
 
     // Status filter
@@ -1064,7 +1064,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
               placeholder="Ingresa tu PIN de admin"
               value={deletePin}
               onChange={(e) => setDeletePin(e.target.value)}
-              maxLength={3}
+              maxLength={PIN_LENGTH}
               className="w-full"
             />
           </div>
@@ -1081,7 +1081,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
             </Button>
             <Button
               onClick={confirmDeleteOrder}
-              disabled={!deletePin || deletePin.length !== 3 || isDeleting}
+              disabled={deletePin.length !== PIN_LENGTH || isDeleting}
               className="bg-red-600 hover:bg-red-700"
             >
               {isDeleting ? "Eliminando..." : "Eliminar Pedido"}
@@ -1101,12 +1101,12 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
           <div className="space-y-4">
             <div className="space-y-2">
               <label htmlFor="edit-pin" className="block text-sm font-medium">
-                PIN (3 dígitos)
+                PIN ({PIN_LENGTH} dígitos)
               </label>
               <Input
                 id="edit-pin"
                 type="password"
-                maxLength={3}
+                maxLength={PIN_LENGTH}
                 value={editPin}
                 onChange={(e) => {
                   setEditPin(e.target.value)

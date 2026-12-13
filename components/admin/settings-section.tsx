@@ -47,7 +47,7 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
         }
       }
     } catch (error) {
-      console.error("[v0] Error loading settings:", error)
+      console.error("Error loading settings:", error)
     } finally {
       setLoading(false)
     }
@@ -62,7 +62,7 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
         setProducts(data)
       }
     } catch (error) {
-      console.error("[v0] Error loading products:", error)
+      console.error("Error loading products:", error)
     } finally {
       setLoadingProducts(false)
     }
@@ -70,7 +70,6 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
 
   const handleSaveDeliveryCost = async () => {
     try {
-      console.log("[v0] Saving delivery cost:", tempDeliveryCost, "tipo:", typeof tempDeliveryCost)
 
       const response = await fetch("/api/admin/settings", {
         method: "PUT",
@@ -82,7 +81,6 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
       })
 
       const data = await response.json()
-      console.log("[v0] Save delivery cost response:", data)
 
       if (response.ok) {
         setDeliveryCost(tempDeliveryCost)
@@ -92,7 +90,7 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
         alert("Error al actualizar el costo de envío")
       }
     } catch (error) {
-      console.error("[v0] Error saving delivery cost:", error)
+      console.error("Error saving delivery cost:", error)
       alert("Error al actualizar el costo de envío")
     }
   }
@@ -112,7 +110,7 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
         alert("Error al actualizar la disponibilidad del producto")
       }
     } catch (error) {
-      console.error("[v0] Error toggling product availability:", error)
+      console.error("Error toggling product availability:", error)
       alert("Error al actualizar la disponibilidad del producto")
     }
   }
@@ -166,7 +164,6 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
       <main className="p-6">
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Delivery Cost Card */}
-          
 
           <Card>
             <CardHeader>

@@ -85,12 +85,12 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
     }, 30000)
 
     const handleProductsUpdate = () => {
-      console.log("[v0] Products updated event received, reloading products...")
+
       fetchProducts()
     }
 
     const handleFocus = () => {
-      console.log("[v0] Window focused, reloading products...")
+
       fetchProducts()
     }
 
@@ -102,7 +102,7 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
       const channel = new BroadcastChannel("products_channel")
       channel.onmessage = (event) => {
         if (event.data && event.data.type === "PRODUCTS_UPDATED") {
-          console.log("[v0] Received PRODUCTS_UPDATED via BroadcastChannel:", event.data.timestamp)
+
           fetchProducts()
         }
       }
@@ -114,7 +114,7 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
         channel.close()
       }
     } catch (e) {
-      console.log("[v0] BroadcastChannel not supported, fallback methods only.")
+
       return () => {
         clearInterval(interval)
         window.removeEventListener("productsUpdated", handleProductsUpdate)
@@ -137,7 +137,6 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
       if (!response.ok) throw new Error("Error al cargar productos")
       const data = await response.json()
 
-      console.log("[v0] Products fetched:", data.length, "products")
       // </CHANGE>
 
       setProducts(data)
@@ -290,10 +289,9 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
           channel.postMessage({ type: "PRODUCTS_UPDATED", timestamp })
           channel.close()
         } catch (e) {
-          console.log("[v0] BroadcastChannel not supported")
+
         }
 
-        console.log("[v0] Product created, all sync methods triggered:", timestamp)
         // </CHANGE>
 
         toast({

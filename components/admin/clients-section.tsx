@@ -52,12 +52,12 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
     const interval = setInterval(fetchClients, 30000)
 
     const handleClientsUpdate = () => {
-      console.log("[v0] Clients updated event received, reloading clients...")
+
       fetchClients()
     }
 
     const handleFocus = () => {
-      console.log("[v0] Window focused, reloading clients...")
+
       fetchClients()
     }
 
@@ -162,15 +162,12 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
     if (!clientToDelete) return
 
     try {
-      console.log("[v0] Deleting client:", clientToDelete.id)
+
       const response = await fetch(`/api/admin/clients/${clientToDelete.id}`, {
         method: "DELETE",
       })
 
-      console.log("[v0] Delete response status:", response.status)
-
       const data = await response.json()
-      console.log("[v0] Delete response data:", data)
 
       if (!response.ok) {
         if (response.status === 400 && data.error === "client_has_orders") {

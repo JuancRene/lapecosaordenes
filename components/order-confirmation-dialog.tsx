@@ -63,35 +63,14 @@ export function OrderConfirmationDialog({
   const [observaciones, setObservaciones] = useState("")
 
   useEffect(() => {
-    console.log("[v0] OrderConfirmationDialog mounted/updated", {
-      open,
-      isLoading,
-      hasCustomer: !!customer,
-      cartLength: cart.length,
-      customerData: customer,
-    })
+
   }, [open, isLoading, customer, cart.length])
 
   const getCartTotal = () => {
-    console.log("[v0] Calculando total del carrito:", {
-      cartLength: cart.length,
-      cart: cart.map((item, index) => ({
-        index,
-        nombre: item.produto?.nome,
-        cantidad: item.cantidad,
-        precio_unitario: item.produto.precio_unitario,
-        tipo_precio: item.produto.tipo_precio,
-        saleUnit: item.saleUnit,
-        subtotal:
-          item.produto.tipo_precio === "peso"
-            ? item.cantidad * Number(item.produto.precio_unitario || 0)
-            : item.cantidad * Number(item.produto.precio_unitario || 0),
-      })),
-    })
 
     const productsTotal = cart.reduce((total, item) => {
       if (item.saleUnit === "unidad" && (item.produto.tipo_precio === "peso" || item.produto.tipo_precio === "kilo")) {
-        console.log("[v0] Producto pendiente (no se suma):", item.produto?.nome)
+
         return total
       }
 
@@ -100,24 +79,10 @@ export function OrderConfirmationDialog({
           ? item.cantidad * Number(item.produto.precio_unitario || 0)
           : item.cantidad * Number(item.produto.precio_unitario || 0)
 
-      console.log("[v0] Sumando producto:", {
-        nombre: item.produto?.nome,
-        cantidad: item.cantidad,
-        precio_unitario: item.produto.precio_unitario,
-        subtotal: itemSubtotal,
-        totalAcumulado: total + itemSubtotal,
-      })
-
       return total + itemSubtotal
     }, 0)
 
     const shippingCost = customer?.tipoEntrega === "envio" ? deliveryCost : 0
-
-    console.log("[v0] Total calculado:", {
-      productsTotal,
-      shippingCost,
-      finalTotal: productsTotal + shippingCost,
-    })
 
     return productsTotal + shippingCost
   }
@@ -129,12 +94,12 @@ export function OrderConfirmationDialog({
   )
 
   const handleConfirm = () => {
-    console.log("[v0] Confirm button clicked!", { observaciones, isLoading })
+
     if (!isLoading) {
-      console.log("[v0] Calling onConfirm with observaciones:", observaciones)
+
       onConfirm(observaciones)
     } else {
-      console.log("[v0] Button click ignored - isLoading is true")
+
     }
   }
 

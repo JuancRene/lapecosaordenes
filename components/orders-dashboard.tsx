@@ -31,6 +31,7 @@ import { useRouter } from "next/navigation"
 import { printTicket } from "@/lib/print-utils"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
+import { PIN_LENGTH, isAdminRole } from "@/lib/pin"
 
 interface OrdersDashboardProps {
   employee: Empleado
@@ -40,6 +41,7 @@ interface OrdersDashboardProps {
 }
 
 export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanner }: OrdersDashboardProps) {
+  const canDeleteOrders = isAdminRole(employee.rol)
   const [orders, setOrders] = useState<Pedido[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [selectedOrder, setSelectedOrder] = useState<Pedido | null>(null)
@@ -71,12 +73,12 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
     const interval = setInterval(loadOrders, 10000)
 
     const handleFocus = () => {
-      console.log("[v0] Window focused, reloading orders...")
+
       loadOrders()
     }
 
     const handleOrderUpdate = () => {
-      console.log("[v0] Order update event received, reloading orders...")
+
       loadOrders()
     }
 
@@ -122,7 +124,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ estado: newStatus, adminPin: employee.pin }),
+        body: JSON.stringify({ estado: newStatus }),
       })
 
       if (!response.ok) {
@@ -277,34 +279,24 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
   }
 
   const verifyPinAndEdit = async () => {
-    if (pin.length !== 3) {
-      setPinError("El PIN debe tener 3 dígitos")
+    if (pin.length !== PIN_LENGTH) {
+      setPinError(`El PIN debe tener ${PIN_LENGTH} dígitos`)
       return
     }
 
     try {
-      console.log("[v0] Verifying PIN for order edit:", pin)
-      const response = await fetch("/api/employees")
-      if (!response.ok) throw new Error("Error al verificar PIN")
-
-      const employees = await response.json()
-      console.log("[v0] Employees loaded:", employees.length)
-
-      const verifiedEmployee = employees.find((emp: any) => {
-        console.log("[v0] Comparing emp.pin:", emp.pin, "with entered pin:", pin)
-        return emp.pin === pin
+      const response = await fetch("/api/auth/verify-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
       })
-
-      if (!verifiedEmployee) {
-        console.log("[v0] PIN not found")
-        setPinError("PIN incorrecto")
+      const verifiedEmployee = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setPinError(verifiedEmployee.error || "PIN incorrecto")
         setPin("")
         return
       }
 
-      console.log("[v0] PIN verified, employee:", verifiedEmployee.nombre)
-
-      // Close PIN dialog
       setShowPinDialog(false)
       setPin("")
       setPinError("")
@@ -313,7 +305,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
         sessionStorage.setItem("employeeId", verifiedEmployee.id.toString())
         sessionStorage.setItem("employeeName", verifiedEmployee.nombre)
 
-        // Usar window.location para navegar a la nueva página
         window.location.href = `/edit-order/${orderToEdit.id_pedido}`
       }
 
@@ -322,7 +313,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
         description: `Editando pedido #${orderToEdit?.id_pedido.toString().padStart(4, "0")}`,
       })
     } catch (error) {
-      console.error("[v0] Error verifying PIN:", error)
+      console.error("Error verifying PIN:", error)
       setPinError("Error al verificar PIN")
     }
   }
@@ -460,14 +451,13 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
   }
 
   const formatEditorName = (order: Pedido) => {
-    console.log("[v0] formatEditorName - order.empleado_editor_nombre:", order.empleado_editor_nombre)
+
     if (order.empleado_editor_nombre) {
       const editorName = formatFullName(order.empleado_editor_nombre)
-      console.log("[v0] formatEditorName - formatted name:", editorName)
+
       return editorName || "-"
     }
 
-    console.log("[v0] formatEditorName - no editor found, returning -")
     return "-"
   }
 
@@ -624,15 +614,17 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                     >
                       <Printer className="h-4 w-4" />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDeleteOrder(order)}
-                      title="Eliminar pedido"
-                      className="text-red-600 hover:text-red-700"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {canDeleteOrders && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeleteOrder(order)}
+                        title="Eliminar pedido"
+                        className="text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
@@ -688,8 +680,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
     try {
       const response = await fetch(`/api/orders/${orderToDelete.id_pedido}`, {
         method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ adminPin: employee.pin }),
       })
 
       if (response.ok) {
@@ -747,7 +737,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
         fetch(`/api/orders/${orderId}`, {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminPin: employee.pin }),
+          body: JSON.stringify({}),
         }),
       )
 
@@ -800,7 +790,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           date: deleteDate,
-          adminPin: employee.pin,
         }),
       })
 
@@ -940,24 +929,28 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                   <Badge variant="secondary" className="text-sm">
                     {selectedOrderIds.size} seleccionado(s)
                   </Badge>
-                  <Button variant="destructive" onClick={() => setShowBulkDeleteDialog(true)} className="h-12">
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Eliminar seleccionados
-                  </Button>
+                  {canDeleteOrders && (
+                    <Button variant="destructive" onClick={() => setShowBulkDeleteDialog(true)} className="h-12">
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Eliminar seleccionados
+                    </Button>
+                  )}
                   <Button variant="outline" onClick={deselectAllOrders} className="h-12 bg-transparent">
                     Cancelar
                   </Button>
                 </div>
               )}
 
-              <Button
-                variant="outline"
-                onClick={() => setShowDeleteByDateDialog(true)}
-                className="h-12 border-red-300 text-red-600 hover:bg-red-50"
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Eliminar por fecha
-              </Button>
+              {canDeleteOrders && (
+                <Button
+                  variant="outline"
+                  onClick={() => setShowDeleteByDateDialog(true)}
+                  className="h-12 border-red-300 text-red-600 hover:bg-red-50"
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Eliminar por fecha
+                </Button>
+              )}
             </div>
 
             {(searchTerm || dateFilter || shiftFilter !== "todos") && (
@@ -1086,11 +1079,11 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="pin">PIN (3 dígitos)</Label>
+              <Label htmlFor="pin">PIN ({PIN_LENGTH} dígitos)</Label>
               <Input
                 id="pin"
                 type="password"
-                maxLength={3}
+                maxLength={PIN_LENGTH}
                 value={pin}
                 onChange={(e) => {
                   setPin(e.target.value)
