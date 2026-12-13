@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
-import { isStaffPage } from "@/lib/access-policy"
+import { isAdminPage, isStaffPage } from "@/lib/access-policy"
 import { enforceApiAccess } from "@/lib/guard"
+import { isAdminRole } from "@/lib/pin"
 import { readSession, sessionConfigError } from "@/lib/session"
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
+
+  if (isAdminPage(pathname)) {
+    if (sessionConfigError()) return NextResponse.redirect(new URL("/", request.url))
+    const session = await readSession(request)
+    if (!session || !isAdminRole(session.rol)) return NextResponse.redirect(new URL("/", request.url))
+    return NextResponse.next()
+  }
 
   if (isStaffPage(pathname)) {
     if (sessionConfigError()) {

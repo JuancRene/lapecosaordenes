@@ -22,6 +22,8 @@ export function accessFor(pathname: string, method: string): AccessLevel {
   if (path.startsWith("/api/admin/clients")) return "admin"
   if (path.startsWith("/api/admin/products")) return "admin"
   if (path.startsWith("/api/admin/production-report")) return "admin"
+  if (path.startsWith("/api/admin/stats")) return "admin"
+  if (path.startsWith("/api/admin/history")) return "admin"
   if (path === "/api/admin/settings") return verb === "GET" || verb === "HEAD" ? "staff" : "admin"
 
   if (path === "/api/customers/search") return "staff"
@@ -38,6 +40,11 @@ export function accessFor(pathname: string, method: string): AccessLevel {
 }
 
 const STAFF_PAGES = ["/cocina", "/barcode-scanner", "/edit-order", "/order-edit", "/ticket"]
+
+export function isAdminPage(pathname: string): boolean {
+  const path = normalizePath(pathname)
+  return path === "/admin" || path.startsWith("/admin/")
+}
 
 export function isStaffPage(pathname: string): boolean {
   const path = normalizePath(pathname)
