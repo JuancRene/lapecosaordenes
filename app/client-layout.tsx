@@ -29,6 +29,7 @@ export default function ClientLayout({
         path.startsWith("/api/") &&
         !path.startsWith("/api/auth/session") &&
         !path.startsWith("/api/auth/login") &&
+        !path.startsWith("/api/public/") &&
         !redirecting
       ) {
         redirecting = true

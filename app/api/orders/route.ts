@@ -5,6 +5,7 @@ import { orderListFilter, readOrderListQuery } from "@/lib/orders-list"
 import { rowsOf } from "@/lib/db-errors"
 import { finiteNumber, parsePositiveInt } from "@/lib/numbers"
 import { allocateUniqueId, getShiftIdRange, shiftFromHour } from "@/lib/order-numbers"
+import { ensureOnlineOrdersSchema } from "@/lib/online-schema"
 import { neon } from "@neondatabase/serverless"
 
 const sql = neon(process.env.DATABASE_URL!)
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
   const denied = await enforceApiAccess(request)
   if (denied) return denied
   try {
+    await ensureOnlineOrdersSchema()
     const parsed = readOrderListQuery(new URL(request.url).searchParams)
     if (parsed.error) {
       return NextResponse.json({ error: parsed.error }, { status: 400 })
@@ -42,6 +44,7 @@ export async function GET(request: Request) {
       fecha_envio: order.fecha_envio,
       costo_envio: order.costo_envio,
       metodo_pago: order.metodo_pago,
+      origen: order.origen || "mostrador",
       cliente_direccion: order.cliente_direccion,
       cliente_calle: order.cliente_calle,
       cliente_numero_calle: order.cliente_numero_calle,
@@ -192,6 +195,7 @@ export async function POST(request: Request) {
       unidadVenta: string
       pesoReal: number | null
     }> = []
+
     for (const item of cart) {
       const productId = parsePositiveInt(item?.produto?.id_produto)
       if (productId == null) {

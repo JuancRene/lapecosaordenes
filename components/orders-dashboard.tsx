@@ -198,6 +198,13 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
             Cancelado
           </Badge>
         )
+      case "pendiente_confirmar":
+        return (
+          <Badge variant="secondary" className="bg-amber-100 text-amber-900 border-amber-200">
+            <Clock className="h-3 w-3 mr-1" />
+            Pendiente de confirmar
+          </Badge>
+        )
       default:
         return <Badge variant="outline">{estado || "Sin estado"}</Badge>
     }
@@ -215,6 +222,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
         return "bg-green-50 hover:bg-green-100"
       case "Cancelado":
         return "bg-gray-50 hover:bg-gray-100"
+      case "pendiente_confirmar":
+        return "bg-amber-50 hover:bg-amber-100"
       default:
         return "hover:bg-muted/50"
     }
@@ -448,6 +457,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
   const deliveryCancelledOrders = getOrdersByType(getCancelledOrders(filteredOrders), "envio")
 
   const formatCreatorName = (order: Pedido) => {
+    if (order.origen === "online") return "Pedido online"
     if (order.empleado_nombre) {
       const creatorName = formatFullName(order.empleado_nombre)
       return creatorName || "Sin asignar"
@@ -534,7 +544,16 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                   />
                 </TableCell>
                 <TableCell className="font-medium">#{(order.id_pedido || 0).toString().padStart(4, "0")}</TableCell>
-                <TableCell>{formatFullName(order.nombre_cliente, order.apellido_cliente)}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <span>{formatFullName(order.nombre_cliente, order.apellido_cliente)}</span>
+                    {order.origen === "online" && (
+                      <Badge variant="outline" className="border-amber-400 text-amber-800">
+                        Online
+                      </Badge>
+                    )}
+                  </div>
+                </TableCell>
                 {showPhone && <TableCell>{order.telefono_cliente || "Sin teléfono"}</TableCell>}
                 <TableCell>
                   <div className="text-sm">{formatCreatorName(order)}</div>
@@ -578,6 +597,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                           : "bg-yellow-100 text-yellow-800 border-yellow-200"
                     }`}
                   >
+                    <option value="pendiente_confirmar">Pendiente de confirmar</option>
                     <option value="pendiente">Pendiente</option>
                     <option value="en_cocina">En Cocina</option>
                     <option value="para_retirar">Para Retirar</option>
@@ -585,6 +605,21 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                     <option value="completado">Completado</option>
                     <option value="cancelado">Cancelado</option>
                   </select>
+                  {order.estado === "pendiente_confirmar" && (
+                    <div className="mt-2 flex gap-1">
+                      <Button size="sm" className="h-7 px-2 text-xs" onClick={() => updateOrderStatus(order.id_pedido, "pendiente")}>
+                        Confirmar
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => updateOrderStatus(order.id_pedido, "cancelado")}
+                      >
+                        Rechazar
+                      </Button>
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="font-medium">
                   {order.estado === "pendiente" ? (

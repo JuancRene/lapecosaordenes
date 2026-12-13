@@ -1,6 +1,8 @@
+import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { getDatabase } from "@/lib/database"
 import { rowsOf } from "@/lib/db-errors"
+import { ensureOnlineOrdersSchema } from "@/lib/online-schema"
 import { formatAddress } from "@/lib/utils"
 import { normalizePresentedRevision, revisionMatches } from "@/lib/kitchen-live"
 
@@ -28,12 +30,17 @@ type KitchenRow = {
   observaciones: string | null
   costo_envio: number | null
   tipo_pedido: string | null
+  origen: string | null
+  fecha_retiro: string | null
+  metodo_pago: string | null
   empleado_nombre: string | null
   cliente_direccion: string | null
   cliente_calle: string | null
   cliente_numero_calle: string | null
   cliente_piso: string | null
   cliente_departamento: string | null
+  pedido_calle: string | null
+  pedido_numero: string | null
   detalles: KitchenDetail[] | string | null
 }
 
@@ -65,7 +72,11 @@ function readDetails(value: KitchenRow["detalles"]): KitchenDetail[] {
 }
 
 export async function GET(request: NextRequest) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
+
   try {
+    await ensureOnlineOrdersSchema()
     const db = getDatabase()
     const revision = await readRevision(db)
     // La página no puede mandar If-None-Match: el navegador lo reserva.
@@ -93,12 +104,17 @@ export async function GET(request: NextRequest) {
         p.observaciones,
         p.costo_envio,
         p.tipo_pedido,
+        p.origen,
+        p.fecha_retiro,
+        p.metodo_pago,
         e.nombre AS empleado_nombre,
         c.direccion AS cliente_direccion,
         c.calle AS cliente_calle,
         c.numero_calle AS cliente_numero_calle,
         c.piso AS cliente_piso,
         c.departamento AS cliente_departamento,
+        p.calle AS pedido_calle,
+        p.numero_calle AS pedido_numero,
         COALESCE((
           SELECT json_agg(
             json_build_object(
@@ -134,6 +150,7 @@ export async function GET(request: NextRequest) {
       const direccion =
         formatAddress(order.cliente_calle, order.cliente_numero_calle, order.cliente_piso, order.cliente_departamento) ||
         order.cliente_direccion ||
+        formatAddress(order.pedido_calle, order.pedido_numero, null, null) ||
         ""
 
       return {
@@ -146,10 +163,13 @@ export async function GET(request: NextRequest) {
         hora_creacion: order.hora_creacion,
         total: order.total,
         observaciones: order.observaciones || "",
-        empleado_nombre: order.empleado_nombre || "",
+        empleado_nombre: order.origen === "online" ? "Pedido online" : order.empleado_nombre || "",
         detalles: readDetails(order.detalles),
         costo_envio: order.costo_envio,
         tipo_pedido: order.tipo_pedido,
+        origen: order.origen || "mostrador",
+        fecha_retiro: order.fecha_retiro,
+        metodo_pago: order.metodo_pago,
       }
     })
 

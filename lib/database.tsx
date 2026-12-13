@@ -78,6 +78,7 @@ export interface Pedido {
   fecha_envio?: string
   costo_envio?: number
   metodo_pago?: string
+  origen?: string
   cliente_direccion?: string
   cliente_calle?: string
   cliente_numero_calle?: string
@@ -253,7 +254,9 @@ export async function getProducts(): Promise<any[]> {
       precio_unitario as precio, 
       tipo_precio,
       imagen,
-      permite_venta_por_unidad
+      permite_venta_por_unidad,
+      descripcion,
+      COALESCE(disponible_online, false) AS disponible_online
     FROM productos 
     WHERE activo = true 
     ORDER BY categoria, nombre
@@ -417,54 +420,6 @@ export async function addDetallePedido(detalleData: {
   `
 }
 
-export async function getPedidosWithDetails(): Promise<any[]> {
-  const db = getDatabase()
-
-  try {
-    const results = await db`
-      SELECT 
-        p.id_pedido,
-        p.nombre_cliente,
-        p.apellido_cliente,
-        p.telefono_cliente,
-        p.tipo_pedido,
-        p.estado,
-        p.total,
-        p.hora_creacion,
-        p.observaciones,
-        p.tomado_por_telefono,
-        p.fecha_retiro,
-        p.fecha_envio,
-        p.costo_envio,
-        p.metodo_pago,
-        p.id_empleado,
-        p.vendedor_numero,
-        p.id_empleado_editor,
-        e1.nombre as empleado_nombre,
-        e2.nombre as empleado_editor_nombre,
-        c.direccion as cliente_direccion,
-        c.calle as cliente_calle,
-        c.numero_calle as cliente_numero_calle,
-        c.piso as cliente_piso,
-        c.departamento as cliente_departamento
-      FROM pedidos p
-      LEFT JOIN empleados e1 ON p.id_empleado = e1.id_empleado
-      LEFT JOIN empleados e2 ON p.id_empleado_editor = e2.id_empleado
-      LEFT JOIN clientes c ON p.telefono_cliente = c.telefono
-      ORDER BY p.id_pedido DESC
-    `
-
-    // Return orders with empty details array - details will be loaded on demand
-    return results.map((pedido: any) => ({
-      ...pedido,
-      detalles: [],
-    }))
-  } catch (error) {
-    console.error("DB: Error in getPedidosWithDetails():", error)
-    throw error
-  }
-}
-
 const ORDER_LIST_SELECT = `
   SELECT
     p.id_pedido,
@@ -481,6 +436,7 @@ const ORDER_LIST_SELECT = `
     p.fecha_envio,
     p.costo_envio,
     p.metodo_pago,
+    p.origen,
     p.id_empleado,
     p.vendedor_numero,
     p.id_empleado_editor,
