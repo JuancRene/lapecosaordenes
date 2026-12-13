@@ -1,5 +1,3 @@
-"use client"
-
 import { getPedidoById, getDetallePedido } from "@/lib/database"
 import { TicketClient } from "./ticket-client"
 
@@ -24,7 +22,12 @@ type Pedido = {
   metodo_pago?: string
 }
 
-const formatPrice = (price?: number) => (price ? price.toFixed(0) : "0")
+const formatPrice = (price?: number | string | null) => {
+  const amount = Number(price)
+  return Number.isFinite(amount) ? amount.toFixed(0) : "0"
+}
+
+export const dynamic = "force-dynamic"
 
 const formatDate = (dateString: string) =>
   new Date(dateString).toLocaleDateString("es-ES", {
@@ -33,8 +36,9 @@ const formatDate = (dateString: string) =>
     year: "numeric",
   })
 
-export default async function TicketPage({ params }: { params: { id: string } }) {
-  const orderId = Number.parseInt(params.id)
+export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const orderId = Number.parseInt(id, 10)
   if (isNaN(orderId)) {
     return (
       <div className="min-h-screen bg-background p-4 flex items-center justify-center">
@@ -110,7 +114,7 @@ export default async function TicketPage({ params }: { params: { id: string } })
               {details.map((item, index) => (
                 <div key={index} className="flex justify-between mb-1" style={{ fontSize: "11px" }}>
                   <span className="flex-1">
-                    {item.cantidad?.toFixed(0)} {item.producto_nombre}
+                    {Number(item.cantidad ?? 0).toFixed(0)} {item.producto_nombre}
                   </span>
                   <span style={{ fontWeight: "600", marginLeft: "8px" }}>${formatPrice(item.subtotal)}</span>
                 </div>
@@ -139,7 +143,7 @@ export default async function TicketPage({ params }: { params: { id: string } })
           </div>
         </div>
 
-        <style jsx global>{`
+        <style>{`
           @media print {
             * {
               -webkit-print-color-adjust: exact !important;
