@@ -2,8 +2,9 @@
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Settings, Users, Package, ShoppingCart, BarChart3, UserCheck } from "lucide-react"
+import { Settings, Users, Package, ShoppingCart, BarChart3, UserCheck, TrendingUp } from "lucide-react"
 import { useState } from "react"
+import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { EmployeesSection } from "./admin/employees-section"
 import { ProductsSection } from "./admin/products-section"
@@ -12,12 +13,17 @@ import { ProductionReportSection } from "./admin/production-report-section"
 import { SettingsSection } from "./admin/settings-section"
 import { ClientsSection } from "./admin/clients-section"
 
+const StatsSection = dynamic(() => import("./admin/stats-section").then((mod) => mod.StatsSection), {
+  ssr: false,
+  loading: () => <p className="p-6 text-sm text-muted-foreground">Cargando estadísticas…</p>,
+})
+
 interface AdminPanelProps {
   onBack: () => void
   onEditOrder?: (orderId: number, employeeId: number) => void
 }
 
-type AdminSection = "main" | "employees" | "clients" | "products" | "orders" | "production" | "settings"
+type AdminSection = "main" | "employees" | "clients" | "products" | "orders" | "production" | "stats" | "settings"
 
 export function AdminPanel({ onBack, onEditOrder }: AdminPanelProps) {
   const [currentSection, setCurrentSection] = useState<AdminSection>("main")
@@ -49,6 +55,10 @@ export function AdminPanel({ onBack, onEditOrder }: AdminPanelProps) {
 
   if (currentSection === "production") {
     return <ProductionReportSection onBack={handleBackToMain} />
+  }
+
+  if (currentSection === "stats") {
+    return <StatsSection onBack={handleBackToMain} />
   }
 
   if (currentSection === "settings") {
@@ -137,6 +147,21 @@ export function AdminPanel({ onBack, onEditOrder }: AdminPanelProps) {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground text-center">Reportes de totales por fecha para cocina</p>
+            </CardContent>
+          </Card>
+
+          <Card
+            className="hover:shadow-lg transition-shadow cursor-pointer"
+            onClick={() => handleSectionChange("stats")}
+          >
+            <CardHeader className="text-center">
+              <div className="bg-primary/10 rounded-full p-4 w-16 h-16 mx-auto flex items-center justify-center">
+                <TrendingUp className="h-8 w-8 text-primary" />
+              </div>
+              <CardTitle>Estadísticas</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground text-center">Ventas por día y turno, productos e historial</p>
             </CardContent>
           </Card>
 
