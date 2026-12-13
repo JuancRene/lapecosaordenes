@@ -36,6 +36,7 @@ export interface KitchenOrder {
   detalles: KitchenOrderDetail[]
   costo_envio?: number | string
   tipo_pedido?: string
+  origen?: string
 }
 
 export type KitchenConnection = "live" | "reconnecting" | "offline"

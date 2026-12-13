@@ -48,3 +48,19 @@ export function finiteNumber(value: unknown, fallback = 0): number {
   const parsed = optionalFinite(value)
   return typeof parsed === "number" ? parsed : fallback
 }
+
+/** Precio de cero o más. El costo de envío puede ser 0. */
+export function parseNonNegativePrice(value: unknown): number | null {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value < 0) return null
+    return value
+  }
+  if (typeof value !== "string") return null
+  const trimmed = value.trim()
+  if (!trimmed || /nan/i.test(trimmed)) return null
+  const normalized = trimmed.replace(",", ".")
+  if (!/^\d+(\.\d+)?$/.test(normalized)) return null
+  const parsed = Number(normalized)
+  if (!Number.isFinite(parsed) || parsed < 0) return null
+  return parsed
+}

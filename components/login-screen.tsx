@@ -166,9 +166,10 @@ export function LoginScreen({ onLogin, onAdminAccess }: LoginScreenProps) {
           </CardContent>
         </Card>
 
-        {/* Instructions */}
-        <div className="text-center text-base text-muted-foreground">
-          
+        <div className="text-center">
+          <a href="/pedir" className="text-base font-medium text-red-700 underline-offset-4 hover:underline">
+            Hacer un pedido online
+          </a>
         </div>
       </div>
     </div>

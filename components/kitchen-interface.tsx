@@ -27,6 +27,7 @@ interface KitchenInterfaceProps {
 }
 
 const KITCHEN_STATUSES = [
+  { value: "pendiente_confirmar", label: "Pendiente de confirmar" },
   { value: "pendiente", label: "Pendiente" },
   { value: "en_cocina", label: "En cocina" },
   { value: "para_retirar", label: "Para retirar" },
@@ -143,6 +144,8 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
 
   const getStatusColor = (status: string) => {
     switch ((status || "").toLowerCase()) {
+      case "pendiente_confirmar":
+        return "bg-amber-600"
       case "pendiente":
         return "bg-yellow-500"
       case "en_cocina":
@@ -171,8 +174,11 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
       )
     })
     .slice()
-    .sort((a, b) =>
-      compareKitchenOrders(
+    .sort((a, b) => {
+      const aNeedsConfirm = a.estado === "pendiente_confirmar" ? 0 : 1
+      const bNeedsConfirm = b.estado === "pendiente_confirmar" ? 0 : 1
+      if (aNeedsConfirm !== bNeedsConfirm) return aNeedsConfirm - bNeedsConfirm
+      return compareKitchenOrders(
         {
           id: a.id_pedido,
           elapsed: elapsedMs(a.hora_creacion, now) ?? 0,
@@ -183,8 +189,8 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
           elapsed: elapsedMs(b.hora_creacion, now) ?? 0,
           isNew: (feed.freshUntil.get(b.id_pedido) ?? 0) > now,
         },
-      ),
-    )
+      )
+    })
 
   const connectionLabel =
     feed.connection === "live" ? "En vivo" : feed.connection === "offline" ? "Sin conexión" : "Reconectando"
@@ -364,9 +370,10 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                   className={cn(
                     "border-l-4",
                     isNew && "kitchen-order-new border-l-red-600 bg-red-50",
-                    !isNew && pace === "tarde" && "border-l-red-700 bg-red-50",
-                    !isNew && pace === "demorado" && "border-l-amber-500",
-                    !isNew && pace === "ok" && "border-l-red-600",
+                    !isNew && order.estado === "pendiente_confirmar" && "border-l-amber-500 bg-amber-50",
+                    !isNew && order.estado !== "pendiente_confirmar" && pace === "tarde" && "border-l-red-700 bg-red-50",
+                    !isNew && order.estado !== "pendiente_confirmar" && pace === "demorado" && "border-l-amber-500",
+                    !isNew && order.estado !== "pendiente_confirmar" && pace === "ok" && "border-l-red-600",
                   )}
                 >
                   <CardHeader className="pb-3">
@@ -374,6 +381,11 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                       <CardTitle className="text-lg">Pedido #{order.id_pedido}</CardTitle>
                       <div className="flex items-center gap-2">
                         {isNew && <Badge className="bg-red-600 text-white">NUEVO</Badge>}
+                        {order.origen === "online" && (
+                          <Badge variant="outline" className="border-amber-500 text-amber-800">
+                            Online
+                          </Badge>
+                        )}
                         <Badge className={`${getStatusColor(order.estado)} text-white`}>
                           {KITCHEN_STATUSES.find((status) => status.value === order.estado)?.label || order.estado}
                         </Badge>
@@ -455,6 +467,26 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                     )}
 
                     <Separator />
+
+                    {order.estado === "pendiente_confirmar" && (
+                      <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2">
+                        <p className="text-sm font-medium text-amber-900">
+                          Hay que confirmar este pedido online antes de prepararlo.
+                        </p>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            className="bg-amber-700 hover:bg-amber-800"
+                            onClick={() => updateOrderStatus(order.id_pedido, "pendiente")}
+                          >
+                            Confirmar
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => updateOrderStatus(order.id_pedido, "cancelado")}>
+                            Rechazar
+                          </Button>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="space-y-2">
                       <label className="text-sm font-medium">Cambiar estado:</label>

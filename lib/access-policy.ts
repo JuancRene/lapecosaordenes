@@ -16,6 +16,12 @@ export function accessFor(pathname: string, method: string): AccessLevel {
   if (path === "/api/auth/login" || path === "/api/auth/logout") return "public"
   if (path.startsWith("/api/cron/")) return "cron"
 
+  // Menú público, alta de un pedido online y seguimiento con un token imposible de adivinar.
+  // Cualquier otro método o un token corto sigue pidiendo sesión.
+  if (path === "/api/public/menu" && (verb === "GET" || verb === "HEAD")) return "public"
+  if (path === "/api/public/orders" && verb === "POST") return "public"
+  if (/^\/api\/public\/orders\/[a-f0-9]{64}$/.test(path) && (verb === "GET" || verb === "HEAD")) return "public"
+
   if (!path.startsWith("/api/")) return "public"
 
   if (path.startsWith("/api/admin/employees")) return "admin"

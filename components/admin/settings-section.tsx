@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
-import { ArrowLeft, Edit, Settings, Package, Search } from "lucide-react"
+import { ArrowLeft, Edit, Globe, Settings, Package, Search } from "lucide-react"
+import { defaultOnlineHours, parseOnlineHours, serviceYear, shiftLabel, type OnlineDay, type ShiftId } from "@/lib/online-hours"
 
 interface SettingsSectionProps {
   onBack: () => void
@@ -18,12 +19,15 @@ interface Product {
   nombre: string
   categoria: string
   activo: boolean
+  disponible_online?: boolean
 }
 
 export function SettingsSection({ onBack }: SettingsSectionProps) {
   const [deliveryCost, setDeliveryCost] = useState("2000")
-  const [editingDeliveryCost, setEditingDeliveryCost] = useState(false)
   const [tempDeliveryCost, setTempDeliveryCost] = useState("2000")
+  const [onlineEnabled, setOnlineEnabled] = useState(false)
+  const [hours, setHours] = useState<OnlineDay[]>(() => defaultOnlineHours(serviceYear()))
+  const [savingOnline, setSavingOnline] = useState(false)
   const [loading, setLoading] = useState(true)
   const [products, setProducts] = useState<Product[]>([])
   const [loadingProducts, setLoadingProducts] = useState(false)
@@ -40,11 +44,16 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
       const response = await fetch("/api/admin/settings")
       if (response.ok) {
         const settings = await response.json()
-        const deliveryCostSetting = settings.find((s: any) => s.clave === "costo_envio")
+        const deliveryCostSetting = settings.find((s: { clave: string; valor: string }) => s.clave === "costo_envio")
         if (deliveryCostSetting) {
           setDeliveryCost(deliveryCostSetting.valor)
           setTempDeliveryCost(deliveryCostSetting.valor)
         }
+        const onlineSetting = settings.find((s: { clave: string; valor: string }) => s.clave === "pedidos_online")
+        setOnlineEnabled(onlineSetting?.valor === "true")
+        const hoursSetting = settings.find((s: { clave: string; valor: string }) => s.clave === "horarios_online")
+        const parsed = parseOnlineHours(hoursSetting?.valor, serviceYear())
+        if (parsed.ok) setHours(parsed.hours)
       }
     } catch (error) {
       console.error("Error loading settings:", error)
@@ -68,30 +77,61 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
     }
   }
 
-  const handleSaveDeliveryCost = async () => {
+  const saveSetting = async (clave: string, valor: unknown) => {
+    const response = await fetch("/api/admin/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clave, valor }),
+    })
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}))
+      throw new Error(data.error || "No se pudo guardar")
+    }
+  }
+
+  const handleSaveOnline = async () => {
+    setSavingOnline(true)
     try {
+      await saveSetting("pedidos_online", onlineEnabled ? "true" : "false")
+      await saveSetting("horarios_online", hours)
+      await saveSetting("costo_envio", tempDeliveryCost)
+      setDeliveryCost(tempDeliveryCost)
+      alert("Pedidos online guardados")
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "No se pudo guardar la configuración online")
+    } finally {
+      setSavingOnline(false)
+    }
+  }
 
-      const response = await fetch("/api/admin/settings", {
-        method: "PUT",
+  const updateShift = (fecha: string, shiftId: ShiftId, patch: Partial<OnlineDay["turnos"][number]>) => {
+    setHours((current) =>
+      current.map((day) =>
+        day.fecha !== fecha
+          ? day
+          : {
+              ...day,
+              turnos: day.turnos.map((turno) => (turno.id === shiftId ? { ...turno, ...patch } : turno)),
+            },
+      ),
+    )
+  }
+
+  const handleToggleOnlineProduct = async (productId: number, currentStatus: boolean) => {
+    try {
+      const response = await fetch(`/api/admin/products/${productId}/availability`, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clave: "costo_envio",
-          valor: tempDeliveryCost,
-        }),
+        body: JSON.stringify({ disponible_online: !currentStatus }),
       })
-
-      const data = await response.json()
-
       if (response.ok) {
-        setDeliveryCost(tempDeliveryCost)
-        setEditingDeliveryCost(false)
-        alert("Costo de envío actualizado correctamente")
+        setProducts(products.map((product) => (product.id === productId ? { ...product, disponible_online: !currentStatus } : product)))
       } else {
-        alert("Error al actualizar el costo de envío")
+        alert("No se pudo actualizar el producto en la web")
       }
     } catch (error) {
-      console.error("Error saving delivery cost:", error)
-      alert("Error al actualizar el costo de envío")
+      console.error("Error toggling online product:", error)
+      alert("No se pudo actualizar el producto en la web")
     }
   }
 
@@ -163,7 +203,78 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
       {/* Main Content */}
       <main className="p-6">
         <div className="max-w-4xl mx-auto space-y-6">
-          {/* Delivery Cost Card */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Globe className="h-5 w-5" />
+                <CardTitle>Pedidos online</CardTitle>
+              </div>
+              <CardDescription>
+                El cliente pide solo desde /pedir. El pedido entra como pendiente de confirmar y alguien del local lo acepta o lo rechaza.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
+                <div>
+                  <p className="font-medium">Aceptar pedidos online</p>
+                  <p className="text-sm text-muted-foreground">Si lo apagás, el menú se puede ver pero no se pueden enviar pedidos.</p>
+                </div>
+                <Switch checked={onlineEnabled} onCheckedChange={setOnlineEnabled} />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="costo-envio-online">Costo de envío</Label>
+                <Input
+                  id="costo-envio-online"
+                  inputMode="decimal"
+                  value={tempDeliveryCost}
+                  onChange={(event) => setTempDeliveryCost(event.target.value)}
+                />
+                <p className="text-sm text-muted-foreground">Hoy está en ${deliveryCost}. El cliente no puede cambiar este número.</p>
+              </div>
+
+              <div className="space-y-4">
+                <p className="font-medium">Horarios de diciembre {serviceYear()}</p>
+                {hours.map((day) => (
+                  <div key={day.fecha} className="rounded-lg border p-4 space-y-3">
+                    <p className="font-medium">{day.fecha.slice(8, 10)}/12</p>
+                    {day.turnos.map((turno) => (
+                      <div key={turno.id} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-center gap-3">
+                          <Switch
+                            checked={turno.activo}
+                            onCheckedChange={(checked) => updateShift(day.fecha, turno.id, { activo: checked })}
+                          />
+                          <span>{shiftLabel(turno.id)}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="time"
+                            aria-label={`${shiftLabel(turno.id)} desde`}
+                            value={turno.desde}
+                            onChange={(event) => updateShift(day.fecha, turno.id, { desde: event.target.value })}
+                            className="w-32"
+                          />
+                          <span className="text-muted-foreground">a</span>
+                          <Input
+                            type="time"
+                            aria-label={`${shiftLabel(turno.id)} hasta`}
+                            value={turno.hasta}
+                            onChange={(event) => updateShift(day.fecha, turno.id, { hasta: event.target.value })}
+                            className="w-32"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+
+              <Button onClick={handleSaveOnline} disabled={savingOnline}>
+                {savingOnline ? "Guardando..." : "Guardar pedidos online"}
+              </Button>
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>
@@ -172,7 +283,7 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
                 <CardTitle>Disponibilidad de Productos</CardTitle>
               </div>
               <CardDescription>
-                Activa o desactiva productos. Los productos desactivados no se mostrarán en el sistema de pedidos.
+                Local: se vende en el mostrador. Web: aparece en el menú de /pedir. Las dos cosas son independientes.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -251,10 +362,24 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
                                   {product.activo ? "Disponible" : "No disponible"}
                                 </Badge>
                               </div>
-                              <Switch
-                                checked={product.activo}
-                                onCheckedChange={() => handleToggleProductAvailability(product.id, product.activo)}
-                              />
+                              <div className="flex items-center gap-4">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs text-muted-foreground">Local</span>
+                                  <Switch
+                                    checked={product.activo}
+                                    onCheckedChange={() => handleToggleProductAvailability(product.id, product.activo)}
+                                    aria-label={`Disponible en el local: ${product.nombre}`}
+                                  />
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs text-muted-foreground">Web</span>
+                                  <Switch
+                                    checked={Boolean(product.disponible_online)}
+                                    onCheckedChange={() => handleToggleOnlineProduct(product.id, Boolean(product.disponible_online))}
+                                    aria-label={`Disponible en la web: ${product.nombre}`}
+                                  />
+                                </div>
+                              </div>
                             </div>
                           ))}
                         </div>

@@ -1,6 +1,7 @@
 import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
-import { ProductUpdateError, updateProduct, deleteProduct } from "@/lib/database"
+import { ProductUpdateError, updateProduct, deleteProduct, getDatabase } from "@/lib/database"
+import { ensureOnlineOrdersSchema } from "@/lib/online-schema"
 import { parsePositiveInt, parsePositivePrice } from "@/lib/numbers"
 
 const PRICE_TYPES = new Set(["porcion", "peso", "unidad", "kilo"])
@@ -11,7 +12,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const { id } = await params
     const body = await request.json()
-    const { newId, nombre, categoria, precio, tipo_precio, imagen, permite_venta_por_unidad } = body
+    const { newId, nombre, categoria, precio, tipo_precio, imagen, permite_venta_por_unidad, descripcion } = body
     const productId = parsePositiveInt(id)
     if (productId == null) {
       return NextResponse.json({ error: "El ID del producto tiene que ser un número entero positivo." }, { status: 400 })
@@ -46,6 +47,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       if (parsedNewId === productId) parsedNewId = undefined
     }
 
+    await ensureOnlineOrdersSchema()
     const product = await updateProduct(
       productId,
       nombre,
@@ -57,7 +59,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       permite_venta_por_unidad || false,
     )
 
-    return NextResponse.json(product)
+    const finalId = parsedNewId ?? productId
+    if (typeof descripcion === "string") {
+      const texto = descripcion.trim().slice(0, 500)
+      const db = getDatabase()
+      await db`UPDATE productos SET descripcion = ${texto || null} WHERE id_producto = ${finalId}`
+    }
+
+    return NextResponse.json({ ...product, descripcion: typeof descripcion === "string" ? descripcion.trim() : undefined })
   } catch (error) {
     if (error instanceof ProductUpdateError) {
       return NextResponse.json({ error: error.message }, { status: error.status })
