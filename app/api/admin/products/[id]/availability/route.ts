@@ -1,3 +1,4 @@
+import { invalidateCatalogCache } from "@/lib/catalog-cache"
 import { enforceApiAccess } from "@/lib/guard"
 import { NextResponse } from "next/server"
 import { getDatabase } from "@/lib/database"
@@ -52,6 +53,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ error: "Producto no encontrado" }, { status: 404 })
     }
 
+    invalidateCatalogCache()
     return NextResponse.json(result[0], {
       headers: {
         "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",

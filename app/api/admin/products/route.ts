@@ -1,3 +1,4 @@
+import { invalidateCatalogCache } from "@/lib/catalog-cache"
 import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { getProducts, createProduct, getDatabase } from "@/lib/database"
@@ -73,6 +74,7 @@ export async function POST(request: NextRequest) {
       const db = getDatabase()
       await db`UPDATE productos SET descripcion = ${texto || null} WHERE id_producto = ${customId}`
     }
+    invalidateCatalogCache()
     return NextResponse.json(product)
   } catch (error) {
     console.error("Error creating product:", error)

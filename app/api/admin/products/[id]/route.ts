@@ -1,3 +1,4 @@
+import { invalidateCatalogCache } from "@/lib/catalog-cache"
 import { enforceApiAccess } from "@/lib/guard"
 import { type NextRequest, NextResponse } from "next/server"
 import { ProductUpdateError, updateProduct, deleteProduct, getDatabase } from "@/lib/database"
@@ -66,6 +67,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       await db`UPDATE productos SET descripcion = ${texto || null} WHERE id_producto = ${finalId}`
     }
 
+    invalidateCatalogCache()
     return NextResponse.json({ ...product, descripcion: typeof descripcion === "string" ? descripcion.trim() : undefined })
   } catch (error) {
     if (error instanceof ProductUpdateError) {
@@ -86,6 +88,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       return NextResponse.json({ error: "El ID del producto tiene que ser un número entero positivo." }, { status: 400 })
     }
     await deleteProduct(productId)
+    invalidateCatalogCache()
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error("Error deleting product:", error)

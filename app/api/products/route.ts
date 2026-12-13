@@ -1,10 +1,11 @@
+import { getCachedProductos } from "@/lib/catalog-cache"
 import { enforceApiAccess } from "@/lib/guard"
 import { NextResponse } from "next/server"
-import { getProductos } from "@/lib/database"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
-export const fetchCache = "force-no-store"
+// No usar fetchCache = "force-no-store": en Next eso saltea unstable_cache.
+// La respuesta HTTP sigue en no-store; el cache de 30s es solo de la consulta.
 
 async function fetchWithRetry<T>(fn: () => Promise<T>, retries = 3, delay = 1000): Promise<T> {
   try {
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
   const denied = await enforceApiAccess(request)
   if (denied) return denied
   try {
-    const productos = await fetchWithRetry(() => getProductos())
+    const productos = await fetchWithRetry(() => getCachedProductos())
 
     return NextResponse.json(productos, {
       headers: {

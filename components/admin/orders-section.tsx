@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast"
 import { isAdminRole, PIN_LENGTH } from "@/lib/pin"
 import { Eye, Trash2, Package, ChevronLeftIcon, Truck, Printer } from "lucide-react"
 import { printTicket } from "@/lib/print-utils"
+import { ordersListSearch } from "@/lib/orders-list"
 
 interface OrderItem {
   id: number
@@ -74,35 +75,40 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
   const [orderToPrint, setOrderToPrint] = useState<Order | null>(null)
 
   const { toast } = useToast()
+  const dateFilterRef = useRef(dateFilter)
+  dateFilterRef.current = dateFilter
+  const fetchOrdersRef = useRef<() => Promise<void>>(async () => {})
+  const ordersRequestRef = useRef(0)
 
   useEffect(() => {
-    fetchOrders()
     fetchEmployees()
+  }, [])
 
-    const interval = setInterval(fetchOrders, 10000)
+  useEffect(() => {
+    void fetchOrdersRef.current()
+  }, [dateFilter])
 
-    const handleFocus = () => {
-      fetchOrders()
+  useEffect(() => {
+    const refresh = () => {
+      void fetchOrdersRef.current()
     }
+    const interval = setInterval(refresh, 10000)
 
-    const handleOrderUpdate = () => {
-      fetchOrders()
-    }
-
-    window.addEventListener("focus", handleFocus)
-    window.addEventListener("orderUpdated", handleOrderUpdate)
+    window.addEventListener("focus", refresh)
+    window.addEventListener("orderUpdated", refresh)
 
     return () => {
       clearInterval(interval)
-      window.removeEventListener("focus", handleFocus)
-      window.removeEventListener("orderUpdated", handleOrderUpdate)
+      window.removeEventListener("focus", refresh)
+      window.removeEventListener("orderUpdated", refresh)
     }
   }, [])
 
   const fetchOrders = async () => {
+    const requestId = ++ordersRequestRef.current
     try {
       const timestamp = new Date().getTime()
-      const response = await fetch(`/api/orders?t=${timestamp}`, {
+      const response = await fetch(`/api/orders?${ordersListSearch("creacion", dateFilterRef.current)}&t=${timestamp}`, {
         cache: "no-store",
         headers: {
           "Cache-Control": "no-cache",
@@ -110,9 +116,9 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
         },
       })
 
-      if (!response.ok) {
-        const text = await response.text()
+      if (requestId !== ordersRequestRef.current) return
 
+      if (!response.ok) {
         toast({
           title: "Error",
           description: `Error al cargar pedidos: ${response.status} ${response.statusText}`,
@@ -123,8 +129,6 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
 
       const contentType = response.headers.get("content-type")
       if (!contentType || !contentType.includes("application/json")) {
-        const text = await response.text()
-
         toast({
           title: "Error",
           description: "La respuesta del servidor no es válida",
@@ -134,12 +138,11 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
       }
 
       const data = await response.json()
-
-      if (data.length > 0) {
-
-      }
+      if (requestId !== ordersRequestRef.current) return
+      if (!Array.isArray(data)) throw new Error("La respuesta del servidor no es válida")
       setOrders(data)
     } catch (error) {
+      if (requestId !== ordersRequestRef.current) return
       console.error("Orders fetch error:", error)
       toast({
         title: "Error",
@@ -147,9 +150,10 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
         variant: "destructive",
       })
     } finally {
-      setLoading(false)
+      if (requestId === ordersRequestRef.current) setLoading(false)
     }
   }
+  fetchOrdersRef.current = fetchOrders
 
   const fetchEmployees = async () => {
     try {
@@ -839,7 +843,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
             <div className="mt-4 text-sm text-muted-foreground">
               {dateFilter
                 ? `Mostrando pedidos del ${dateFilter.split("-").reverse().join("/")} ${shiftFilter !== "todos" ? `- Turno: ${shiftFilter === "mañana" ? "Mañana" : "Tarde"}` : ""} ${sortedFilteredOrders.length === 0 ? "(no hay pedidos)" : ""}`
-                : `Mostrando todos los pedidos ${shiftFilter !== "todos" ? `- Turno: ${shiftFilter === "mañana" ? "Mañana" : "Tarde"}` : ""} (selecciona una fecha para filtrar por día específico)`}
+                : `Mostrando pedidos recientes ${shiftFilter !== "todos" ? `- Turno: ${shiftFilter === "mañana" ? "Mañana" : "Tarde"}` : ""} (elegí una fecha para ver un día anterior)`}
             </div>
           </CardContent>
         </Card>
