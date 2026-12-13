@@ -1,5 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { deletePedido, updatePedidoEstado, getPedidoWithDetails } from "@/lib/database"
+import { rowsOf } from "@/lib/db-errors"
+import { optionalFinite, parsePositiveInt } from "@/lib/numbers"
 import { neon } from "@neondatabase/serverless"
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -87,15 +89,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const orderId = Number.parseInt((await params).id)
+    const orderId = parsePositiveInt((await params).id)
+    if (orderId == null) {
+      return NextResponse.json({ error: "ID de pedido inválido" }, { status: 400 })
+    }
+
     const body = await request.json()
-
-    console.log("[v0] PUT order - orderId:", orderId)
-    console.log("[v0] PUT order - id_empleado_editor received:", body.id_empleado_editor)
-    console.log("[v0] PUT order - nombre_empleado_editor received:", body.nombre_empleado_editor)
-
     const {
-      estado,
       nombre_cliente,
       apellido_cliente,
       telefono_cliente,
@@ -107,6 +107,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       fecha_retiro,
       metodo_pago,
       observaciones,
+      observacoes,
       total,
       detalles,
       id_empleado_editor,
@@ -115,36 +116,115 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       tomado_por_telefono,
     } = body
 
+    if (!Array.isArray(detalles)) {
+      return NextResponse.json(
+        { error: "Faltan los productos del pedido. No se modificó nada." },
+        { status: 400 },
+      )
+    }
+
+    const totalValue = optionalFinite(total)
+    if (totalValue === undefined) {
+      return NextResponse.json(
+        { error: "El total del pedido no es un número válido. No se modificó nada." },
+        { status: 400 },
+      )
+    }
+
+    const editorId =
+      id_empleado_editor == null || id_empleado_editor === "" ? null : parsePositiveInt(id_empleado_editor)
+    if (id_empleado_editor != null && id_empleado_editor !== "" && editorId == null) {
+      return NextResponse.json(
+        { error: "El empleado que edita el pedido no es válido. No se modificó nada." },
+        { status: 400 },
+      )
+    }
+
+    const costoEnvio = optionalFinite(costo_envio)
+    if (costoEnvio === undefined) {
+      return NextResponse.json(
+        { error: "El costo de envío no es un número válido. No se modificó nada." },
+        { status: 400 },
+      )
+    }
+
+    const lineas: Array<{
+      productId: number
+      cantidad: number | null
+      precio: number | null
+      subtotal: number | null
+      pesoReal: number | null
+      unidad: string
+      vendidoPorUnidad: boolean
+      observaciones: string
+    }> = []
+    for (const item of detalles) {
+      const productId = parsePositiveInt(item?.id_produto ?? item?.id_producto)
+      if (productId == null) {
+        return NextResponse.json(
+          { error: "Hay un producto del pedido sin un ID válido. No se modificó nada." },
+          { status: 400 },
+        )
+      }
+
+      const cantidad = optionalFinite(item?.quantidade ?? item?.cantidad)
+      const precio = optionalFinite(item?.preco ?? item?.precio)
+      const subtotal = optionalFinite(item?.subtotal)
+      const pesoReal = optionalFinite(item?.peso_real)
+      if (cantidad === undefined || precio === undefined || subtotal === undefined || pesoReal === undefined) {
+        return NextResponse.json(
+          { error: "Hay una cantidad o un precio inválido en el pedido. No se modificó nada." },
+          { status: 400 },
+        )
+      }
+
+      const unidad = String(item?.unidade_venda ?? item?.unidad_venta ?? "unidad")
+      const vendidoPorUnidad =
+        typeof item?.vendido_por_unidad === "boolean" ? item.vendido_por_unidad : unidad === "unidad"
+
+      lineas.push({
+        productId,
+        cantidad,
+        precio,
+        subtotal,
+        pesoReal,
+        unidad,
+        vendidoPorUnidad,
+        observaciones: String(item?.observacoes ?? item?.observaciones ?? ""),
+      })
+    }
+
     const sql = neon(process.env.DATABASE_URL!)
+    const existing = await sql`SELECT id_pedido FROM pedidos WHERE id_pedido = ${orderId}`
+    if (rowsOf(existing).length === 0) {
+      return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 })
+    }
 
-    console.log("[v0] About to UPDATE with id_empleado_editor:", id_empleado_editor, "nombre:", nombre_empleado_editor)
-
-    await sql`
-      UPDATE pedidos
-      SET 
-        nombre_cliente = ${nombre_cliente},
-        apellido_cliente = ${apellido_cliente || null},
-        telefono_cliente = ${telefono_cliente},
-        tipo_pedido = ${tipo_pedido},
-        fecha_retiro = ${fecha_retiro || null},
-        metodo_pago = ${metodo_pago || "efectivo"},
-        observaciones = ${observaciones || ""},
-        total = ${total},
-        id_empleado_editor = ${id_empleado_editor || null},
-        nombre_empleado_editor = ${nombre_empleado_editor || null},
-        costo_envio = ${costo_envio || 0},
-        tomado_por_telefono = ${tomado_por_telefono || false}
-      WHERE id_pedido = ${orderId}
-    `
-
-    const verificacion =
-      await sql`SELECT id_empleado, id_empleado_editor, nombre_empleado_editor FROM pedidos WHERE id_pedido = ${orderId}`
-    console.log("[v0] After UPDATE - pedido data:", verificacion[0])
+    const notas = observaciones ?? observacoes ?? ""
+    const queries = [
+      sql`
+        UPDATE pedidos
+        SET
+          nombre_cliente = ${nombre_cliente},
+          apellido_cliente = ${apellido_cliente || null},
+          telefono_cliente = ${telefono_cliente},
+          tipo_pedido = ${tipo_pedido},
+          fecha_retiro = ${fecha_retiro || null},
+          metodo_pago = ${metodo_pago || "efectivo"},
+          observaciones = ${notas || ""},
+          total = ${totalValue},
+          id_empleado_editor = ${editorId},
+          nombre_empleado_editor = ${nombre_empleado_editor || null},
+          costo_envio = ${costoEnvio ?? 0},
+          tomado_por_telefono = ${tomado_por_telefono || false}
+        WHERE id_pedido = ${orderId}
+      `,
+    ]
 
     if (telefono_cliente && (calle || numero_calle || piso || departamento)) {
-      await sql`
+      queries.push(sql`
         UPDATE clientes
-        SET 
+        SET
           calle = ${calle || null},
           numero_calle = ${numero_calle || null},
           piso = ${piso || null},
@@ -152,22 +232,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           direccion = ${calle && numero_calle ? `${calle} ${numero_calle}${departamento ? " " + departamento : ""}` : null},
           fecha_actualizacion = NOW()
         WHERE telefono = ${telefono_cliente}
-      `
+      `)
     }
 
-    await sql`DELETE FROM detalle_pedido WHERE id_pedido = ${orderId}`
-
-    for (const item of detalles) {
-      if (!item.id_produto) {
-        console.error("WARNING - id_produto is null/undefined for item:", item)
-      }
-
-      const vendidoPorUnidad = item.unidade_venda === "unidad"
-
-      const precioValue = item.preco == null || item.preco === "pendiente" ? null : item.preco
-      const subtotalValue = item.subtotal == null ? null : item.subtotal
-
-      await sql`
+    queries.push(sql`DELETE FROM detalle_pedido WHERE id_pedido = ${orderId}`)
+    for (const item of lineas) {
+      queries.push(sql`
         INSERT INTO detalle_pedido (
           id_pedido,
           id_producto,
@@ -180,17 +250,19 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           vendido_por_unidad
         ) VALUES (
           ${orderId},
-          ${item.id_produto || null},
-          ${item.quantidade || null},
-          ${precioValue},
-          ${subtotalValue},
-          ${item.observacoes || ""},
-          ${item.unidade_venda || "unidad"},
-          ${item.peso_real || null},
-          ${vendidoPorUnidad}
+          ${item.productId},
+          ${item.cantidad},
+          ${item.precio},
+          ${item.subtotal},
+          ${item.observaciones},
+          ${item.unidad},
+          ${item.pesoReal},
+          ${item.vendidoPorUnidad}
         )
-      `
+      `)
     }
+
+    await sql.transaction(queries)
 
     const result = await getPedidoWithDetails(orderId)
 

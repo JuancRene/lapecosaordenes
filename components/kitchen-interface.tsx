@@ -8,7 +8,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Input } from "@/components/ui/input"
 import { Clock, User, Phone, MapPin, ChefHat, Trash2, LogOut, Search, ArrowLeft } from "lucide-react"
-import { formatAddress } from "@/lib/utils"
 
 interface OrderDetail {
   id_detalle: number
@@ -41,9 +40,24 @@ interface KitchenInterfaceProps {
   onBack?: () => void
 }
 
+const KITCHEN_STATUSES = [
+  { value: "pendiente", label: "Pendiente" },
+  { value: "en_cocina", label: "En cocina" },
+  { value: "para_retirar", label: "Para retirar" },
+  { value: "para_enviar", label: "Para enviar" },
+  { value: "completado", label: "Completado" },
+  { value: "cancelado", label: "Cancelado" },
+]
+
+function isOpenKitchenOrder(estado: string) {
+  const normalized = (estado || "").trim().toLowerCase()
+  return normalized !== "completado" && normalized !== "cancelado"
+}
+
 export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState("")
 
   useEffect(() => {
@@ -56,16 +70,16 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   const loadOrders = async () => {
     try {
       const response = await fetch("/api/orders/list")
-      if (response.ok) {
-        const data = await response.json()
-        // Filter only active orders for kitchen
-        const activeOrders = data.filter(
-          (order: Order) => order.estado === "Activo" || order.estado === "Pendiente de precio",
-        )
-        setOrders(activeOrders)
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(data?.error || "No se pudieron cargar los pedidos de cocina.")
       }
+      const activeOrders = (Array.isArray(data) ? data : []).filter((order: Order) => isOpenKitchenOrder(order.estado))
+      setOrders(activeOrders)
+      setLoadError(null)
     } catch (error) {
       console.error("Error loading orders:", error)
+      setLoadError(error instanceof Error ? error.message : "No se pudieron cargar los pedidos de cocina.")
     } finally {
       setLoading(false)
     }
@@ -116,17 +130,21 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   }
 
   const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Activo":
-        return "bg-red-600"
-      case "Pendiente de precio":
-        return "bg-red-400"
-      case "Completado":
-        return "bg-red-800"
-      case "Cancelado":
-        return "bg-red-300"
+    switch ((status || "").toLowerCase()) {
+      case "pendiente":
+        return "bg-yellow-500"
+      case "en_cocina":
+        return "bg-orange-600"
+      case "para_retirar":
+        return "bg-green-700"
+      case "para_enviar":
+        return "bg-blue-700"
+      case "completado":
+        return "bg-emerald-700"
+      case "cancelado":
+        return "bg-gray-500"
       default:
-        return "bg-red-500"
+        return "bg-red-600"
     }
   }
 
@@ -223,7 +241,15 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
         </div>
 
         {/* Orders Grid */}
-        {filteredOrders.length === 0 ? (
+        {loadError && orders.length === 0 ? (
+          <Card>
+            <CardContent className="p-12 text-center">
+              <ChefHat className="h-16 w-16 text-red-400 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-foreground mb-2">No se pudieron cargar los pedidos</h3>
+              <p className="text-muted-foreground">{loadError}</p>
+            </CardContent>
+          </Card>
+        ) : filteredOrders.length === 0 ? (
           <Card>
             <CardContent className="p-12 text-center">
               <ChefHat className="h-16 w-16 text-red-400 mx-auto mb-4" />
@@ -244,7 +270,9 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-lg">Pedido #{order.id_pedido}</CardTitle>
-                    <Badge className={`${getStatusColor(order.estado)} text-white`}>{order.estado}</Badge>
+                    <Badge className={`${getStatusColor(order.estado)} text-white`}>
+                      {KITCHEN_STATUSES.find((status) => status.value === order.estado)?.label || order.estado}
+                    </Badge>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Clock className="h-4 w-4" />
@@ -266,7 +294,7 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                     {order.direccion_cliente && (
                       <div className="flex items-start gap-2 text-sm text-red-600">
                         <MapPin className="h-4 w-4 mt-0.5" />
-                        <span className="text-xs">{formatAddress(order.direccion_cliente)}</span>
+                        <span className="text-xs">{order.direccion_cliente}</span>
                       </div>
                     )}
                   </div>
@@ -318,9 +346,14 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Pendiente de precio">Pendiente de precio</SelectItem>
-                        <SelectItem value="Completado">Completado</SelectItem>
-                        <SelectItem value="Cancelado">Cancelado</SelectItem>
+                        {KITCHEN_STATUSES.map((status) => (
+                          <SelectItem key={status.value} value={status.value}>
+                            {status.label}
+                          </SelectItem>
+                        ))}
+                        {!KITCHEN_STATUSES.some((status) => status.value === order.estado) && order.estado ? (
+                          <SelectItem value={order.estado}>{order.estado}</SelectItem>
+                        ) : null}
                       </SelectContent>
                     </Select>
                   </div>
