@@ -1,7 +1,14 @@
 import { experimental_transcribe as transcribe } from "ai"
 import { enforceApiAccess } from "@/lib/guard"
 import { readSession } from "@/lib/session"
-import { aiGatewayConfigured, ORDER_AUDIO_MAX_BYTES, ORDER_TRANSCRIBE_MODEL } from "@/lib/order-chat-config"
+import {
+  aiGatewayConfigured,
+  ensureGatewayOidc,
+  GATEWAY_UNAVAILABLE,
+  isGatewayAuthOrCreditError,
+  ORDER_AUDIO_MAX_BYTES,
+  ORDER_TRANSCRIBE_MODEL,
+} from "@/lib/order-chat-config"
 import { allowChatHit } from "@/lib/order-chat-limit"
 
 export const dynamic = "force-dynamic"
@@ -19,6 +26,7 @@ export async function POST(request: Request) {
   if (!aiGatewayConfigured()) {
     return Response.json({ error: SIN_DICTADO, codigo: "sin-dictado" }, { status: 501 })
   }
+  await ensureGatewayOidc(request)
 
   const form = await request.formData().catch(() => null)
   const file = form?.get("audio")
@@ -40,6 +48,9 @@ export async function POST(request: Request) {
     return Response.json({ texto })
   } catch (error) {
     console.error("Transcribe error:", error instanceof Error ? error.message : "unknown")
+    if (isGatewayAuthOrCreditError(error)) {
+      return Response.json({ error: GATEWAY_UNAVAILABLE, codigo: "gateway" }, { status: 502 })
+    }
     return Response.json({ error: SIN_DICTADO, codigo: "sin-dictado" }, { status: 501 })
   }
 }
