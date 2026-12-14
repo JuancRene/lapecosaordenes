@@ -1,7 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict"
 import test from "node:test"
-import { rankCustomers, type MatchCustomer } from "./customer-match.ts"
+import { formatCustomerChoice, rankCustomers, visibleCandidates, type MatchCustomer } from "./customer-match.ts"
 
 const juanPerez: MatchCustomer = { id: 1, nombre: "Juan", apellido: "Pérez", telefono: "3511234567" }
 const juanGomez: MatchCustomer = { id: 2, nombre: "Juan", apellido: "Gómez", telefono: "3515551999" }
@@ -44,6 +44,23 @@ test("Juan Rene matchea nombre y apellido en cualquier orden", () => {
   assert.equal(alReves.auto?.id, juanRene.id)
   const enUnCampo = rankCustomers({ nombre: "Juan Rene" }, [junto, juanPerez])
   assert.equal(enUnCampo.auto?.id, junto.id)
+})
+
+test("un candidato sin apellido no lleva coma y un teléfono corto no se resume", () => {
+  const choice = formatCustomerChoice({ nombre: "Juan Rene", apellido: "", telefono: "3" })
+  assert.equal(choice.titulo, "Juan Rene")
+  assert.equal(choice.telefono, "sin teléfono")
+  assert.equal(choice.frase, "Es Juan Rene")
+  assert.equal(choice.titulo.startsWith(","), false)
+  const full = formatCustomerChoice({ nombre: "Juan", apellido: "Rigotti", telefono: "3435448431" })
+  assert.equal(full.titulo, "Rigotti, Juan")
+  assert.equal(full.telefono, "3435448431")
+})
+
+test("elegido el cliente, los chips no se vuelven a mostrar", () => {
+  const people = [{ id: 1 }, { id: 2 }]
+  assert.deepEqual(visibleCandidates(false, people), people)
+  assert.deepEqual(visibleCandidates(true, people), [])
 })
 
 test("el teléfono gana aunque el nombre sea un apodo de otro", () => {

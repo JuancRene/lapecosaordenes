@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { Mic, Send, Sparkles } from "lucide-react"
 import { formatPrice } from "@/lib/utils"
 import { draftToOrderBody, vendorNumberOk, type OrderDraft } from "@/lib/order-draft"
-import type { ScoredCustomer } from "@/lib/customer-match"
+import { formatCustomerChoice, visibleCandidates, type ScoredCustomer } from "@/lib/customer-match"
 import type { Empleado } from "@/lib/database"
 
 type Turn = {
@@ -45,6 +45,8 @@ export function OrderChat(props: {
   const [sending, setSending] = useState(false)
   const [listening, setListening] = useState(false)
   const [vendor, setVendor] = useState(props.vendedorNumero)
+  const [clienteFijado, setClienteFijado] = useState(false)
+  const clienteRef = useRef<{ nuevo?: boolean; nombre?: string; apellido?: string; telefono?: string } | null>(null)
   const recognition = useRef<InstanceType<SpeechCtor> | null>(null)
   const recorder = useRef<MediaRecorder | null>(null)
   const startedAt = useRef(0)
@@ -78,7 +80,10 @@ export function OrderChat(props: {
       const response = await fetch("/api/order-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mensajes: next.map((item) => ({ rol: item.rol, texto: item.texto })) }),
+        body: JSON.stringify({
+          mensajes: next.map((item) => ({ rol: item.rol, texto: item.texto })),
+          cliente: clienteRef.current,
+        }),
       })
       const data = await response.json().catch(() => ({}))
       if (response.status === 503 || data.codigo === "sin-ia") {
@@ -93,7 +98,7 @@ export function OrderChat(props: {
           rol: "assistant",
           texto: data.texto || "Listo.",
           borrador: data.borrador || null,
-          candidatos: data.candidatos || [],
+          candidatos: visibleCandidates(Boolean(clienteRef.current), data.candidatos || []),
         },
       ])
     } catch (error) {
@@ -256,23 +261,43 @@ export function OrderChat(props: {
                 <p className={`max-w-[320px] rounded-2xl px-3 py-2 text-sm ${turn.rol === "user" ? "bg-[#241c17] text-[#f6f1e7]" : "bg-[#f6f1e7] text-[#1c1612]"}`}>
                   {turn.texto}
                 </p>
-                {turn.candidatos && turn.candidatos.length > 0 && (
+                {!clienteFijado && turn.candidatos && turn.candidatos.length > 0 && (
                   <div className="mt-2 flex flex-col gap-2">
-                    {turn.candidatos.map((person) => (
-                      <button
-                        key={person.id}
-                        type="button"
-                        className="min-h-12 rounded-2xl border border-[#eadfce] bg-white px-3 text-left text-sm"
-                        onClick={() => void send(`Es ${person.apellido || ""}, ${person.nombre}, teléfono ${person.telefono}`)}
-                      >
-                        <span className="font-semibold">{person.apellido}, {person.nombre}</span>
-                        <span className="mt-0.5 block text-xs text-[#5c534c]">
-                          {person.telefono}
-                          {person.ultimoPedido ? ` · último pedido ${person.ultimoPedido}` : ""}
-                        </span>
-                      </button>
-                    ))}
-                    <button type="button" className="min-h-12 rounded-2xl bg-[#f6f1e7] px-3 text-sm font-semibold" onClick={() => void send("Es un cliente nuevo")}>
+                    {turn.candidatos.map((person) => {
+                      const choice = formatCustomerChoice(person)
+                      return (
+                        <button
+                          key={person.id}
+                          type="button"
+                          className="min-h-12 rounded-2xl border border-[#eadfce] bg-white px-3 text-left text-sm"
+                          onClick={() => {
+                            clienteRef.current = {
+                              nuevo: false,
+                              nombre: person.nombre,
+                              apellido: person.apellido || "",
+                              telefono: choice.telefono === "sin teléfono" ? "" : person.telefono,
+                            }
+                            setClienteFijado(true)
+                            void send(choice.frase)
+                          }}
+                        >
+                          <span className="font-semibold">{choice.titulo}</span>
+                          <span className="mt-0.5 block text-xs text-[#5c534c]">
+                            {choice.telefono}
+                            {person.ultimoPedido ? ` · último pedido ${person.ultimoPedido}` : ""}
+                          </span>
+                        </button>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      className="min-h-12 rounded-2xl bg-[#f6f1e7] px-3 text-sm font-semibold"
+                      onClick={() => {
+                        clienteRef.current = { nuevo: true, nombre: "", apellido: "", telefono: "" }
+                        setClienteFijado(true)
+                        void send("Es un cliente nuevo")
+                      }}
+                    >
                       Es un cliente nuevo
                     </button>
                   </div>

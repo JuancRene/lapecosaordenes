@@ -49,6 +49,11 @@ test("empanadas de jamón y queso encuentra Empanadas de JyQ", () => {
   assert.equal(rankProducts("empanadas j y q", [jyq])[0]?.id, 36)
 })
 
+test("emapandas y empandas encuentran la empanada", () => {
+  assert.equal(rankProducts("12 emapandas de jyq", [{ id: 36, nombre: "Empanadas de JyQ", categoria: "Empanadas", precio: 900, tipoPrecio: "unidad" }])[0]?.id, 36)
+  assert.equal(rankProducts("empandas de jamon y queso", [{ id: 36, nombre: "Empanadas de JyQ", categoria: "Empanadas", precio: 900, tipoPrecio: "unidad" }])[0]?.id, 36)
+})
+
 test("napo de pollo encuentra la napolitana, también sin tilde y con typo", () => {
   assert.equal(rankProducts("napo de pollo", carta)[0]?.id, 34)
   assert.equal(rankProducts("napolitana de pollo", carta)[0]?.id, 34)
