@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
-import { ArrowLeft, Edit, Globe, Settings, Package, Search } from "lucide-react"
+import { Edit, Globe, Package, Search } from "lucide-react"
+import { SectionHeader } from "@/components/section-header"
 import { defaultOnlineHours, parseOnlineHours, serviceYear, shiftLabel, type OnlineDay, type ShiftId } from "@/lib/online-hours"
 
 interface SettingsSectionProps {
@@ -184,25 +185,16 @@ export function SettingsSection({ onBack }: SettingsSectionProps) {
   )
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="bg-card border-b border-border p-4">
-        <div className="w-full flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onBack}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div className="flex items-center gap-3">
-            <div className="bg-primary rounded-full p-2">
-              <Settings className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <h1 className="text-xl font-semibold">Configuración del Sistema</h1>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen bg-muted/30">
+      <SectionHeader
+        eyebrow="Administración"
+        title="Configuración"
+        description="Pedidos online y qué productos se pueden pedir."
+        onBack={onBack}
+      />
 
-      {/* Main Content */}
-      <main className="p-6">
-        <div className="max-w-4xl mx-auto space-y-6">
+      <main className="p-4 sm:p-6">
+        <div className="mx-auto grid max-w-[1400px] gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">

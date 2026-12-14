@@ -37,7 +37,9 @@ export function AppHeader({
     onNavigate(view)
   }
   const itemClass = (view: string) =>
-    `h-11 justify-start text-white hover:bg-white/20 lg:justify-center ${currentView === view ? "bg-white/20" : ""}`
+    currentView === view
+      ? "h-11 justify-start rounded-full bg-white px-4 text-red-700 hover:bg-white hover:text-red-700 lg:justify-center"
+      : "h-11 justify-start rounded-full px-4 text-white hover:bg-white/15 lg:justify-center"
 
   const links = () => (
     <>
@@ -78,19 +80,22 @@ export function AppHeader({
   )
 
   return (
-    <header className="relative bg-red-600 text-white shadow-lg">
-      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 p-3 sm:p-4">
-        <div className="flex min-w-0 items-center gap-2">
+    <header className="relative bg-red-600 text-white shadow-md">
+      <div className="flex w-full items-center justify-between gap-4 px-4 py-3 xl:px-6">
+        <div className="flex min-w-0 items-center gap-3">
           {isEditMode && onCancelEdit && (
-            <Button variant="ghost" onClick={onCancelEdit} className="h-11 text-white hover:bg-white/20">
+            <Button variant="ghost" onClick={onCancelEdit} className="h-11 rounded-full text-white hover:bg-white/15">
               <ArrowLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Cancelar</span>
             </Button>
           )}
-          <h1 className="truncate text-lg font-bold sm:text-xl">
-            La Pecosa
-            {isEditMode && editingOrderId ? ` #${editingOrderId.toString().padStart(4, "0")}` : ""}
-          </h1>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75">Mostrador</p>
+            <h1 className="truncate text-2xl font-bold leading-none">
+              La Pecosa
+              {isEditMode && editingOrderId ? ` #${editingOrderId.toString().padStart(4, "0")}` : ""}
+            </h1>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

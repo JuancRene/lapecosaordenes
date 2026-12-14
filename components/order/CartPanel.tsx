@@ -62,7 +62,7 @@ export function CartPanel(props: {
   const shell =
     variant === "sheet"
       ? "flex h-full min-h-0 w-full flex-col bg-gray-900 text-white"
-      : "hidden h-full min-h-0 w-[400px] flex-col border-l border-gray-800/50 bg-gradient-to-b from-gray-900 via-gray-900 to-black shadow-2xl lg:flex"
+      : "hidden h-full min-h-0 w-[420px] flex-col border-l border-gray-800/50 bg-gradient-to-b from-gray-900 via-gray-900 to-black shadow-2xl lg:flex xl:w-[460px]"
 
   return (
     <div className={shell}>

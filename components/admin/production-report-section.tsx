@@ -22,6 +22,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { formatAddress } from "@/lib/utils"
+import { cordobaToday, shopCalendarDay } from "@/lib/stats-format"
 import { Calendar as DayCalendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
@@ -435,12 +436,31 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   }
 
   const printHTML = (content: string) => {
-
-    const printWindow = window.open("", "_blank", "width=800,height=600")
-
-    if (printWindow) {
-      printWindow.document.open()
-      printWindow.document.write(`
+    const iframe = document.createElement("iframe")
+    iframe.setAttribute("aria-hidden", "true")
+    iframe.style.position = "fixed"
+    iframe.style.right = "0"
+    iframe.style.bottom = "0"
+    iframe.style.width = "0"
+    iframe.style.height = "0"
+    iframe.style.border = "0"
+    document.body.appendChild(iframe)
+    const doc = iframe.contentDocument
+    const frameWindow = iframe.contentWindow
+    if (!doc || !frameWindow) {
+      iframe.remove()
+      toast({
+        title: "Error",
+        description: "No se pudo preparar la impresión.",
+        variant: "destructive",
+      })
+      return
+    }
+    const trimmed = content.trim()
+    const documentHtml =
+      trimmed.startsWith("<!DOCTYPE") || trimmed.startsWith("<html")
+        ? content
+        : `
         <html>
           <head>
             <title>Reporte</title>
@@ -451,54 +471,18 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
             ${content}
           </body>
         </html>
-      `)
-      printWindow.document.close()
-
-      // Esperar a que el contenido se cargue completamente
-      printWindow.onload = () => {
-
-        const images = printWindow.document.getElementsByTagName("img")
-        const imagePromises = Array.from(images).map((img) => {
-          if (img.complete) return Promise.resolve()
-          return new Promise((resolve) => {
-            img.onload = resolve
-            img.onerror = resolve
-          })
-        })
-
-        Promise.all(imagePromises).then(() => {
-
-          // Esperar a que el layout esté completamente calculado
-          setTimeout(() => {
-
-            printWindow.focus()
-
-            setTimeout(() => {
-              printWindow.print()
-
-              // Cerrar la ventana después de un delay
-              setTimeout(() => {
-
-                printWindow.close()
-              }, 500)
-            }, 1000)
-          }, 1000)
-        })
-      }
-    } else {
-      console.error("Failed to open print window - popup blocker?")
-      toast({
-        title: "Error",
-        description: "No se pudo abrir la ventana de impresión. Verifica que los popups estén permitidos.",
-        variant: "destructive",
-      })
-    }
+      `
+    doc.open()
+    doc.write(documentHtml)
+    doc.close()
+    frameWindow.focus()
+    frameWindow.print()
+    window.setTimeout(() => iframe.remove(), 1500)
   }
   // </CHANGE>
 
   useEffect(() => {
-    const today = new Date()
-    const dateString = today.toISOString().split("T")[0]
+    const dateString = cordobaToday()
     setSelectedDate(dateString)
     fetchProductionData(dateString)
     fetchOrdersData(dateString)
@@ -1011,10 +995,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
   const filteredOrders = useMemo(() => {
     return ordersData.filter((order) => {
-      const orderDate = new Date(order.fecha_retiro || order.fecha_envio)
-
-      // Extract just the date part in format YYYY-MM-DD from the order's date
-      const orderDateString = orderDate.toISOString().split("T")[0]
+      const orderDateString = shopCalendarDay(order.fecha_retiro || order.fecha_envio || "")
 
       // Compare with selectedDate which is already in YYYY-MM-DD format
       const dateMatch = orderDateString === selectedDate
@@ -2112,12 +2093,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     }
 
     const html = generateSummaryReportHTML(filteredData)
-    const printWindow = window.open("", "_blank")
-    if (printWindow) {
-      printWindow.document.write(html)
-      printWindow.document.close()
-      printWindow.print()
-    }
+    printHTML(html)
 
     setShowSummarySelectionDialog(false)
   }
@@ -2243,16 +2219,17 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   }, [summaryData])
 
   return (
-    <div className="flex flex-col h-screen bg-background">
-      <header className="bg-card border-b border-border p-4">
-        <div className="w-full flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onBack}>
-            <ArrowLeft className="h-5 w-5" />
+    <div className="flex h-dvh flex-col bg-muted/30">
+      <header className="border-b bg-card">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-4">
+          <Button variant="outline" className="h-11" onClick={onBack}>
+            <ArrowLeft className="h-4 w-4" />
+            Volver
           </Button>
-          <div className="rounded-full p-2 bg-primary">
-            <BarChart3 className="h-5 w-5 text-secondary-foreground" />
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Qué preparar</p>
+            <h1 className="text-2xl font-bold tracking-tight">Producción</h1>
           </div>
-          <h1 className="text-xl font-semibold">Reporte de Producción</h1>
           <div className="ml-auto">
             <Button
               variant="outline"
@@ -2356,24 +2333,30 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
         <Card>
           <CardContent className="pt-6">
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="grid w-full grid-cols-4 mb-6">
-                <TabsTrigger value="products" className="gap-2">
+              <TabsList className="mb-3 grid h-auto w-full grid-cols-2 gap-1 bg-muted p-1 sm:grid-cols-4">
+                <TabsTrigger value="products" className="min-h-11 gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white">
                   <Package className="h-4 w-4" />
                   Total
                 </TabsTrigger>
-                <TabsTrigger value="detailed" className="gap-2">
+                <TabsTrigger value="detailed" className="min-h-11 gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white">
                   <BarChart3 className="h-4 w-4" />
-                  Producción Detallada
+                  Detalle
                 </TabsTrigger>
-                <TabsTrigger value="clients" className="gap-2">
+                <TabsTrigger value="clients" className="min-h-11 gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white">
                   <Users className="h-4 w-4" />
-                  Por Clientes
+                  Clientes
                 </TabsTrigger>
-                <TabsTrigger value="summary" className="gap-2">
+                <TabsTrigger value="summary" className="min-h-11 gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white">
                   <FileText className="h-4 w-4" />
                   Resumen
                 </TabsTrigger>
               </TabsList>
+              <p className="mb-4 text-sm text-muted-foreground">
+                {activeTab === "products" && "Totales del día, para ver de un vistazo qué hay que hacer."}
+                {activeTab === "detailed" && "Cada producto, con la cantidad del turno que elijas."}
+                {activeTab === "clients" && "Los mismos pedidos, agrupados por cliente."}
+                {activeTab === "summary" && "Varios días juntos, para imprimir el resumen de cocina."}
+              </p>
               {/* </CHANGE> */}
 
               <TabsContent value="products" className="space-y-6">

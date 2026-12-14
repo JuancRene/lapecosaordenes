@@ -118,9 +118,10 @@ export function CustomerForm(props: {
   } = props
 
   return (
-              <Card className="w-full max-w-5xl mx-auto">
+              <Card className="mx-auto w-full max-w-6xl border bg-card shadow-sm">
                 <CardHeader>
-                  <CardTitle>Datos del Cliente</CardTitle>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Nuevo pedido</p>
+                  <CardTitle className="text-3xl tracking-tight">Datos del cliente</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_180px] md:items-start">

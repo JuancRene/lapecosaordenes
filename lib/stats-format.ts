@@ -26,6 +26,18 @@ export function cordobaToday(now = new Date()): string {
   }).format(now)
 }
 
+/** Calendar day in Córdoba. A timestamp without zone is already wall-clock time from the shop. */
+export function shopCalendarDay(value: string | Date): string {
+  if (value instanceof Date) return cordobaToday(value)
+  const trimmed = value.trim()
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed)
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(trimmed)
+  if (match && !hasZone) return match[1]
+  const date = new Date(trimmed)
+  if (Number.isNaN(date.getTime())) return match?.[1] ?? ""
+  return cordobaToday(date)
+}
+
 export function isIsoDate(value: string): boolean {
   if (!ISO_DATE.test(value)) return false
   const [year, month, day] = value.split("-").map(Number)

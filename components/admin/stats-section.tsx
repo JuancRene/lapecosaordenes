@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { ArrowLeft, Download, Search, TrendingUp } from "lucide-react"
+import { ArrowLeft, Download, Search } from "lucide-react"
 import { HoursChart, ProductRevenueChart, SalesByDayChart } from "@/components/admin/stats-charts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -212,25 +212,22 @@ export function StatsSection({ onBack }: { onBack: () => void }) {
   const retiroPct = tipoTotal > 0 ? Math.round(((retiro?.pedidos ?? 0) / tipoTotal) * 100) : 0
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card p-4">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onBack} aria-label="Volver">
-            <ArrowLeft className="h-5 w-5" />
+    <div className="min-h-screen bg-muted/30">
+      <header className="border-b bg-card">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-5 sm:px-6">
+          <Button variant="outline" className="h-11" onClick={onBack}>
+            <ArrowLeft className="h-4 w-4" />
+            Volver
           </Button>
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-primary p-2">
-              <TrendingUp className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold">Estadísticas</h1>
-              <p className="text-sm text-muted-foreground">Ventas, turnos e historial</p>
-            </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Resúmenes</p>
+            <h1 className="text-3xl font-bold tracking-tight">Estadísticas</h1>
+            <p className="text-sm text-muted-foreground">Ventas, turnos e historial, en hora de Córdoba.</p>
           </div>
         </div>
       </header>
 
-      <main className="space-y-4 p-4 sm:p-6">
+      <main className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
         <Card>
           <CardContent className="grid gap-3 pt-6 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1">
@@ -315,7 +312,10 @@ export function StatsSection({ onBack }: { onBack: () => void }) {
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {report.resumen.pedidos === 0 ? (
-                      <p className="text-sm text-muted-foreground">No hay pedidos en este período.</p>
+                      <div className="rounded-xl border border-dashed bg-muted/40 px-6 py-10 text-center">
+                        <p className="text-base font-medium text-foreground">No hay pedidos en este período.</p>
+                        <p className="mt-1 text-sm text-muted-foreground">Probá otro rango o el turno de la tarde.</p>
+                      </div>
                     ) : (
                       <SalesByDayChart days={report.porDia} />
                     )}
@@ -655,12 +655,12 @@ export function StatsSection({ onBack }: { onBack: () => void }) {
 
 function Kpi({ title, value }: { title: string; value: string }) {
   return (
-    <Card>
+    <Card className="border-primary/15 shadow-sm">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <p className="text-2xl font-semibold">{value}</p>
+        <p className="text-3xl font-bold tracking-tight text-primary">{value}</p>
       </CardContent>
     </Card>
   )

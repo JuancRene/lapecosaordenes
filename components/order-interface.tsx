@@ -175,9 +175,9 @@ export default function OrderInterface({
         onLogout={onLogout}
         onBarcodeScanner={openScanner}
       />
-      <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-hidden bg-muted/30">
         <div className="flex h-full min-h-0">
-          <div className={`min-h-0 flex-1 overflow-y-auto p-4 ${order.showCustomerForm ? "" : "pb-28 lg:pb-6"} lg:p-6`}>
+          <div className={`min-h-0 flex-1 overflow-y-auto p-4 ${order.showCustomerForm ? "" : "pb-28 lg:pb-6"} lg:p-6 xl:p-8`}>
             {order.showCustomerForm ? (
               <CustomerForm
                 customer={order.customer}

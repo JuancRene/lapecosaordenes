@@ -8,7 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { ArrowLeft, Users, Plus, Edit, Trash2 } from "lucide-react"
+import { Users, Plus, Edit, Trash2 } from "lucide-react"
+import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/hooks/use-toast"
 import { isValidPin, PIN_LENGTH } from "@/lib/pin"
 
@@ -174,22 +175,15 @@ export function EmployeesSection({ onBack }: EmployeesSectionProps) {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-card border-b border-border p-4">
-        <div className="w-full flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onBack}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div className="flex items-center gap-3">
-            <div className="bg-primary rounded-full p-2">
-              <Users className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <h1 className="text-xl font-semibold">Gestión de Empleados</h1>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen bg-muted/30">
+      <SectionHeader
+        eyebrow="Administración"
+        title="Empleados"
+        description="Quién entra al mostrador y con qué PIN."
+        onBack={onBack}
+      />
 
-      <main className="p-6 space-y-6">
+      <main className="mx-auto w-full max-w-[1400px] space-y-6 p-4 sm:p-6">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -235,7 +229,7 @@ export function EmployeesSection({ onBack }: EmployeesSectionProps) {
                   </select>
                 </div>
               </div>
-              <Button type="submit">Crear Empleado</Button>
+              <Button type="submit" className="h-11">Crear empleado</Button>
             </form>
           </CardContent>
         </Card>
@@ -247,31 +241,39 @@ export function EmployeesSection({ onBack }: EmployeesSectionProps) {
           <CardContent>
             {loading ? (
               <p>Cargando empleados...</p>
-            ) : (
-              <table className="w-full">
+            ) : employees.length === 0 ? (
+                <div className="rounded-xl border border-dashed px-6 py-12 text-center">
+                  <Users className="mx-auto mb-3 h-10 w-10 text-primary/40" />
+                  <p className="font-medium">Todavía no hay empleados</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Cargá el primero con el formulario de arriba.</p>
+                </div>
+              ) : (
+              <table className="w-full text-sm">
                 <thead>
                   <tr>
-                    <th className="text-left">Nombre</th>
-                    <th className="text-left">PIN</th>
-                    <th className="text-left">Rol</th>
-                    <th className="text-left">Acciones</th>
+                    <th className="border-b px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Nombre</th>
+                    <th className="border-b px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">PIN</th>
+                    <th className="border-b px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Rol</th>
+                    <th className="border-b px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {employees.map((employee) => (
                     <tr key={employee.id}>
-                      <td>{employee.nombre}</td>
-                      <td>****</td>
-                      <td className="capitalize">
+                      <td className="border-b px-3 py-3 text-base font-medium">{employee.nombre}</td>
+                      <td className="border-b px-3 py-3">****</td>
+                      <td className="border-b px-3 py-3 capitalize">
                         {employee.rol ? employee.rol.replace("_", " ") : "Tomador de Pedidos"}
                       </td>
-                      <td>
+                      <td className="border-b px-3 py-3">
                         <div className="flex gap-2">
-                          <Button variant="outline" size="sm" onClick={() => openEditDialog(employee)}>
+                          <Button variant="outline" className="h-11" onClick={() => openEditDialog(employee)}>
                             <Edit className="h-4 w-4" />
+                            Editar
                           </Button>
-                          <Button variant="outline" size="sm" onClick={() => handleDelete(employee.id)}>
+                          <Button variant="outline" className="h-11 text-red-700" onClick={() => handleDelete(employee.id)}>
                             <Trash2 className="h-4 w-4" />
+                            Borrar
                           </Button>
                         </div>
                       </td>
