@@ -23,10 +23,10 @@ export async function GET(request: NextRequest) {
           pr.tipo_precio,
           dp.observaciones,
           pr.id_producto,
-          dp.unidad_venta,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
           SUM(dp.cantidad) as total_cantidad,
-          SUM(CASE WHEN dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
-          dp.unidad_venta as unidad
+          SUM(CASE WHEN NOT COALESCE(dp.vendido_por_unidad, false) AND dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
           AND dp.id_producto != 999
           AND EXTRACT(HOUR FROM p.fecha_retiro) >= 5 
           AND EXTRACT(HOUR FROM p.fecha_retiro) < 14
-        GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta
+        GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
       `
     } else if (shift === "afternoon") {
@@ -47,10 +47,10 @@ export async function GET(request: NextRequest) {
           pr.tipo_precio,
           dp.observaciones,
           pr.id_producto,
-          dp.unidad_venta,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
           SUM(dp.cantidad) as total_cantidad,
-          SUM(CASE WHEN dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
-          dp.unidad_venta as unidad
+          SUM(CASE WHEN NOT COALESCE(dp.vendido_por_unidad, false) AND dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
           AND dp.id_producto != 999
           AND EXTRACT(HOUR FROM p.fecha_retiro) >= 17 
           AND EXTRACT(HOUR FROM p.fecha_retiro) < 22
-        GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta
+        GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
       `
     } else {
@@ -72,10 +72,10 @@ export async function GET(request: NextRequest) {
           pr.tipo_precio,
           dp.observaciones,
           pr.id_producto,
-          dp.unidad_venta,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
           SUM(dp.cantidad) as total_cantidad,
-          SUM(CASE WHEN dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
-          dp.unidad_venta as unidad
+          SUM(CASE WHEN NOT COALESCE(dp.vendido_por_unidad, false) AND dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
@@ -83,7 +83,7 @@ export async function GET(request: NextRequest) {
           AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
           AND pr.activo = true
           AND dp.id_producto != 999
-        GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta
+        GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
       `
     }

@@ -877,6 +877,7 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
               'observaciones', dp.observaciones,
               'id_producto', dp.id_producto,
               'unidad_venta', dp.unidad_venta,
+              'vendido_por_unidad', dp.vendido_por_unidad,
               'peso_real', dp.peso_real,
               'categoria', pr.categoria
             ) ORDER BY dp.fecha_creacion
