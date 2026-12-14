@@ -401,7 +401,7 @@ export function useCart(input: {
   const handleCustomerSubmit = () => {
     const errors: ValidationErrors = {}
 
-    if (!sellerNumber.trim()) {
+    if (!/^\d{1,2}$/.test(sellerNumber.trim())) {
       errors.sellerNumber = "Número de vendedor requerido"
     }
 

@@ -126,8 +126,6 @@ export default function OrderInterface({
           currentView={currentView}
           onNavigate={navigate}
           onLogout={onLogout}
-          sellerNumber={sellerNumber}
-          onSellerNumberChange={handleSellerNumberChange}
           accessory={chat}
         >
           <ProductsViewPanel
@@ -149,8 +147,6 @@ export default function OrderInterface({
           currentView={currentView}
           onNavigate={navigate}
           onLogout={onLogout}
-          sellerNumber={sellerNumber}
-          onSellerNumberChange={handleSellerNumberChange}
           accessory={chat}
         >
           <div className="h-full overflow-y-auto">
@@ -170,8 +166,6 @@ export default function OrderInterface({
           currentView={currentView}
           onNavigate={navigate}
           onLogout={onLogout}
-          sellerNumber={sellerNumber}
-          onSellerNumberChange={handleSellerNumberChange}
           accessory={chat}
         >
           <div className="h-full overflow-y-auto">
@@ -189,11 +183,9 @@ export default function OrderInterface({
       currentView={currentView}
       onNavigate={navigate}
       onLogout={onLogout}
-      sellerNumber={sellerNumber}
-      onSellerNumberChange={handleSellerNumberChange}
     >
       <div className="flex h-full min-h-0">
-        <div className={`${order.showCustomerForm ? "flex" : "hidden"} min-h-0 w-full flex-col overflow-y-auto border-[#eadfce] bg-[#fffaf3] p-4 lg:flex lg:w-[360px] lg:shrink-0 lg:border-r lg:p-5`}>
+        <div className={`${order.showCustomerForm ? "flex" : "hidden"} min-h-0 w-full flex-col overflow-y-auto border-[#eadfce] bg-[#fffaf3] px-3 py-1.5 lg:flex lg:w-[340px] lg:shrink-0 lg:border-r`}>
           <CustomerForm
             panel
             customer={order.customer}
