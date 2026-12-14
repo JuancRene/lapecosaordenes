@@ -347,8 +347,11 @@ function DraftCard(props: {
       <ul className="mt-3 space-y-1 text-sm">
         {draft.items.map((item) => (
           <li key={`${item.productId}-${item.unidad}`} className="flex justify-between gap-3">
-            <span>{item.cantidad} {item.unidad === "kg" ? "kg" : item.unidad === "porcion" ? "porción" : "u"} {item.nombre}</span>
-            <span>${formatPrice(item.subtotal)}</span>
+            <span>
+              {item.cantidad} {item.unidad === "kg" ? "kg" : item.unidad === "porcion" ? "porción" : "u"} {item.nombre}
+              {item.nota ? <span className="mt-0.5 block text-xs text-[#5c534c]">{item.nota}</span> : null}
+            </span>
+            <span>${item.subtotal ? formatPrice(item.subtotal) : "al pesar"}</span>
           </li>
         ))}
       </ul>

@@ -1,13 +1,46 @@
 import { getDatabase } from "@/lib/database"
 import { rowsOf } from "@/lib/db-errors"
 import { DIMINUTIVES, fold, phoneDigits, rankCustomers, type CustomerQuery, type MatchCustomer } from "@/lib/customer-match"
+import { rankProducts } from "@/lib/product-match"
 import type { CatalogProduct } from "@/lib/order-draft"
 
 type ProductRow = {
   id_produto: number
   nome: string
+  categoria?: string | null
   precio_unitario: number | string
   tipo_precio: string
+  permite_venta_por_unidad?: boolean | null
+}
+
+function toCatalog(row: ProductRow): CatalogProduct {
+  return {
+    id: Number(row.id_produto),
+    nombre: row.nome,
+    categoria: row.categoria || "",
+    precio: Number(row.precio_unitario) || 0,
+    tipoPrecio: row.tipo_precio,
+    permiteUnidad: Boolean(row.permite_venta_por_unidad),
+  }
+}
+
+const productSelect = `
+  id_producto as id_produto,
+  nombre as nome,
+  COALESCE(categoria, '') as categoria,
+  precio_unitario,
+  tipo_precio,
+  COALESCE(permite_venta_por_unidad, false) as permite_venta_por_unidad
+`
+
+export async function loadActiveCatalog(): Promise<CatalogProduct[]> {
+  const db = getDatabase()
+  return rowsOf<ProductRow>(await db`
+    SELECT ${db.unsafe(productSelect)}
+    FROM productos
+    WHERE activo = true
+    ORDER BY nombre
+  `).map(toCatalog)
 }
 
 type CustomerRow = MatchCustomer & { ultimo_pedido?: string | null }
@@ -21,23 +54,14 @@ const customerSelect = `
   ) AS ultimo_pedido
 `
 
-export async function searchCatalog(query: string): Promise<CatalogProduct[]> {
-  const db = getDatabase()
-  const needle = `%${query.trim()}%`
-  const rows = rowsOf<ProductRow>(await db`
-    SELECT id_producto as id_produto, nombre as nome, precio_unitario, tipo_precio
-    FROM productos
-    WHERE activo = true
-      AND (nombre ILIKE ${needle} OR categoria ILIKE ${needle})
-    ORDER BY nombre
-    LIMIT 8
-  `)
-  return rows.map((row) => ({
-    id: Number(row.id_produto),
-    nombre: row.nome,
-    precio: Number(row.precio_unitario) || 0,
-    tipoPrecio: row.tipo_precio,
-  }))
+export async function searchCatalog(query: string) {
+  const candidatos = rankProducts(query, await loadActiveCatalog()).slice(0, 8)
+  return {
+    candidatos,
+    aviso: candidatos.length
+      ? "Hay coincidencias. Si hay más de una razonable, preguntá cuál es mostrando el nombre. No digas que no está en la carta."
+      : "No hay nada parecido en la carta.",
+  }
 }
 
 export async function findCustomers(query: CustomerQuery) {
@@ -91,16 +115,6 @@ export async function findCustomers(query: CustomerQuery) {
 export async function catalogByIds(ids: number[]): Promise<CatalogProduct[]> {
   const unique = [...new Set(ids.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))]
   if (!unique.length) return []
-  const db = getDatabase()
-  const rows = rowsOf<ProductRow>(await db`
-    SELECT id_producto as id_produto, nombre as nome, precio_unitario, tipo_precio
-    FROM productos
-    WHERE activo = true
-  `).filter((row) => unique.includes(Number(row.id_produto)))
-  return rows.map((row) => ({
-    id: Number(row.id_produto),
-    nombre: row.nome,
-    precio: Number(row.precio_unitario) || 0,
-    tipoPrecio: row.tipo_precio,
-  }))
+  const rows = (await loadActiveCatalog()).filter((row) => unique.includes(row.id))
+  return rows
 }

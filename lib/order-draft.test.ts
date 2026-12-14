@@ -74,6 +74,22 @@ test("un corte por kilo sin unidad pregunta antes de guardar", () => {
   assert.match(draft.preguntas.join(" "), /kilo/)
 })
 
+test("dos napolitanas de un kilo que también se vende por unidad quedan por unidad", () => {
+  const draft = buildOrderDraft(
+    {
+      customer: cliente,
+      items: [{ productId: 34, cantidad: 2 }],
+      tipoEntrega: "retiro",
+      fecha: "2026-12-31T17:30",
+    },
+    [{ id: 34, nombre: "Napolitana de Pollo", precio: 24000, tipoPrecio: "kilo", permiteUnidad: true }],
+  )
+  assert.equal(draft.items[0].unidad, "unidad")
+  assert.equal(draft.items[0].subtotal, 0)
+  assert.match(draft.items[0].nota || "", /unidad/)
+  assert.equal(draft.listo, true)
+})
+
 test("el número de vendedor es el mismo que pide el mostrador", () => {
   assert.equal(vendorNumberOk("7"), true)
   assert.equal(vendorNumberOk("12"), true)

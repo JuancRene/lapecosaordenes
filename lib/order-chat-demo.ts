@@ -1,13 +1,28 @@
-import { demoCustomers, demoProducts } from "@/lib/demo/data"
-import { rankCustomers, type MatchCustomer } from "@/lib/customer-match"
-import { buildOrderDraft, resolvePickup, type CatalogProduct, type DraftCustomer, type OrderDraft } from "@/lib/order-draft"
+import { demoCustomers, demoProducts } from "./demo/data"
+import { rankCustomers, type MatchCustomer } from "./customer-match"
+import { rankProducts } from "./product-match"
+import { buildOrderDraft, resolvePickup, type CatalogProduct, type DraftCustomer, type OrderDraft } from "./order-draft"
 
 const catalog: CatalogProduct[] = demoProducts.map((item) => ({
   id: item.id_produto,
   nombre: item.nome,
+  categoria: item.categoria,
   precio: item.precio,
   tipoPrecio: item.tipo_precio,
+  permiteUnidad: item.permite_venta_por_unidad,
 }))
+
+const CANTIDADES: Record<string, number> = {
+  un: 1,
+  una: 1,
+  dos: 2,
+  tres: 3,
+  cuatro: 4,
+  cinco: 5,
+  seis: 6,
+  media: 0.5,
+  medio: 0.5,
+}
 
 const people: MatchCustomer[] = demoCustomers.map((item) => ({
   id: item.id,
@@ -17,15 +32,10 @@ const people: MatchCustomer[] = demoCustomers.map((item) => ({
   ultimoPedido: "2026-12-10",
 }))
 
-function productId(text: string): number | null {
-  const value = text.toLowerCase()
-  if (value.includes("cortad")) return 13
-  if (value.includes("pollo")) return 12
-  if (value.includes("papa")) return 41
-  if (value.includes("vac")) return 21
-  if (value.includes("empan")) return 31
-  if (value.includes("flan")) return 61
-  return null
+function readAmount(raw: string): number | null {
+  const number = Number(String(raw).replace(",", "."))
+  if (Number.isFinite(number) && number > 0) return number
+  return CANTIDADES[raw.toLowerCase()] || null
 }
 
 export function demoChatReply(texto: string) {
@@ -38,15 +48,22 @@ export function demoChatReply(texto: string) {
   const ranked = rankCustomers({ nombre, apellido, telefono: phone }, people)
 
   const items: { productId: number; cantidad: number; unidad?: string }[] = []
-  const pattern = /(\d+(?:[.,]\d+)?)\s+([^,.\n]+?)(?=\s+y\s+|,| retira| env[ií]a|$)/gi
+  const dudas: string[] = []
+  const pattern = /(\d+(?:[.,]\d+)?|un|una|dos|tres|cuatro|cinco|seis|medio|media)\s+([^,.\n]+?)(?=\s+y\s+|,| retira| env[ií]a| para|$)/gi
   for (const match of texto.matchAll(pattern)) {
-    const id = productId(match[2] || "")
-    if (!id) continue
-    const product = catalog.find((item) => item.id === id)
+    const cantidad = readAmount(match[1] || "")
+    const hits = rankProducts(match[2] || "", catalog).filter((item) => item.score >= 50)
+    if (!cantidad || !hits.length) continue
+    const segundo = hits[1]
+    if (segundo && segundo.score >= 60 && hits[0].score - segundo.score < 40) {
+      dudas.push(`${match[2]?.trim()}: ${hits.slice(0, 4).map((item) => item.nombre).join(", ")}`)
+      continue
+    }
+    const product = hits[0]
     items.push({
-      productId: id,
-      cantidad: Number(String(match[1]).replace(",", ".")),
-      unidad: product?.tipoPrecio === "kilo" ? undefined : product?.tipoPrecio === "porcion" ? "porcion" : "unidad",
+      productId: product.id,
+      cantidad,
+      unidad: product.permiteUnidad ? "unidad" : product.tipoPrecio === "porcion" ? "porcion" : product.tipoPrecio === "kilo" ? undefined : "unidad",
     })
   }
 
@@ -54,6 +71,14 @@ export function demoChatReply(texto: string) {
   const turno = /tarde/i.test(texto) ? "tarde" : /mañana|manana/i.test(texto) ? "mañana" : ""
   const pickup = day ? resolvePickup({ dia: day, turno }, 2026) : { ok: false, mensaje: "" }
   const envio = /env[ií]a|domicilio/i.test(texto)
+
+  if (dudas.length) {
+    return {
+      texto: `Hay más de uno que puede ser. ${dudas.join(". ")}. ¿Cuál va?`,
+      borrador: null as OrderDraft | null,
+      candidatos: ranked.candidatos,
+    }
+  }
 
   if (!ranked.auto && ranked.candidatos.length > 1 && !/cliente nuevo/i.test(texto)) {
     return {
