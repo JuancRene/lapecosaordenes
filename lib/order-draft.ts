@@ -5,6 +5,8 @@ export type CatalogProduct = {
   nombre: string
   precio: number
   tipoPrecio: string
+  categoria?: string
+  permiteUnidad?: boolean
 }
 
 export type DraftCustomer = {
@@ -24,6 +26,7 @@ export type DraftItem = {
   precioUnitario: number
   subtotal: number
   tipoPrecio: string
+  nota?: string
 }
 
 export type OrderDraft = {
@@ -112,15 +115,19 @@ export function buildOrderDraft(request: DraftRequest, catalog: CatalogProduct[]
     }
     const unidadPedida = (line.unidad || "").toLowerCase()
     let unidad = "unidad"
+    let nota = ""
     if (needsWeight(product.tipoPrecio)) {
       if (unidadPedida === "kg" || unidadPedida === "kilo") unidad = "kg"
-      else if (unidadPedida === "unidad" || product.tipoPrecio === "unidad") unidad = "unidad"
-      else {
-        preguntas.push(`${product.nombre} se vende por kilo. ¿Cuántos kilos, o lo querés por unidad?`)
+      else if (unidadPedida === "unidad" || unidadPedida === "u" || product.permiteUnidad) {
+        unidad = "unidad"
+        nota = "Lo anoté por unidad, no por kilo. El precio se define al pesar."
+      } else {
+        preguntas.push(`${product.nombre} se vende por kilo. ¿Cuántos kilos?`)
         unidad = "kg"
+        nota = "Falta confirmar si va por kilo."
       }
     } else if (product.tipoPrecio === "porcion") unidad = "porcion"
-    const subtotal = Math.round(cantidad * product.precio)
+    const subtotal = unidad === "unidad" && needsWeight(product.tipoPrecio) ? 0 : Math.round(cantidad * product.precio)
     items.push({
       productId: product.id,
       nombre: product.nombre,
@@ -129,6 +136,7 @@ export function buildOrderDraft(request: DraftRequest, catalog: CatalogProduct[]
       precioUnitario: product.precio,
       subtotal,
       tipoPrecio: product.tipoPrecio,
+      nota: nota || undefined,
     })
   }
 

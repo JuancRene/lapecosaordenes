@@ -12,7 +12,8 @@ import {
   ORDER_CHAT_MODEL,
 } from "@/lib/order-chat-config"
 import { allowChatHit } from "@/lib/order-chat-limit"
-import { catalogByIds, findCustomers, searchCatalog } from "@/lib/order-chat-lookup"
+import { catalogByIds, findCustomers, loadActiveCatalog, searchCatalog } from "@/lib/order-chat-lookup"
+import { compactCatalog } from "@/lib/product-match"
 import { buildOrderDraft, resolvePickup, type DraftCustomer, type OrderDraft } from "@/lib/order-draft"
 
 export const dynamic = "force-dynamic"
@@ -65,22 +66,25 @@ export async function POST(request: Request) {
   } = { candidatos: [], borrador: null }
 
   try {
+    const carta = compactCatalog(await loadActiveCatalog())
     const result = await generateText({
       model: ORDER_CHAT_MODEL,
       stopWhen: stepCountIs(6),
       system: `Sos quien carga pedidos en La Pecosa, una rotisería de Córdoba. Hablás en español de Argentina, corto, como un WhatsApp.
-No inventes productos ni precios: usá buscar_productos.
+No inventes productos ni precios. La búsqueda es difusa: plurales, tildes y algún typo cuentan. Si hay candidatos, nunca digas que no está. Si hay más de uno razonable, preguntá mostrando los nombres.
+Si dicen una cantidad de algo que se vende "kg o unidad", tomalo por unidad. Si solo se vende por kg, preguntá cuántos kilos.
 Para la persona, usá buscar_clientes. Si no viene auto, no elijas: preguntá cuál de los candidatos es, o si es nuevo.
 Para el día, usá turno_valido. Solo el 23, 24, 30 y 31 de diciembre, mañana o tarde.
 Cuando estén el cliente, los productos con cantidad, retiro o envío y la fecha, llamá proponer_borrador.
-Si falta algo, hacé una sola pregunta.`,
+Si falta algo, hacé una sola pregunta.
+${carta ? `Carta (id | nombre | categoría | venta | precio):\n${carta}` : "La carta es grande: usá buscar_productos antes de decir que algo no está."}`,
       messages: mensajes.map((item) => ({
         role: item.rol === "assistant" ? "assistant" as const : "user" as const,
         content: String(item.texto || ""),
       })),
       tools: {
         buscar_productos: tool({
-          description: "Busca productos activos de la carta por nombre o categoría.",
+          description: "Busca productos activos por nombre o categoría, aunque esté en plural, sin tilde o con un typo. Si vuelve más de uno, preguntá. No digas que no está si hay candidatos.",
           inputSchema: z.object({ consulta: z.string().min(2).max(80) }),
           execute: async ({ consulta }) => searchCatalog(consulta),
         }),
