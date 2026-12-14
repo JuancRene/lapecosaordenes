@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import { useToast } from "@/hooks/use-toast"
+import { formatPrice } from "@/lib/utils"
 import { AppHeader } from "./app-header"
 import { ProductDialog } from "@/components/ui/product-dialog"
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { OrderSuccessDialog } from "@/components/order-success-dialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CartPanel } from "@/components/order/CartPanel"
@@ -46,6 +48,7 @@ export default function OrderInterface({
   const [sellerNumber, setSellerNumber] = useState("")
   const [currentView, setCurrentView] = useState<OrderView>("home")
   const [isScannerModalOpen, setIsScannerModalOpen] = useState(false)
+  const [cartOpen, setCartOpen] = useState(false)
   const clearSearchRef = useRef<() => void>(() => {})
 
   const products = useProducts(toast)
@@ -61,6 +64,10 @@ export default function OrderInterface({
   })
   const search = useCustomerSearch(order.setCustomer)
   clearSearchRef.current = search.clearSearch
+
+  useEffect(() => {
+    if (order.showSuccessDialog) setCartOpen(false)
+  }, [order.showSuccessDialog])
 
   useEffect(() => {
     setSellerNumber(sessionStorage.getItem("seller_number") || "")
@@ -101,7 +108,7 @@ export default function OrderInterface({
   if (currentView === "products") {
     return (
       <>
-        <div className="flex flex-col h-screen bg-background">
+        <div className="flex h-dvh flex-col bg-background">
           <AppHeader
             employee={employee}
             currentView={currentView}
@@ -124,7 +131,7 @@ export default function OrderInterface({
   if (currentView === "admin") {
     return (
       <>
-        <div className="flex flex-col h-screen bg-background">
+        <div className="flex h-dvh flex-col bg-background">
           <AppHeader
             employee={employee}
             currentView={currentView}
@@ -143,7 +150,7 @@ export default function OrderInterface({
   if (currentView === "orders") {
     return (
       <>
-        <div className="flex flex-col h-screen bg-background">
+        <div className="flex h-dvh flex-col bg-background">
           <AppHeader
             employee={employee}
             currentView={currentView}
@@ -160,7 +167,7 @@ export default function OrderInterface({
   }
 
   return (
-    <div className="flex flex-col h-screen bg-background">
+    <div className="flex h-dvh flex-col bg-background">
       <AppHeader
         employee={employee}
         currentView={currentView}
@@ -168,9 +175,9 @@ export default function OrderInterface({
         onLogout={onLogout}
         onBarcodeScanner={openScanner}
       />
-      <div className="flex-1 overflow-hidden">
-        <div className="flex h-full">
-          <div className="flex-1 p-6 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="flex h-full min-h-0">
+          <div className={`min-h-0 flex-1 overflow-y-auto p-4 ${order.showCustomerForm ? "" : "pb-28 lg:pb-6"} lg:p-6`}>
             {order.showCustomerForm ? (
               <CustomerForm
                 customer={order.customer}
@@ -199,6 +206,7 @@ export default function OrderInterface({
                 filteredProducts={products.filteredProducts}
                 addToCart={order.addToCart}
                 setShowCustomerForm={order.setShowCustomerForm}
+                customer={order.customer}
               />
             )}
           </div>
@@ -207,6 +215,7 @@ export default function OrderInterface({
               cart={order.cart}
               editCartItem={order.editCartItem}
               removeFromCart={order.removeFromCart}
+              changeCartQuantity={order.changeCartQuantity}
               getCartTotal={order.getCartTotal}
               handleGoHome={order.handleGoHome}
               handleSaveOrder={order.handleSaveOrder}
@@ -218,6 +227,45 @@ export default function OrderInterface({
           )}
         </div>
       </div>
+      {!order.showCustomerForm && (
+        <>
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="fixed inset-x-0 bottom-0 z-40 flex min-h-14 items-center justify-between gap-3 border-t border-white/10 bg-gray-900 px-4 py-3 text-white lg:hidden"
+          >
+            <span className="text-sm font-semibold">
+              {order.cart.filter((item) => item.produto.id_produto !== 999).length} productos
+            </span>
+            <span className="text-lg font-bold text-red-400">
+              {order.getCartTotal() === null ? "Pendiente" : `$${formatPrice(order.getCartTotal() as number)}`}
+            </span>
+            <span className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Ver pedido</span>
+          </button>
+          <Sheet open={cartOpen} onOpenChange={setCartOpen}>
+            <SheetContent side="bottom" className="h-[85dvh] gap-0 bg-gray-900 p-0 text-white [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center [&>button]:text-white">
+              <SheetTitle className="sr-only">Pedido</SheetTitle>
+              <CartPanel
+                variant="sheet"
+                cart={order.cart}
+                editCartItem={order.editCartItem}
+                removeFromCart={order.removeFromCart}
+                changeCartQuantity={order.changeCartQuantity}
+                getCartTotal={order.getCartTotal}
+                handleGoHome={() => {
+                  setCartOpen(false)
+                  order.handleGoHome()
+                }}
+                handleSaveOrder={order.handleSaveOrder}
+                isSaving={order.isSaving}
+                isEditMode={order.isEditMode}
+                orderCreatorName={order.orderCreatorName}
+                orderEditorName={order.orderEditorName}
+              />
+            </SheetContent>
+          </Sheet>
+        </>
+      )}
       <ProductDialog
         isOpen={order.showProductDialog}
         onClose={() => order.setShowProductDialog(false)}

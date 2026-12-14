@@ -1,7 +1,8 @@
 "use client"
 
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Home, ChefHat, FileText, Package, LogOut, ArrowLeft } from "lucide-react"
+import { Home, ChefHat, FileText, Package, LogOut, ArrowLeft, Menu, X } from "lucide-react"
 import { isAdminRole } from "@/lib/pin"
 
 interface AppHeaderProps {
@@ -30,89 +31,102 @@ export function AppHeader({
   sellerNumber = "",
   onSellerNumberChange,
 }: AppHeaderProps) {
-  const handleInicioClick = () => {
-    onNavigate("home")
+  const [menuOpen, setMenuOpen] = useState(false)
+  const go = (view: string) => {
+    setMenuOpen(false)
+    onNavigate(view)
   }
+  const itemClass = (view: string) =>
+    `h-11 justify-start text-white hover:bg-white/20 lg:justify-center ${currentView === view ? "bg-white/20" : ""}`
 
-  return (
-    <header className="bg-red-600 text-white p-4 shadow-lg">
-      <div className="flex items-center justify-between w-full max-w-7xl mx-auto">
-        <div className="flex items-center gap-3">
-          {isEditMode && onCancelEdit && (
-            <Button variant="ghost" size="sm" onClick={onCancelEdit} className="text-white hover:bg-white/20">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Cancelar Edición
+  const links = () => (
+    <>
+      {!isEditMode && (
+        <>
+          <Button variant="ghost" onClick={() => go("home")} className={itemClass("home")}>
+            <Home className="h-4 w-4" />
+            Inicio
+          </Button>
+          {isAdminRole(employee.rol) && (
+            <Button variant="ghost" onClick={() => go("admin")} className={itemClass("admin")}>
+              <ChefHat className="h-4 w-4" />
+              Admin
             </Button>
           )}
-          <h1 className="text-xl font-bold">
-            La Pecosa{" "}
-            {isEditMode && editingOrderId && `- Editando Pedido #${editingOrderId.toString().padStart(4, "0")}`}
+          <Button variant="ghost" onClick={() => go("orders")} className={itemClass("orders")}>
+            <FileText className="h-4 w-4" />
+            Pedidos
+          </Button>
+          <Button variant="ghost" onClick={() => go("products")} className={itemClass("products")}>
+            <Package className="h-4 w-4" />
+            Productos
+          </Button>
+        </>
+      )}
+      <Button
+        variant="ghost"
+        onClick={() => {
+          setMenuOpen(false)
+          onLogout()
+        }}
+        className="h-11 justify-start text-white hover:bg-white/20"
+      >
+        <LogOut className="h-4 w-4" />
+        Salir
+      </Button>
+    </>
+  )
+
+  return (
+    <header className="relative bg-red-600 text-white shadow-lg">
+      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 p-3 sm:p-4">
+        <div className="flex min-w-0 items-center gap-2">
+          {isEditMode && onCancelEdit && (
+            <Button variant="ghost" onClick={onCancelEdit} className="h-11 text-white hover:bg-white/20">
+              <ArrowLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">Cancelar</span>
+            </Button>
+          )}
+          <h1 className="truncate text-lg font-bold sm:text-xl">
+            La Pecosa
+            {isEditMode && editingOrderId ? ` #${editingOrderId.toString().padStart(4, "0")}` : ""}
           </h1>
         </div>
 
         <div className="flex items-center gap-2">
           {onSellerNumberChange && (
             <label className="flex items-center gap-2 text-sm font-medium whitespace-nowrap">
-              Vendedor
+              <span className="hidden sm:inline">Vendedor</span>
               <input
                 value={sellerNumber}
                 onChange={(event) => onSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 10))}
                 inputMode="numeric"
                 aria-label="Número de vendedor"
                 placeholder="N.º"
-                className="h-9 w-20 rounded-md border border-white/40 bg-white px-2 text-center text-sm text-red-700 outline-none placeholder:text-red-300 focus:ring-2 focus:ring-white"
+                className="h-11 w-16 rounded-md border border-white/40 bg-white px-2 text-center text-sm text-red-700 outline-none placeholder:text-red-300 focus:ring-2 focus:ring-white sm:w-20"
               />
             </label>
           )}
-          {!isEditMode && (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleInicioClick}
-                className={`text-white hover:bg-white/20 ${currentView === "home" ? "bg-white/20" : ""}`}
-              >
-                <Home className="h-4 w-4 mr-2" />
-                Inicio
-              </Button>
-              {isAdminRole(employee.rol) && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onNavigate("admin")}
-                  className={`text-white hover:bg-white/20 ${currentView === "admin" ? "bg-white/20" : ""}`}
-                >
-                  <ChefHat className="h-4 w-4 mr-2" />
-                  Admin
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onNavigate("orders")}
-                className={`text-white hover:bg-white/20 ${currentView === "orders" ? "bg-white/20" : ""}`}
-              >
-                <FileText className="h-4 w-4 mr-2" />
-                Pedidos
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onNavigate("products")}
-                className={`text-white hover:bg-white/20 ${currentView === "products" ? "bg-white/20" : ""}`}
-              >
-                <Package className="h-4 w-4 mr-2" />
-                Productos
-              </Button>
-            </>
-          )}
 
-          <Button variant="ghost" size="sm" onClick={onLogout} className="text-white hover:bg-white/20">
-            <LogOut className="h-4 w-4 mr-2" />
-            Salir
+          <div className="hidden items-center gap-1 lg:flex">{links()}</div>
+
+          <Button
+            variant="ghost"
+            className="h-11 w-11 p-0 text-white hover:bg-white/20 lg:hidden"
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
         </div>
       </div>
+
+      {menuOpen && (
+        <div className="absolute inset-x-0 top-full z-50 flex flex-col gap-1 border-t border-white/20 bg-red-700 p-3 shadow-lg lg:hidden">
+          {links()}
+        </div>
+      )}
     </header>
   )
 }

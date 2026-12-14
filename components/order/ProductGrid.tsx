@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input"
 import { ArrowLeft, RefreshCw, Search } from "lucide-react"
 import { formatPrice } from "@/lib/utils"
 import type { Produto } from "@/lib/database"
+import type { CustomerData } from "@/components/order/types"
+import { createLocalDate } from "@/components/order/pickup-dates"
 
   const getProductEmoji = (produto: Produto) => {
     const name = produto.nome?.toLowerCase() || ""
@@ -151,6 +153,15 @@ import type { Produto } from "@/lib/database"
     return "🍽️"
   }
 
+function scheduleLabel(customer: CustomerData) {
+  const raw = customer.tipoEntrega === "envio" ? customer.fechaEnvio : customer.fechaRetiro
+  if (!raw) return customer.tipoEntrega === "envio" ? "Envío" : "Retiro"
+  const date = createLocalDate(raw)
+  const day = date.getDate()
+  const shift = date.getHours() < 14 ? "mañana" : "tarde"
+  return `${customer.tipoEntrega === "envio" ? "Envío" : "Retiro"} ${day}/12 · ${shift}`
+}
+
 export function ProductGrid(props: {
   categorias: string[]
   selectedCategory: string
@@ -162,6 +173,7 @@ export function ProductGrid(props: {
   filteredProducts: Produto[]
   addToCart: (produto: Produto) => void
   setShowCustomerForm: (value: boolean) => void
+  customer: CustomerData | null
 }) {
   const {
     categorias,
@@ -174,106 +186,103 @@ export function ProductGrid(props: {
     filteredProducts,
     addToCart,
     setShowCustomerForm,
+    customer,
   } = props
 
   return (
-              <div className="space-y-6">
-                <div className="mb-8 space-y-6">
-                  <div className="flex items-center justify-between">
-                    <div className="flex flex-wrap items-center gap-3">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setShowCustomerForm(true)}
-                            className="flex items-center gap-2 bg-transparent"
-                          >
-                            <ArrowLeft className="h-4 w-4" />
-                            Volver a datos del cliente
-                          </Button>
-                          <h2 className="text-3xl font-bold text-foreground">Seleccionar Productos</h2>
-                        </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleManualRefresh}
-                      disabled={isRefreshing}
-                      className="flex items-center gap-2 bg-transparent"
-                    >
-                      <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
-                      {isRefreshing ? "Actualizando..." : "Actualizar"}
-                    </Button>
-                  </div>
+    <div className="space-y-4">
+      {customer && (
+        <button
+          type="button"
+          onClick={() => setShowCustomerForm(true)}
+          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2 text-left"
+        >
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold text-foreground">
+              {[customer.apellido, customer.nombre].filter(Boolean).join(", ") || "Cliente"}
+            </span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {customer.telefono || "Sin teléfono"} · {scheduleLabel(customer)}
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+            <ArrowLeft className="h-4 w-4" />
+            Editar
+          </span>
+        </button>
+      )}
 
-                  <div className="flex items-center gap-4">
-                    <div className="flex flex-wrap gap-2 flex-1">
-                      {categorias.map((categoria) => (
-                        <button
-                          key={categoria}
-                          onClick={() => setSelectedCategory(categoria)}
-                          className={`rounded-xl font-semibold whitespace-nowrap transition-all duration-200 py-[0] px-2 ${
-                            selectedCategory === categoria
-                              ? "bg-primary text-primary-foreground shadow-lg scale-105"
-                              : "bg-card text-foreground border-2 border-border hover:border-primary/50 hover:bg-card/80"
-                          }`}
-                        >
-                          {categoria}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-2xl font-bold text-foreground sm:text-3xl">Productos</h2>
+        <Button
+          variant="outline"
+          onClick={handleManualRefresh}
+          disabled={isRefreshing}
+          className="h-11 bg-transparent px-4 text-sm"
+        >
+          <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+          {isRefreshing ? "Actualizando..." : "Actualizar"}
+        </Button>
+      </div>
 
-                  <div className="relative mb-6">
-                    <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-muted-foreground h-6 w-6" />
-                    <Input
-                      type="text"
-                      placeholder="Buscar por ID o nombre..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full pl-12 pr-4 py-4 text-lg border-2 border-border rounded-xl focus:border-primary focus:outline-none bg-background"
-                    />
-                  </div>
+      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {categorias.map((categoria) => (
+          <button
+            key={categoria}
+            type="button"
+            onClick={() => setSelectedCategory(categoria)}
+            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${
+              selectedCategory === categoria
+                ? "bg-primary text-primary-foreground shadow"
+                : "border-2 border-border bg-card text-foreground"
+            }`}
+          >
+            {categoria}
+          </button>
+        ))}
+      </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                    {filteredProducts.map((produto) => (
-                      <Card
-                        key={produto.id_produto}
-                        className="cursor-pointer hover:shadow-xl transition-all duration-200 hover:-translate-y-1 bg-card border-2 border-border hover:border-primary/30 kiosk-button leading-4"
-                        onClick={() => addToCart(produto)}
-                      >
-                        <CardContent className="p-6 flex h-full text-center flex-col px-[0] py-[0]">
-                          <div className="w-full h-24 bg-gradient-to-br from-primary/10 to-secondary/10 rounded-xl mb-4 flex items-center justify-center">
-                            <span className="text-4xl" role="img" aria-label={produto.nome}>
-                              {getProductEmoji(produto)}
-                            </span>
-                          </div>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="text"
+          placeholder="Buscar por ID o nombre..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="h-12 w-full rounded-xl border-2 border-border bg-background pl-12 pr-4 text-base focus:border-primary"
+        />
+      </div>
 
-                          <h3 className="font-bold text-lg mb-2 text-foreground text-balance leading-tight">
-                            {produto.nome}
-                          </h3>
-
-                          <div className="mt-auto">
-                            {produto.precio_unitario && Number(produto.precio_unitario) > 0 ? (
-                              <div className="text-2xl font-bold text-primary">
-                                ${formatPrice(produto.precio_unitario)}
-                              </div>
-                            ) : (
-                              <div className="text-lg font-semibold text-muted-foreground">Precio a consultar</div>
-                            )}
-                            <div className="text-sm text-muted-foreground">
-                              por{" "}
-                              {produto.tipo_precio === "peso"
-                                ? "kg"
-                                : produto.tipo_precio === "unidad"
-                                  ? "u"
-                                  : "porción"}
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+        {filteredProducts.map((produto) => (
+          <Card
+            key={produto.id_produto}
+            className="cursor-pointer border-2 border-border bg-card transition hover:border-primary/40 hover:shadow-lg"
+            onClick={() => addToCart(produto)}
+          >
+            <CardContent className="flex min-h-36 flex-col p-4 text-left">
+              <span className="mb-2 text-3xl" role="img" aria-hidden="true">
+                {getProductEmoji(produto)}
+              </span>
+              <h3 className="text-base font-bold leading-snug text-foreground">{produto.nome}</h3>
+              <div className="mt-auto pt-3">
+                {produto.precio_unitario && Number(produto.precio_unitario) > 0 ? (
+                  <div className="text-xl font-bold text-primary">${formatPrice(produto.precio_unitario)}</div>
+                ) : (
+                  <div className="text-sm font-semibold text-muted-foreground">Precio a consultar</div>
+                )}
+                <div className="text-xs text-muted-foreground">
+                  {produto.tipo_precio === "peso" || produto.tipo_precio === "kilo"
+                    ? "por kg"
+                    : produto.tipo_precio === "porcion"
+                      ? "por porción"
+                      : "por unidad"}
                 </div>
               </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
   )
 }

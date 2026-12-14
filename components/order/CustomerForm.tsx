@@ -4,15 +4,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ChevronDown, ChevronUp } from "lucide-react"
 import type { Cliente } from "@/lib/database"
-import {
-  calculateDefaultPickupTime,
-  createLocalDate,
-  formatLocalDate,
-  getAllowedDecemberDate,
-  getPickupShift,
-} from "@/components/order/pickup-dates"
+import { ALLOWED_PICKUP_DAYS, calculateDefaultPickupTime, getPickupShift } from "@/components/order/pickup-dates"
 import type { CustomerData, ValidationErrors } from "@/components/order/types"
 
   const capitalizeName = (name: string) => {
@@ -22,6 +15,76 @@ import type { CustomerData, ValidationErrors } from "@/components/order/types"
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
       .join(" ")
   }
+
+function PickupSchedule(props: {
+  label: string
+  value?: string
+  morningTime: string
+  afternoonTime: string
+  error?: string
+  onChange: (next: string) => void
+}) {
+  const year = new Date().getFullYear()
+  const selectedDay = props.value?.split("T")[0]
+  const shift = getPickupShift(props.value)
+
+  const chooseDay = (day: number) => {
+    const iso = `${year}-12-${String(day).padStart(2, "0")}`
+    const time = shift === "tarde" ? props.afternoonTime : props.morningTime
+    props.onChange(`${iso}T${time}`)
+  }
+
+  const chooseShift = (time: string) => {
+    const day = selectedDay || `${year}-12-${String(ALLOWED_PICKUP_DAYS[0]).padStart(2, "0")}`
+    props.onChange(`${day}T${time}`)
+  }
+
+  return (
+    <div className="space-y-3">
+      <Label className="text-sm font-medium">{props.label}</Label>
+      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Día">
+        {ALLOWED_PICKUP_DAYS.map((day) => {
+          const iso = `${year}-12-${String(day).padStart(2, "0")}`
+          const active = selectedDay === iso
+          return (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={active}
+              onClick={() => chooseDay(day)}
+              className={`min-h-11 min-w-16 shrink-0 rounded-xl px-3 text-sm font-semibold ${
+                active ? "bg-primary text-primary-foreground shadow" : "border-2 border-border bg-card text-foreground"
+              }`}
+            >
+              {day}/12
+            </button>
+          )
+        })}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          variant={shift === "mañana" ? "default" : "outline"}
+          aria-pressed={shift === "mañana"}
+          onClick={() => chooseShift(props.morningTime)}
+          className="h-12 text-sm"
+        >
+          Turno mañana
+        </Button>
+        <Button
+          type="button"
+          variant={shift === "tarde" ? "default" : "outline"}
+          aria-pressed={shift === "tarde"}
+          onClick={() => chooseShift(props.afternoonTime)}
+          className="h-12 text-sm"
+        >
+          Turno tarde
+        </Button>
+      </div>
+      {props.error && <p className="text-xs text-red-500">{props.error}</p>}
+    </div>
+  )
+}
 
 export function CustomerForm(props: {
   customer: CustomerData | null
@@ -107,7 +170,7 @@ export function CustomerForm(props: {
                   </div>
 
                   <div className="space-y-4">
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       {/* // Cambiando orden de campos: Apellido primero, luego Nombre */}
                       <div>
                         <Label htmlFor="apellido" className="text-sm font-medium">
@@ -124,7 +187,7 @@ export function CustomerForm(props: {
                             }
                           }}
                           placeholder="Apellido del cliente"
-                          className={`mt-1 h-10 text-sm border-primary ${validationErrors.apellido ? "border-red-500 bg-red-50" : ""}`}
+                          className={`mt-1 h-11 text-base border-primary ${validationErrors.apellido ? "border-red-500 bg-red-50" : ""}`}
                         />
                         {validationErrors.apellido && (
                           <p className="text-red-500 text-xs mt-1 flex items-center gap-1">
@@ -148,7 +211,7 @@ export function CustomerForm(props: {
                             }
                           }}
                           placeholder="Nombre del cliente"
-                          className={`mt-1 h-10 text-sm border-primary ${validationErrors.nombre ? "border-red-500 bg-red-50" : ""}`}
+                          className={`mt-1 h-11 text-base border-primary ${validationErrors.nombre ? "border-red-500 bg-red-50" : ""}`}
                         />
                         {validationErrors.nombre && (
                           <p className="text-red-500 text-xs mt-1 flex items-center gap-1">
@@ -174,7 +237,7 @@ export function CustomerForm(props: {
                             }
                           }}
                           placeholder="Número de teléfono"
-                          className={`mt-1 h-10 text-sm border-primary ${validationErrors.telefono ? "border-red-500 bg-red-50" : ""}`}
+                          className={`mt-1 h-11 text-base border-primary ${validationErrors.telefono ? "border-red-500 bg-red-50" : ""}`}
                         />
                         {validationErrors.telefono && (
                           <p className="text-red-500 text-xs mt-1 flex items-center gap-1">
@@ -186,7 +249,7 @@ export function CustomerForm(props: {
                       </div>
                       </div>
                       <div className={`w-fit max-w-full rounded-lg border bg-red-50 p-3 ${validationErrors.sellerNumber ? "border-red-500 ring-2 ring-red-500" : "border-red-200"}`}>
-                        <label htmlFor="seller-number" className="mb-1 block text-[10px] font-semibold text-red-900">
+                        <label htmlFor="seller-number" className="mb-1 block text-xs font-semibold text-red-900">
                           NÚMERO DE VENDEDOR <span aria-hidden="true">*</span>
                         </label>
                         <input
@@ -195,7 +258,7 @@ export function CustomerForm(props: {
                           onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 2))}
                           inputMode="numeric"
                           required
-                          className={`h-9 w-24 rounded-md border bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500 ${validationErrors.sellerNumber ? "border-red-500" : "border-red-300"}`}
+                          className={`h-11 w-24 rounded-md border bg-white px-2 text-xs text-gray-900 outline-none focus:ring-2 focus:ring-red-500 ${validationErrors.sellerNumber ? "border-red-500" : "border-red-300"}`}
                           placeholder="N.º"
                         />
                       </div>
@@ -216,7 +279,7 @@ export function CustomerForm(props: {
                                 setValidationErrors((prev) => ({ ...prev, tomadoPorTelefono: "" }))
                               }
                             }}
-                            className="w-24 h-9 text-sm"
+                            className="w-24 h-11 text-sm"
                           >
                             📞 Sí
                           </Button>
@@ -229,7 +292,7 @@ export function CustomerForm(props: {
                                 setValidationErrors((prev) => ({ ...prev, tomadoPorTelefono: "" }))
                               }
                             }}
-                            className="w-24 h-9 text-sm"
+                            className="w-24 h-11 text-sm"
                           >
                             ❌ No
                           </Button>
@@ -256,7 +319,7 @@ export function CustomerForm(props: {
                                 setValidationErrors((prev) => ({ ...prev, tipoEntrega: "" }))
                               }
                             }}
-                            className="flex-1 h-9 text-sm"
+                            className="flex-1 h-11 text-sm"
                           >
                             🏪 Retiro en Local
                           </Button>
@@ -269,7 +332,7 @@ export function CustomerForm(props: {
                                 setValidationErrors((prev) => ({ ...prev, tipoEntrega: "" }))
                               }
                             }}
-                            className="flex-1 h-9 text-sm"
+                            className="flex-1 h-11 text-sm"
                           >
                             🚚 Envío a Domicilio
                           </Button>
@@ -282,560 +345,36 @@ export function CustomerForm(props: {
                       </div>
                     </div>
 
-                    {/* Selector de fecha y hora de envío */}
-{customer?.tipoEntrega === "envio" && (
-                      <div className="grid grid-cols-2 items-center gap-3">
-                        <Label className="col-span-2 text-sm font-medium">Fecha y Turno de Envío</Label>
-                        <div className="col-start-2 row-start-2 grid grid-cols-2 gap-2" role="group" aria-label="Turno de envío">
-                              <Button
-                                type="button"
-                                variant={getPickupShift(customer?.fechaEnvio) === "mañana" ? "default" : "outline"}
-                                aria-pressed={getPickupShift(customer?.fechaEnvio) === "mañana"}
-                                onClick={() => {
-                                  const dateValue = customer?.fechaEnvio?.split("T")[0] || formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
-                                  setCustomer({ ...customer, fechaEnvio: `${dateValue}T11:00` })
-                                  if (validationErrors.fechaEnvio) setValidationErrors((prev) => ({ ...prev, fechaEnvio: "" }))
-                                }}
-                                className="h-12 w-full text-sm"
-                              >
-                                Turno mañana
-                              </Button>
-                              <Button
-                                type="button"
-                                variant={getPickupShift(customer?.fechaEnvio) === "tarde" ? "default" : "outline"}
-                                aria-pressed={getPickupShift(customer?.fechaEnvio) === "tarde"}
-                                onClick={() => {
-                                  const dateValue = customer?.fechaEnvio?.split("T")[0] || formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
-                                  setCustomer({ ...customer, fechaEnvio: `${dateValue}T17:30` })
-                                  if (validationErrors.fechaEnvio) setValidationErrors((prev) => ({ ...prev, fechaEnvio: "" }))
-                                }}
-                                className="h-12 w-full text-sm"
-                              >
-                                Turno tarde
-                              </Button>
-                            </div>
-
-                        <div className="contents">
-                          <div className="col-start-1 row-start-2 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
-                            <div className="flex items-center justify-center gap-2">
-                              {/* Day selector */}
-                              <div className="flex flex-col items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaEnvio
-                                      ? createLocalDate(customer.fechaEnvio)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setDate(newDate.getDate() + 1)
-                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                    const timeValue = customer?.fechaEnvio
-                                      ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
-                                      : "11:00"
-                                    setCustomer({
-                                      ...customer,
-                                      fechaEnvio: `${dateStr}T${timeValue}`,
-                                    })
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                                <span className="text-3xl font-bold text-foreground tabular-nums">
-                                  {customer?.fechaEnvio
-                                    ? createLocalDate(customer.fechaEnvio).getDate().toString().padStart(2, "0")
-                                    : new Date().getDate().toString().padStart(2, "0")}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaEnvio
-                                      ? createLocalDate(customer.fechaEnvio)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setDate(newDate.getDate() - 1)
-                                    const today = new Date()
-                                    today.setHours(0, 0, 0, 0)
-                                    if (newDate >= today) {
-                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                      const timeValue = customer?.fechaEnvio
-                                        ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
-                                        : "11:00"
-                                      setCustomer({
-                                        ...customer,
-                                        fechaEnvio: `${dateStr}T${timeValue}`,
-                                      })
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                              </div>
-
-                              <span className="text-2xl font-bold text-muted-foreground self-center">/</span>
-
-                              {/* Month selector */}
-                              <div className="flex flex-col items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaEnvio
-                                      ? createLocalDate(customer.fechaEnvio)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setMonth(newDate.getMonth() + 1)
-                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                    const timeValue = customer?.fechaEnvio
-                                      ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
-                                      : "11:00"
-                                    setCustomer({
-                                      ...customer,
-                                      fechaEnvio: `${dateStr}T${timeValue}`,
-                                    })
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                                <span className="text-3xl font-bold text-foreground tabular-nums">
-                                  {customer?.fechaEnvio
-                                    ? (createLocalDate(customer.fechaEnvio).getMonth() + 1).toString().padStart(2, "0")
-                                    : (new Date().getMonth() + 1).toString().padStart(2, "0")}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaEnvio
-                                      ? createLocalDate(customer.fechaEnvio)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setMonth(newDate.getMonth() - 1)
-                                    const today = new Date()
-                                    today.setHours(0, 0, 0, 0)
-                                    if (newDate >= today) {
-                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                      const timeValue = customer?.fechaEnvio
-                                        ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
-                                        : "11:00"
-                                      setCustomer({
-                                        ...customer,
-                                        fechaEnvio: `${dateStr}T${timeValue}`,
-                                      })
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                              </div>
-
-                              <span className="text-2xl font-bold text-muted-foreground self-center">/</span>
-
-                              {/* Year selector */}
-                              <div className="flex flex-col items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaEnvio
-                                      ? createLocalDate(customer.fechaEnvio)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setFullYear(newDate.getFullYear() + 1)
-                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                    const timeValue = customer?.fechaEnvio
-                                      ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
-                                      : "11:00"
-                                    setCustomer({
-                                      ...customer,
-                                      fechaEnvio: `${dateStr}T${timeValue}`,
-                                    })
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                                <span className="text-3xl font-bold text-foreground tabular-nums">
-                                  {customer?.fechaEnvio
-                                    ? createLocalDate(customer.fechaEnvio).getFullYear()
-                                    : new Date().getFullYear()}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaEnvio
-                                      ? createLocalDate(customer.fechaEnvio)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setFullYear(newDate.getFullYear() - 1)
-                                    const today = new Date()
-                                    today.setHours(0, 0, 0, 0)
-                                    if (newDate >= today) {
-                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                      const timeValue = customer?.fechaEnvio
-                                        ? customer.fechaEnvio.split("T")[1]?.substring(0, 5)
-                                        : "11:00"
-                                      setCustomer({
-                                        ...customer,
-                                        fechaEnvio: `${dateStr}T${timeValue}`,
-                                      })
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-
-                          <span className="hidden">:</span>
-
-                          {/* Time selector */}
-                          <div className="hidden">
-                            <div className="flex items-center justify-center gap-2">
-                              {/* Hour selector (11-13) */}
-                              <div className="flex flex-col items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentTime = customer?.fechaEnvio?.split("T")[1]?.substring(0, 5) || "11:00"
-                                    const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                    let newHours = hours + 1
-                                    if (newHours > 13) newHours = 11
-
-                                    const dateStr = customer?.fechaEnvio
-                                      ? customer.fechaEnvio.split("T")[0]
-                                      : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
-                                    setCustomer({
-                                      ...customer,
-                                      fechaEnvio: `${dateStr}T${newHours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`,
-                                    })
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                                <span className="text-3xl font-bold text-foreground tabular-nums">
-                                  {customer?.fechaEnvio
-                                    ? customer.fechaEnvio.split("T")[1]?.substring(0, 2) || "11"
-                                    : "11"}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentTime = customer?.fechaEnvio?.split("T")[1]?.substring(0, 5) || "11:00"
-                                    const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                    let newHours = hours - 1
-                                    if (newHours < 11) newHours = 13
-
-                                    const dateStr = customer?.fechaEnvio
-                                      ? customer.fechaEnvio.split("T")[0]
-                                      : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
-                                    setCustomer({
-                                      ...customer,
-                                      fechaEnvio: `${dateStr}T${newHours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`,
-                                    })
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                              </div>
-
-                              <span className="text-2xl font-bold text-muted-foreground self-center">:</span>
-
-                              {/* Minute selector (00, 15, 30, 45) - pero solo 00 y 30 para las 13hs */}
-                              <div className="flex flex-col items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentTime = customer?.fechaEnvio?.split("T")[1]?.substring(0, 5) || "11:00"
-                                    const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                    let newMinutes = minutes + 15
-
-                                    // Para las 13hs, solo permitir 00 y 30
-                                    if (hours === 13) {
-                                      if (minutes === 0) newMinutes = 30
-                                      else newMinutes = 0
-                                    } else {
-                                      // Para 11hs y 12hs, permitir 00, 15, 30, 45
-                                      if (newMinutes > 45) newMinutes = 0
-                                    }
-
-                                    const dateStr = customer?.fechaEnvio
-                                      ? customer.fechaEnvio.split("T")[0]
-                                      : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
-                                    setCustomer({
-                                      ...customer,
-                                      fechaEnvio: `${dateStr}T${hours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`,
-                                    })
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                                <span className="text-3xl font-bold text-foreground tabular-nums">
-                                  {customer?.fechaEnvio
-                                    ? customer.fechaEnvio.split("T")[1]?.substring(3, 5) || "00"
-                                    : "00"}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentTime = customer?.fechaEnvio?.split("T")[1]?.substring(0, 5) || "11:00"
-                                    const [hours, minutes] = currentTime.split(":").map(Number)
-
-                                    let newMinutes = minutes - 15
-
-                                    // Para las 13hs, solo permitir 00 y 30
-                                    if (hours === 13) {
-                                      if (minutes === 30) newMinutes = 0
-                                      else newMinutes = 30
-                                    } else {
-                                      // Para 11hs y 12hs, permitir 00, 15, 30, 45
-                                      if (newMinutes < 0) newMinutes = 45
-                                    }
-
-                                    const dateStr = customer?.fechaEnvio
-                                      ? customer.fechaEnvio.split("T")[0]
-                                      : formatLocalDate(getAllowedDecemberDate(new Date(), 1)).split("T")[0]
-                                    setCustomer({
-                                      ...customer,
-                                      fechaEnvio: `${dateStr}T${hours.toString().padStart(2, "0")}:${newMinutes.toString().padStart(2, "0")}`,
-                                    })
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <p className="text-xs text-muted-foreground">Horarios disponibles: 11:00-13:00hs (mediodía)</p>
-                      </div>
+                    {customer?.tipoEntrega === "envio" && (
+                      <PickupSchedule
+                        label="Fecha y turno de envío"
+                        value={customer?.fechaEnvio}
+                        morningTime="11:00"
+                        afternoonTime="17:30"
+                        error={validationErrors.fechaEnvio}
+                        onChange={(next) => {
+                          setCustomer({ ...customer, fechaEnvio: next })
+                          if (validationErrors.fechaEnvio) setValidationErrors((prev) => ({ ...prev, fechaEnvio: "" }))
+                        }}
+                      />
                     )}
                     {customer?.tipoEntrega === "retiro" && (
-                      <div>
-                        <Label className="text-sm font-medium">Fecha y Turno de Retiro (Obligatorio)</Label>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
-                            <div className="flex items-center justify-center gap-2">
-                              {/* Day selector */}
-                              <div className="flex flex-col items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaRetiro
-                                      ? createLocalDate(customer.fechaRetiro)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setDate(newDate.getDate() + 1)
-                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                    const timeValue = customer?.fechaRetiro
-                                      ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
-                                      : "08:30"
-                                    setCustomer({
-                                      ...customer,
-                                      fechaRetiro: `${dateStr}T${timeValue}`,
-                                    })
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                                <span className="text-3xl font-bold text-foreground tabular-nums">
-                                  {customer?.fechaRetiro
-                                    ? createLocalDate(customer.fechaRetiro).getDate().toString().padStart(2, "0")
-                                    : new Date().getDate().toString().padStart(2, "0")}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaRetiro
-                                      ? createLocalDate(customer.fechaRetiro)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setDate(newDate.getDate() - 1)
-                                    const today = new Date()
-                                    today.setHours(0, 0, 0, 0)
-                                    if (newDate >= today) {
-                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                      const timeValue = customer?.fechaRetiro
-                                        ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
-                                        : "08:30"
-                                      setCustomer({
-                                        ...customer,
-                                        fechaRetiro: `${dateStr}T${timeValue}`,
-                                      })
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                              </div>
-
-                              <span className="text-2xl font-bold text-muted-foreground self-center">/</span>
-
-                              <div className="flex flex-col items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaRetiro
-                                      ? createLocalDate(customer.fechaRetiro)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setMonth(newDate.getMonth() + 1)
-                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                    const timeValue = customer?.fechaRetiro
-                                      ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
-                                      : "08:30"
-                                    setCustomer({
-                                      ...customer,
-                                      fechaRetiro: `${dateStr}T${timeValue}`,
-                                    })
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                                <span className="text-3xl font-bold text-foreground tabular-nums">
-                                  {customer?.fechaRetiro
-                                    ? (createLocalDate(customer.fechaRetiro).getMonth() + 1).toString().padStart(2, "0")
-                                    : (new Date().getMonth() + 1).toString().padStart(2, "0")}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaRetiro
-                                      ? createLocalDate(customer.fechaRetiro)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setMonth(newDate.getMonth() - 1)
-                                    const today = new Date()
-                                    today.setHours(0, 0, 0, 0)
-                                    if (newDate >= today) {
-                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                      const timeValue = customer?.fechaRetiro
-                                        ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
-                                        : "08:30"
-                                      setCustomer({
-                                        ...customer,
-                                        fechaRetiro: `${dateStr}T${timeValue}`,
-                                      })
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                              </div>
-
-                              <span className="text-2xl font-bold text-muted-foreground self-center">/</span>
-
-                              <div className="flex flex-col items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaRetiro
-                                      ? createLocalDate(customer.fechaRetiro)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setFullYear(newDate.getFullYear() + 1)
-                                    const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                    const timeValue = customer?.fechaRetiro
-                                      ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
-                                      : "08:30"
-                                    setCustomer({
-                                      ...customer,
-                                      fechaRetiro: `${dateStr}T${timeValue}`,
-                                    })
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                                <span className="text-3xl font-bold text-foreground tabular-nums">
-                                  {customer?.fechaRetiro
-                                    ? createLocalDate(customer.fechaRetiro).getFullYear()
-                                    : new Date().getFullYear()}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const currentDate = customer?.fechaRetiro
-                                      ? createLocalDate(customer.fechaRetiro)
-                                      : new Date()
-                                    const newDate = new Date(currentDate)
-                                    newDate.setFullYear(newDate.getFullYear() - 1)
-                                    const today = new Date()
-                                    today.setHours(0, 0, 0, 0)
-                                    if (newDate >= today) {
-                                      const dateStr = formatLocalDate(getAllowedDecemberDate(newDate, 1)).split("T")[0]
-                                      const timeValue = customer?.fechaRetiro
-                                        ? customer.fechaRetiro.split("T")[1]?.substring(0, 5)
-                                        : "08:30"
-                                      setCustomer({
-                                        ...customer,
-                                        fechaRetiro: `${dateStr}T${timeValue}`,
-                                      })
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
-                                >
-                                  <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Turno de retiro">
-                            <Button
-                              type="button"
-                              variant={getPickupShift(customer?.fechaRetiro) === "mañana" ? "default" : "outline"}
-                              aria-pressed={getPickupShift(customer?.fechaRetiro) === "mañana"}
-                              onClick={() => {
-                                const dateValue = customer?.fechaRetiro?.split("T")[0] || formatLocalDate(new Date()).split("T")[0]
-                                setCustomer({ ...customer, fechaRetiro: `${dateValue}T08:30` })
-                                if (validationErrors.fechaRetiro) {
-                                  setValidationErrors((prev) => ({ ...prev, fechaRetiro: "" }))
-                                }
-                              }}
-                              className="h-12 w-full text-sm"
-                            >
-                              Turno mañana
-                            </Button>
-                            <Button
-                              type="button"
-                              variant={getPickupShift(customer?.fechaRetiro) === "tarde" ? "default" : "outline"}
-                              aria-pressed={getPickupShift(customer?.fechaRetiro) === "tarde"}
-                              onClick={() => {
-                                const dateValue = customer?.fechaRetiro?.split("T")[0] || formatLocalDate(new Date()).split("T")[0]
-                                setCustomer({ ...customer, fechaRetiro: `${dateValue}T17:30` })
-                                if (validationErrors.fechaRetiro) {
-                                  setValidationErrors((prev) => ({ ...prev, fechaRetiro: "" }))
-                                }
-                              }}
-                              className="h-12 w-full text-sm"
-                            >
-                              Turno tarde
-                            </Button>
-                          </div>
-                        </div>
-
-                      </div>
+                      <PickupSchedule
+                        label="Fecha y turno de retiro"
+                        value={customer?.fechaRetiro}
+                        morningTime="08:30"
+                        afternoonTime="17:30"
+                        error={validationErrors.fechaRetiro}
+                        onChange={(next) => {
+                          setCustomer({ ...customer, fechaRetiro: next })
+                          if (validationErrors.fechaRetiro) setValidationErrors((prev) => ({ ...prev, fechaRetiro: "" }))
+                        }}
+                      />
                     )}
                     {customer?.tipoEntrega === "envio" && (
                       <>
-                        <div className="grid grid-cols-12 gap-3">
-                          <div className="col-span-6">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
                             <Label htmlFor="calle" className="text-sm font-medium">
                               Calle *
                             </Label>
@@ -849,7 +388,7 @@ export function CustomerForm(props: {
                                 }
                               }}
                               placeholder="Nombre de la calle"
-                              className={`mt-1 h-10 text-sm border-primary ${validationErrors.calle ? "border-red-500 bg-red-50" : ""}`}
+                              className={`mt-1 h-11 text-base border-primary ${validationErrors.calle ? "border-red-500 bg-red-50" : ""}`}
                             />
                             {validationErrors.calle && (
                               <p className="text-red-500 text-xs mt-1 flex items-center gap-1">
@@ -857,7 +396,7 @@ export function CustomerForm(props: {
                               </p>
                             )}
                           </div>
-                          <div className="col-span-2">
+                          <div>
                             <Label htmlFor="direccion" className="text-sm font-medium">
                               Número *
                             </Label>
@@ -871,7 +410,7 @@ export function CustomerForm(props: {
                                 }
                               }}
                               placeholder="Número"
-                              className={`mt-1 h-10 text-sm border-primary ${validationErrors.numero_calle ? "border-red-500 bg-red-50" : ""}`}
+                              className={`mt-1 h-11 text-base border-primary ${validationErrors.numero_calle ? "border-red-500 bg-red-50" : ""}`}
                             />
                             {validationErrors.numero_calle && (
                               <p className="text-red-500 text-xs mt-1 flex items-center gap-1">
@@ -879,7 +418,7 @@ export function CustomerForm(props: {
                               </p>
                             )}
                           </div>
-                          <div className="col-span-2">
+                          <div>
                             <Label htmlFor="piso" className="text-sm font-medium">
                               Piso
                             </Label>
@@ -893,10 +432,10 @@ export function CustomerForm(props: {
                                 setCustomer({ ...customer, piso: value })
                               }}
                               placeholder="Piso"
-                              className="mt-1 h-10 text-sm border-primary "
+                              className="mt-1 h-11 text-base border-primary "
                             />
                           </div>
-                          <div className="col-span-2">
+                          <div>
                             <Label htmlFor="departamento" className="text-sm font-medium">
                               Depto
                             </Label>
@@ -905,7 +444,7 @@ export function CustomerForm(props: {
                               value={customer?.departamento || ""}
                               onChange={(e) => setCustomer({ ...customer, departamento: e.target.value })}
                               placeholder="Depto"
-                              className="mt-1 h-10 text-sm border-primary "
+                              className="mt-1 h-11 text-base border-primary "
                             />
                           </div>
                         </div>
@@ -924,7 +463,7 @@ export function CustomerForm(props: {
                                   setValidationErrors((prev) => ({ ...prev, metodoPago: "" }))
                                 }
                               }}
-                              className="flex-1 h-9 text-sm"
+                              className="flex-1 h-11 text-sm"
                             >
                               💵 Efectivo
                             </Button>
@@ -937,7 +476,7 @@ export function CustomerForm(props: {
                                   setValidationErrors((prev) => ({ ...prev, metodoPago: "" }))
                                 }
                               }}
-                              className="flex-1 h-9 text-sm"
+                              className="flex-1 h-11 text-sm"
                             >
                               💳 Tarjeta
                             </Button>

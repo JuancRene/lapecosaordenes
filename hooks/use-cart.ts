@@ -144,13 +144,88 @@ export function useCart(input: {
     }
   }
 
+  const needsChoice = (produto: Produto) => {
+    if (produto.tipo_precio === "peso" || produto.tipo_precio === "kilo" || produto.tipo_precio === "porcion") return true
+    if (produto.permite_venta_por_unidad) return true
+    const price = Number(produto.precio_unitario)
+    return !Number.isFinite(price) || price <= 0
+  }
+
   const addToCart = (produto: Produto) => {
+    if (needsChoice(produto)) {
+      setSelectedProduct(produto)
+      setEditingCartItem(null)
+      setEditingCartItemIndex(null)
+      setShowProductDialog(true)
+      return
+    }
 
-    setSelectedProduct(produto)
-    setEditingCartItem(null)
-    setEditingCartItemIndex(null) // Reset index when adding new item
-    setShowProductDialog(true)
+    const price = Number(produto.precio_unitario) || 0
+    const existingIndex = cart.findIndex(
+      (item) => item.produto.id_produto === produto.id_produto && item.saleUnit === "unidad" && !item.observaciones,
+    )
+    if (existingIndex >= 0) {
+      const current = cart[existingIndex]
+      const next = Number(current.quantidade || current.cantidad || 1) + 1
+      const updated = [...cart]
+      updated[existingIndex] = {
+        ...current,
+        quantidade: next,
+        cantidad: next,
+        subtotal: next * price,
+      }
+      setCart(updated)
+      toast({ title: produto.nome, description: `Quedaron ${next}` })
+      return
+    }
 
+    setCart([
+      ...cart,
+      {
+        produto: { ...produto, precio_unitario: price.toString() },
+        observaciones: "",
+        precio: price,
+        quantidade: 1,
+        cantidad: 1,
+        saleUnit: "unidad",
+        unidad_venta: "unidad",
+        unit: "u",
+        subtotal: price,
+      },
+    ])
+    toast({ title: "Sumado", description: `${produto.nome} × 1` })
+  }
+
+  const changeCartQuantity = (index: number, delta: number) => {
+    setCart(
+      cart.map((item, itemIndex) => {
+        if (itemIndex !== index || item.produto.id_produto === 999) return item
+        const price = Number(item.produto.precio_unitario) || 0
+        const soldByUnit = item.saleUnit === "unidad" || item.unidad_venta === "unidad" || item.produto.tipo_precio === "porcion"
+        if (item.produto.tipo_precio === "peso" && !soldByUnit) {
+          const current = Number(item.peso || item.cantidad || 1)
+          const next = Math.max(1, current + delta)
+          const subtotal = next * price
+          return {
+            ...item,
+            peso: next,
+            peso_real: next,
+            cantidad: next,
+            subtotal,
+            scannedPrice: item.scannedPrice ? subtotal : item.scannedPrice,
+          }
+        }
+        const current = Number(item.quantidade || item.cantidad || 1)
+        const next = Math.max(1, current + delta)
+        const pending = item.produto.tipo_precio === "peso"
+        return {
+          ...item,
+          quantidade: next,
+          cantidad: next,
+          subtotal: pending ? 0 : next * price,
+        }
+      }),
+    )
   }
 
   const handleProductDialogConfirm = (
@@ -818,6 +893,7 @@ export function useCart(input: {
     addToCart,
     editCartItem,
     removeFromCart,
+    changeCartQuantity,
     getCartTotal,
     handleCustomerSubmit,
     handleGoHome,
