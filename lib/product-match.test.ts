@@ -1,7 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict"
 import test from "node:test"
-import { compactCatalog, queryTokens, rankProducts, singularize } from "./product-match.ts"
+import { closestProducts, compactCatalog, queryTokens, rankProducts, singularize } from "./product-match.ts"
 import type { CatalogProduct } from "./order-draft.ts"
 
 const carta: CatalogProduct[] = [
@@ -40,6 +40,27 @@ test("milanga encuentra la milanesa", () => {
 test("un typo corto igual llega a la napolitana", () => {
   const hits = rankProducts("napolitna de pollo", carta)
   assert.equal(hits[0]?.id, 34)
+})
+
+test("empanadas de jamón y queso encuentra Empanadas de JyQ", () => {
+  const jyq: CatalogProduct = { id: 36, nombre: "Empanadas de JyQ", categoria: "Empanadas", precio: 900, tipoPrecio: "unidad" }
+  const hits = rankProducts("empanadas de jamón y queso", [jyq, ...carta])
+  assert.equal(hits[0]?.id, 36)
+  assert.equal(rankProducts("empanadas j y q", [jyq])[0]?.id, 36)
+})
+
+test("napo de pollo encuentra la napolitana, también sin tilde y con typo", () => {
+  assert.equal(rankProducts("napo de pollo", carta)[0]?.id, 34)
+  assert.equal(rankProducts("napolitana de pollo", carta)[0]?.id, 34)
+  assert.equal(rankProducts("napolitna de pollo", carta)[0]?.id, 34)
+})
+
+test("sin match fuerte igual devuelve los parecidos", () => {
+  const hits = closestProducts("empanadas de roquefort", carta, 5)
+  assert.ok(hits.length >= 1)
+  assert.ok(hits.length <= 5)
+  assert.equal(hits[0]?.motivo, "parcial")
+  assert.match(hits[0]?.nombre || hits[0]?.categoria || "", /empanada/i)
 })
 
 test("la carta chica entra compacta en el prompt", () => {

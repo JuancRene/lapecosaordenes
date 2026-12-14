@@ -109,15 +109,15 @@ function tokenScore(query: string, stored: string): { score: number; exact: bool
   return { score: 0, exact: false, motivo: "" }
 }
 
-function bestField(query: string, storedField: string): { score: number; exact: boolean; motivo: string } {
-  const storedTokens = fold(storedField).split(" ").filter(Boolean)
-  const queries = fold(query).split(" ").filter(Boolean)
+function nameTokens(value: string): string[] {
+  return fold(value).split(" ").filter((token) => token.length >= 2)
+}
+
+function bestAgainst(query: string, stored: string[]): { score: number; exact: boolean; motivo: string } {
   let best = { score: 0, exact: false, motivo: "" }
-  for (const part of queries) {
-    for (const stored of storedTokens) {
-      const scored = tokenScore(part, stored)
-      if (scored.score > best.score) best = scored
-    }
+  for (const token of stored) {
+    const scored = tokenScore(query, token)
+    if (scored.score > best.score) best = scored
   }
   return best
 }
@@ -127,6 +127,7 @@ export function rankCustomers(query: CustomerQuery, customers: MatchCustomer[]):
   candidatos: ScoredCustomer[]
 } {
   const phone = (query.telefono || "").trim()
+  const asked = nameTokens(`${query.nombre || ""} ${query.apellido || ""}`)
   const scored: ScoredCustomer[] = []
 
   for (const customer of customers) {
@@ -134,20 +135,20 @@ export function rankCustomers(query: CustomerQuery, customers: MatchCustomer[]):
       scored.push({ ...customer, score: 100, motivo: "telefono", exacto: true })
       continue
     }
+    if (!asked.length) continue
 
-    const first = bestField(query.nombre || "", customer.nombre)
-    const last = (query.apellido || "").trim()
-      ? bestField(query.apellido || "", customer.apellido || "")
-      : { score: 0, exact: false, motivo: "" }
-    const hasLast = Boolean((query.apellido || "").trim())
-    if (hasLast && (first.score === 0 || last.score === 0)) continue
-    const score = hasLast ? Math.round((first.score + last.score) / 2) : first.score
-    if (score < 50) continue
-    const exacto = hasLast ? first.exact && last.exact : first.exact
+    const stored = nameTokens(`${customer.nombre} ${customer.apellido || ""}`)
+    const hits = asked.map((token) => bestAgainst(token, stored))
+    const strong = hits.every((hit) => hit.score >= 50)
+    const useful = hits.filter((hit) => hit.score >= 50)
+    if (!useful.length) continue
+    const average = Math.round(useful.reduce((sum, hit) => sum + hit.score, 0) / asked.length)
+    const score = strong ? average : Math.max(40, Math.round(average * 0.7))
+    const exacto = strong && hits.every((hit) => hit.exact)
     scored.push({
       ...customer,
       score,
-      motivo: hasLast ? `${first.motivo}+${last.motivo}` : first.motivo,
+      motivo: hits.map((hit) => hit.motivo).filter(Boolean).join("+") || "parcial",
       exacto,
     })
   }
