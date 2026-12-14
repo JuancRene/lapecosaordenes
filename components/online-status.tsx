@@ -75,7 +75,7 @@ export function OnlineStatus({ token }: { token: string }) {
 
   return (
     <main className="min-h-screen bg-[#fff7f2] px-4 py-8 text-stone-900">
-      <div className="mx-auto max-w-lg">
+      <div className="mx-auto max-w-5xl">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-700">La Pecosa</p>
         <h1 className="mt-1 text-3xl font-semibold">Tu pedido</h1>
 
@@ -83,7 +83,7 @@ export function OnlineStatus({ token }: { token: string }) {
         {!error && !order && <p className="mt-6 text-stone-600">Buscando el pedido…</p>}
 
         {order && (
-          <div className="mt-6 space-y-4">
+          <div className="mt-6 grid gap-4 lg:grid-cols-2 lg:items-start">
             <section className={`rounded-3xl px-5 py-6 ${TONE[order.tono] || TONE.ok}`}>
               <p className="text-sm font-medium">Número</p>
               <p className="text-5xl font-semibold tracking-tight">#{String(order.numero).padStart(4, "0")}</p>
@@ -121,11 +121,11 @@ export function OnlineStatus({ token }: { token: string }) {
               </div>
             </section>
 
-            <button type="button" onClick={() => void copyLink()} className="h-12 w-full rounded-full bg-stone-900 text-sm font-semibold text-white">
+            <button type="button" onClick={() => void copyLink()} className="h-12 w-full rounded-full bg-stone-900 text-sm font-semibold text-white lg:col-span-2">
               {copied ? "Link copiado" : "Copiar el link para seguir el pedido"}
             </button>
-            <p className="text-center text-sm text-stone-500">Guardá este link. Con eso ves si el local lo confirmó. Esta página se actualiza sola.</p>
-            <a href="/pedir" className="block text-center text-sm font-medium text-red-800">
+            <p className="text-center text-sm text-stone-500 lg:col-span-2">Guardá este link. Con eso ves si el local lo confirmó. Esta página se actualiza sola.</p>
+            <a href="/pedir" className="block text-center text-sm font-medium text-red-800 lg:col-span-2">
               Volver al menú
             </a>
           </div>

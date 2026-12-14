@@ -177,12 +177,12 @@ export function OnlineMenu() {
     return (
       <div className="min-h-screen bg-[#fff7f2] text-stone-900">
         <header className="border-b border-orange-100">
-          <div className="mx-auto max-w-lg px-4 py-4">
+          <div className="mx-auto max-w-6xl px-4 py-4">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-700">La Pecosa</p>
             <h1 className="text-2xl font-semibold">Pedí online</h1>
           </div>
         </header>
-        <main className="mx-auto max-w-lg px-4 py-8">
+        <main className="mx-auto max-w-6xl px-4 py-8">
           <div className="rounded-3xl bg-white p-5 shadow-sm">
             <p className="text-stone-700">{loadError || "Cargando el menú…"}</p>
             {loadError && (
@@ -199,10 +199,10 @@ export function OnlineMenu() {
   return (
     <div className="min-h-screen bg-[#fff7f2] text-stone-900">
       <header className="sticky top-0 z-20 border-b border-orange-100 bg-[#fff7f2]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-700">La Pecosa</p>
-            <h1 className="text-xl font-semibold">Pedí online</h1>
+            <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">Pedí online</h1>
           </div>
           <a href="/" className="text-sm text-stone-500 underline-offset-4 hover:underline">
             Soy del local
@@ -211,7 +211,7 @@ export function OnlineMenu() {
       </header>
 
       {step === "menu" ? (
-        <main className="mx-auto max-w-lg px-4 pb-28 pt-4">
+        <main className="mx-auto max-w-6xl px-4 pb-28 pt-4">
           {!menu.abierto && (
             <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
               Ahora podés mirar el menú, pero el local no está tomando pedidos online.
@@ -235,7 +235,7 @@ export function OnlineMenu() {
                       setCategory(group.nombre)
                       document.getElementById(`cat-${group.nombre}`)?.scrollIntoView({ behavior: "smooth", block: "start" })
                     }}
-                    className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${category === group.nombre ? "bg-red-700 text-white" : "bg-white text-stone-700 shadow-sm"}`}
+                    className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${category === group.nombre ? "bg-red-700 text-white" : "bg-white text-stone-700 shadow-sm"}`}
                   >
                     {group.nombre}
                   </button>
@@ -245,8 +245,8 @@ export function OnlineMenu() {
               <div className="space-y-8">
                 {menu.categorias.map((group) => (
                   <section key={group.nombre} id={`cat-${group.nombre}`} className="scroll-mt-32">
-                    <h2 className="mb-3 text-lg font-semibold">{group.nombre}</h2>
-                    <div className="space-y-3">
+                    <h2 className="mb-3 text-xl font-semibold">{group.nombre}</h2>
+                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                       {group.productos.map((product) => {
                         const cantidad = countFor(product.id)
                         const step = stepOf(product)
@@ -305,7 +305,7 @@ export function OnlineMenu() {
           )}
         </main>
       ) : (
-        <main className="mx-auto max-w-lg px-4 pb-10 pt-4">
+        <main className="mx-auto max-w-6xl px-4 pb-10 pt-4">
           <button type="button" onClick={() => setStep("menu")} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-red-800">
             <ArrowLeft className="h-4 w-4" />
             Volver al menú
@@ -338,7 +338,7 @@ export function OnlineMenu() {
           </div>
 
           <form
-            className="mt-4 space-y-4"
+            className="mt-4 grid gap-4 lg:grid-cols-2"
             onSubmit={(event) => {
               event.preventDefault()
               void submitOrder()
@@ -462,14 +462,14 @@ export function OnlineMenu() {
               <textarea value={notas} onChange={(event) => setNotas(event.target.value)} maxLength={400} rows={3} className="mt-1 w-full rounded-2xl border border-stone-200 bg-white px-4 py-3" />
             </label>
 
-            <div className="rounded-3xl bg-white p-4 shadow-sm">
+            <div className="rounded-3xl bg-white p-4 shadow-sm lg:col-span-2">
               {tipo === "envio" && <div className="flex justify-between text-sm"><span>Envío</span><span>{pesos(envio)}</span></div>}
               <div className="mt-1 flex justify-between text-lg font-semibold"><span>Total</span><span>{pesos(total)}</span></div>
               <p className="mt-1 text-xs text-stone-500">El local confirma el total. Si hay algo por kilo, puede cambiar con el peso.</p>
             </div>
 
             {formError && (
-              <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+              <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800 lg:col-span-2" role="alert">
                 {formError}
               </p>
             )}
@@ -477,7 +477,7 @@ export function OnlineMenu() {
             <button
               type="submit"
               disabled={sending || cart.length === 0 || !menu.abierto}
-              className="h-14 w-full rounded-full bg-red-700 text-base font-semibold text-white disabled:bg-stone-300"
+              className="h-14 w-full rounded-full bg-red-700 text-base font-semibold text-white disabled:bg-stone-300 lg:col-span-2"
             >
               {sending ? "Enviando…" : menu.abierto ? "Enviar pedido" : "Pedidos online pausados"}
             </button>
@@ -487,7 +487,7 @@ export function OnlineMenu() {
 
       {step === "menu" && cart.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-orange-100 bg-white/95 p-3 backdrop-blur">
-          <div className="mx-auto max-w-lg">
+          <div className="mx-auto max-w-6xl">
             <button
               type="button"
               onClick={() => {

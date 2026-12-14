@@ -10,7 +10,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import {
-  ArrowLeft,
   Package,
   Plus,
   Edit,
@@ -22,6 +21,7 @@ import {
   RefreshCw,
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { SectionHeader } from "@/components/section-header"
 import { parsePositiveInt, parsePositivePrice } from "@/lib/numbers"
 
 interface Product {
@@ -762,35 +762,21 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-background">
-      <header className="bg-card border-b border-border p-4">
-        <div className="w-full flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onBack}>
-            <ArrowLeft className="h-5 w-5" />
+    <div className="flex min-h-screen flex-col bg-muted/30">
+      <SectionHeader
+        eyebrow="Administración"
+        title="Productos"
+        description="Precios, categorías y qué se puede vender."
+        onBack={onBack}
+        actions={
+          <Button variant="outline" className="h-11" onClick={handleManualRefresh} disabled={isRefreshing}>
+            <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+            {isRefreshing ? "Actualizando..." : "Actualizar"}
           </Button>
-          <div className="flex items-center gap-3">
-            <div className="rounded-full p-2 bg-primary">
-              <Package className="h-5 w-5 text-secondary-foreground" />
-            </div>
-            <h1 className="text-xl font-semibold">Gestión de Productos</h1>
-          </div>
-          <div className="ml-auto">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleManualRefresh}
-              disabled={isRefreshing}
-              className="flex items-center gap-2 bg-transparent"
-            >
-              <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
-              {isRefreshing ? "Actualizando..." : "Actualizar"}
-            </Button>
-          </div>
-          {/* </CHANGE> */}
-        </div>
-      </header>
+        }
+      />
 
-      <main className="p-6 space-y-6">
+      <main className="mx-auto w-full max-w-[1600px] space-y-6 p-4 sm:p-6">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -1105,18 +1091,20 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
                       <TableCell className="capitalize">{product.tipo_precio}</TableCell>
                       <TableCell>
                         <div className="flex gap-2">
-                          <Button variant="outline" size="sm" onClick={() => handleEdit(product)}>
+                          <Button variant="outline" className="h-11" onClick={() => handleEdit(product)}>
                             <Edit className="h-4 w-4" />
+                            Editar
                           </Button>
                           <Button
                             variant="outline"
-                            size="sm"
+                            className="h-11 text-red-700"
                             onClick={() => {
                               setProductToDelete(product)
                               setDeleteDialogOpen(true)
                             }}
                           >
                             <Trash2 className="h-4 w-4" />
+                            Borrar
                           </Button>
                         </div>
                       </TableCell>
@@ -1124,10 +1112,13 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
                   ))}
                   {filteredProducts.length === 0 && !loading && (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                        {searchTerm || selectedCategory !== "Todos"
-                          ? `No se encontraron productos que coincidan con los filtros aplicados`
-                          : "No hay productos disponibles"}
+                      <TableCell colSpan={6} className="py-12 text-center">
+                        <p className="font-medium text-foreground">
+                          {searchTerm || selectedCategory !== "Todos"
+                            ? "No hay productos con esos filtros"
+                            : "Todavía no hay productos"}
+                        </p>
+                        <p className="mt-1 text-sm text-muted-foreground">Cargalos con el formulario de arriba.</p>
                       </TableCell>
                     </TableRow>
                   )}

@@ -10,10 +10,9 @@ import { PIN_LENGTH } from "@/lib/pin"
 
 interface LoginScreenProps {
   onLogin: (employee: any) => void
-  onAdminAccess: () => void
 }
 
-export function LoginScreen({ onLogin, onAdminAccess }: LoginScreenProps) {
+export function LoginScreen({ onLogin }: LoginScreenProps) {
   const [pin, setPin] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const { toast } = useToast()
@@ -84,25 +83,34 @@ export function LoginScreen({ onLogin, onAdminAccess }: LoginScreenProps) {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6">
-      {/* Admin button in top right */}
-
-      <div className="w-full max-w-lg space-y-10">
-        {/* Logo and title */}
-        <div className="text-center space-y-6">
-          <div className="flex justify-center">
-            
+    <div className="grid min-h-dvh lg:grid-cols-2">
+      <aside className="hidden flex-col justify-between bg-red-600 p-12 text-white lg:flex xl:p-16">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-white/75">Rotisería</p>
+          <h1 className="mt-6 text-6xl font-bold tracking-tight xl:text-7xl">La Pecosa</h1>
+          <p className="mt-6 max-w-md text-lg leading-relaxed text-white/90">
+            Tomá el pedido en el mostrador, mirá qué hay que preparar y cerrá el día desde esta pantalla.
+          </p>
+        </div>
+        <p className="text-sm text-white/75">Retiros: 23, 24, 30 y 31 de diciembre.</p>
+      </aside>
+      <div className="flex items-center justify-center bg-gradient-to-b from-red-50 to-background p-6">
+      <div className="w-full max-w-lg space-y-8">
+        <div className="space-y-3 text-center lg:hidden">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-600 text-2xl font-bold text-white shadow-lg">
+            LP
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-foreground">{"La pecosa"}</h1>
-            
-          </div>
+          <h1 className="text-4xl font-bold tracking-tight text-foreground">La Pecosa</h1>
+          <p className="text-sm text-muted-foreground">Rotisería. Entrá con tu PIN para tomar pedidos.</p>
+        </div>
+        <div className="hidden text-center lg:block">
+          <h2 className="text-3xl font-bold tracking-tight">Ingresá tu PIN</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Cuatro dígitos, como en el mostrador.</p>
         </div>
 
-        {/* PIN Input Card */}
-        <Card className="border-2 leading-6">
-          <CardHeader className="text-center pb-6">
-            <CardTitle className="text-2xl">Ingrese su PIN</CardTitle>
+        <Card className="border bg-card shadow-md">
+          <CardHeader className="pb-2 text-center lg:hidden">
+            <CardTitle className="text-2xl">Ingresá tu PIN</CardTitle>
           </CardHeader>
           <CardContent className="space-y-8">
             {/* PIN Display */}
@@ -171,6 +179,7 @@ export function LoginScreen({ onLogin, onAdminAccess }: LoginScreenProps) {
             Hacer un pedido online
           </a>
         </div>
+      </div>
       </div>
     </div>
   )

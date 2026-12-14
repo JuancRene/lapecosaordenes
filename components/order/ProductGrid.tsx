@@ -213,7 +213,10 @@ export function ProductGrid(props: {
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold text-foreground sm:text-3xl">Productos</h2>
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl xl:text-4xl">Productos</h2>
+          <p className="text-sm text-muted-foreground">Tocá una tarjeta para sumarla al pedido.</p>
+        </div>
         <Button
           variant="outline"
           onClick={handleManualRefresh}
@@ -253,18 +256,24 @@ export function ProductGrid(props: {
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+      {filteredProducts.length === 0 ? (
+        <div className="rounded-2xl border border-dashed bg-card px-6 py-16 text-center">
+          <p className="text-lg font-semibold text-foreground">No hay productos con esa búsqueda</p>
+          <p className="mt-1 text-sm text-muted-foreground">Probá otra categoría o borrá el texto del buscador.</p>
+        </div>
+      ) : (
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
         {filteredProducts.map((produto) => (
           <Card
             key={produto.id_produto}
-            className="cursor-pointer border-2 border-border bg-card transition hover:border-primary/40 hover:shadow-lg"
+            className="cursor-pointer border bg-card shadow-sm transition active:scale-[0.99] hover:border-primary/50 hover:shadow-md"
             onClick={() => addToCart(produto)}
           >
-            <CardContent className="flex min-h-36 flex-col p-4 text-left">
-              <span className="mb-2 text-3xl" role="img" aria-hidden="true">
+            <CardContent className="flex min-h-44 flex-col p-4 text-left xl:min-h-48 xl:p-5">
+              <span className="mb-3 text-4xl" role="img" aria-hidden="true">
                 {getProductEmoji(produto)}
               </span>
-              <h3 className="text-base font-bold leading-snug text-foreground">{produto.nome}</h3>
+              <h3 className="text-base font-bold leading-snug text-foreground xl:text-lg">{produto.nome}</h3>
               <div className="mt-auto pt-3">
                 {produto.precio_unitario && Number(produto.precio_unitario) > 0 ? (
                   <div className="text-xl font-bold text-primary">${formatPrice(produto.precio_unitario)}</div>
@@ -283,6 +292,7 @@ export function ProductGrid(props: {
           </Card>
         ))}
       </div>
+      )}
     </div>
   )
 }

@@ -228,12 +228,15 @@ export function ProductsViewPanel({ onBack, onProductClick, onBarcodeScanner }: 
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Main Content */}
-      <main className="p-6 max-w-7xl mx-auto">
+    <div className="min-h-full bg-muted/30">
+      <main className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 xl:p-8">
         <div className="space-y-6">
-          <div className="flex items-center justify-between mb-6 gap-4">
-            <h1 className="text-3xl font-bold">Seleccionar Productos</h1>
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">Catálogo</p>
+              <h1 className="text-3xl font-bold tracking-tight xl:text-4xl">Productos</h1>
+              <p className="text-sm text-muted-foreground">Tocá uno para sumarlo al pedido.</p>
+            </div>
           </div>
 
           {/* Search Bar */}
@@ -255,7 +258,7 @@ export function ProductsViewPanel({ onBack, onProductClick, onBarcodeScanner }: 
                 key={categoria}
                 variant={selectedCategory === categoria ? "default" : "outline"}
                 onClick={() => setSelectedCategory(categoria)}
-                className="whitespace-nowrap"
+                className="h-11 whitespace-nowrap rounded-full px-4"
               >
                 {categoria}
               </Button>
@@ -269,16 +272,17 @@ export function ProductsViewPanel({ onBack, onProductClick, onBarcodeScanner }: 
               <p className="text-muted-foreground mt-4">Cargando productos...</p>
             </div>
           ) : filteredProducts.length === 0 ? (
-            <div className="text-center py-12">
-              <Package className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-              <p className="text-lg text-muted-foreground">No se encontraron productos</p>
+            <div className="rounded-2xl border border-dashed bg-card px-6 py-16 text-center">
+              <Package className="mx-auto mb-3 h-12 w-12 text-primary/40" />
+              <p className="text-lg font-semibold text-foreground">No hay productos con esa búsqueda</p>
+              <p className="mt-1 text-sm text-muted-foreground">Probá otra categoría o borrá el texto.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {filteredProducts.map((produto) => (
                 <Card
                   key={produto.id_produto}
-                  className="hover:shadow-lg transition-shadow cursor-pointer"
+                  className="cursor-pointer border bg-card shadow-sm transition hover:border-primary/40 hover:shadow-md"
                   onClick={() => {
                     if (onProductClick) {
                       onProductClick(produto)

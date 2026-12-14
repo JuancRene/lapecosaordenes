@@ -14,7 +14,8 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { ArrowLeft, Users, Edit, Trash2, Search, RefreshCw } from "lucide-react"
+import { Users, Edit, Trash2, Search, RefreshCw } from "lucide-react"
+import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/hooks/use-toast"
 
 interface Cliente {
@@ -233,33 +234,21 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-card border-b border-border p-4">
-        <div className="w-full flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={onBack}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div className="flex items-center gap-3">
-              <div className="rounded-full p-2 bg-primary">
-                <Users className="h-5 w-5 text-secondary-foreground" />
-              </div>
-              <h1 className="text-xl font-semibold">Gestión de Clientes</h1>
-            </div>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="gap-2 bg-transparent"
-          >
+    <div className="min-h-screen bg-muted/30">
+      <SectionHeader
+        eyebrow="Administración"
+        title="Clientes"
+        description="Teléfonos y direcciones que ya usaron."
+        onBack={onBack}
+        actions={
+          <Button variant="outline" className="h-11" onClick={handleRefresh} disabled={refreshing}>
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Actualizar
           </Button>
-        </div>
-      </header>
+        }
+      />
 
-      <main className="p-6 space-y-6">
+      <main className="mx-auto w-full max-w-[1400px] space-y-6 p-4 sm:p-6">
         <Card>
           <CardHeader>
             <CardTitle>Buscar Cliente</CardTitle>
@@ -290,9 +279,10 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
                 <p>Cargando clientes...</p>
               </div>
             ) : filteredClients.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No se encontraron clientes</p>
+              <div className="rounded-xl border border-dashed px-6 py-12 text-center">
+                <Users className="mx-auto mb-3 h-10 w-10 text-primary/40" />
+                <p className="font-medium text-foreground">No hay clientes con esa búsqueda</p>
+                <p className="mt-1 text-sm text-muted-foreground">Probá con el teléfono o el apellido.</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -323,18 +313,20 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
-                            <Button variant="ghost" size="icon" onClick={() => handleEdit(client)}>
+                            <Button variant="outline" className="h-11" onClick={() => handleEdit(client)}>
                               <Edit className="h-4 w-4" />
+                              Editar
                             </Button>
                             <Button
-                              variant="ghost"
-                              size="icon"
+                              variant="outline"
+                              className="h-11 text-red-700"
                               onClick={() => {
                                 setClientToDelete(client)
                                 setShowDeleteDialog(true)
                               }}
                             >
-                              <Trash2 className="h-4 w-4 text-destructive" />
+                              <Trash2 className="h-4 w-4" />
+                              Borrar
                             </Button>
                           </div>
                         </TableCell>

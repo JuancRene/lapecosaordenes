@@ -4,6 +4,7 @@ import test from "node:test"
 import {
   addDays,
   cordobaToday,
+  shopCalendarDay,
   csvCell,
   daysInclusive,
   escapeLike,
@@ -22,6 +23,13 @@ const noonUtc = new Date("2026-12-14T15:00:00Z")
 test("el día de Córdoba es UTC-3", () => {
   assert.equal(cordobaToday(new Date("2026-12-14T02:30:00Z")), "2026-12-13")
   assert.equal(cordobaToday(new Date("2026-12-14T03:00:00Z")), "2026-12-14")
+})
+
+test("un horario de la noche en Córdoba no pasa al día siguiente", () => {
+  assert.equal(shopCalendarDay("2026-12-23T21:30:00"), "2026-12-23")
+  assert.equal(shopCalendarDay("2026-12-23"), "2026-12-23")
+  assert.equal(shopCalendarDay("2026-12-24T00:30:00.000Z"), "2026-12-23")
+  assert.equal(shopCalendarDay(new Date("2026-12-24T00:30:00.000Z")), "2026-12-23")
 })
 
 test("el rango por defecto son 14 días y rechaza más de un año", () => {
