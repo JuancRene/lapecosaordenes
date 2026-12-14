@@ -2,7 +2,15 @@ import { generateText, stepCountIs, tool } from "ai"
 import { z } from "zod"
 import { enforceApiAccess } from "@/lib/guard"
 import { readSession } from "@/lib/session"
-import { aiGatewayConfigured, ORDER_CHAT_MAX_CHARS, ORDER_CHAT_MAX_MESSAGES, ORDER_CHAT_MODEL } from "@/lib/order-chat-config"
+import {
+  aiGatewayConfigured,
+  ensureGatewayOidc,
+  GATEWAY_UNAVAILABLE,
+  isGatewayAuthOrCreditError,
+  ORDER_CHAT_MAX_CHARS,
+  ORDER_CHAT_MAX_MESSAGES,
+  ORDER_CHAT_MODEL,
+} from "@/lib/order-chat-config"
 import { allowChatHit } from "@/lib/order-chat-limit"
 import { catalogByIds, findCustomers, searchCatalog } from "@/lib/order-chat-lookup"
 import { buildOrderDraft, resolvePickup, type DraftCustomer, type OrderDraft } from "@/lib/order-draft"
@@ -30,6 +38,7 @@ export async function POST(request: Request) {
       { status: 503 },
     )
   }
+  await ensureGatewayOidc(request)
 
   const session = await readSession(request)
   const key = String(session?.id ?? "anon")
@@ -144,6 +153,9 @@ Si falta algo, hacé una sola pregunta.`,
     })
   } catch (error) {
     console.error("Order chat error:", error instanceof Error ? error.message : "unknown")
+    if (isGatewayAuthOrCreditError(error)) {
+      return Response.json({ error: GATEWAY_UNAVAILABLE, codigo: "gateway" }, { status: 502 })
+    }
     return Response.json({ error: "No pude armar el pedido. Probá de nuevo." }, { status: 502 })
   }
 }
