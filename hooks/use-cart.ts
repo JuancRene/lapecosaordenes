@@ -5,6 +5,7 @@ import { useToast } from "@/hooks/use-toast"
 import { printTicket } from "@/lib/print-utils"
 import { validatePickupTime } from "@/components/order/pickup-dates"
 import { emptyCustomer, type CartItem, type CustomerData, type Empleado, type OrderView, type Produto, type ValidationErrors } from "@/components/order/types"
+import type { OrderDraft } from "@/lib/order-draft"
 
 type ToastFn = ReturnType<typeof useToast>["toast"]
 
@@ -884,6 +885,60 @@ export function useCart(input: {
     syncDeliveryCostToCart()
   }, [customer?.tipoEntrega, deliveryCost])
 
+  const applyDraft = (draft: OrderDraft) => {
+    setCustomer({
+      nombre: draft.customer.nombre,
+      apellido: draft.customer.apellido,
+      telefono: draft.customer.telefono,
+      direccion: "",
+      numero_calle: draft.numero,
+      calle: draft.calle,
+      piso: draft.piso,
+      departamento: draft.departamento,
+      tipoEntrega: draft.tipoEntrega,
+      fechaRetiro: draft.tipoEntrega === "retiro" ? draft.fecha : "",
+      fechaEnvio: draft.tipoEntrega === "envio" ? draft.fecha : "",
+      metodoPago: "efectivo",
+      tomadoPorTelefono: draft.tomadoPorTelefono,
+    })
+    setCart(
+      draft.items.map((item) => {
+        const tipo = item.tipoPrecio === "kilo" || item.tipoPrecio === "peso" || item.tipoPrecio === "porcion" ? item.tipoPrecio : "unidad"
+        const saleUnit = item.unidad === "kg" ? "kg" : tipo === "porcion" ? "porcion" : "unidad"
+        return {
+          produto: {
+            id_produto: item.productId,
+            nome: item.nombre,
+            precio_unitario: item.precioUnitario,
+            tipo_precio: tipo,
+            activo: true,
+            fecha_creacion: "",
+          },
+          cantidad: item.cantidad,
+          quantidade: item.cantidad,
+          saleUnit,
+          unidad_venta: item.unidad === "kg" ? "kg" : "unidad",
+          precio: item.precioUnitario,
+          subtotal: item.subtotal,
+          peso: item.unidad === "kg" ? item.cantidad : undefined,
+          observaciones: "",
+        }
+      }),
+    )
+    setShowCustomerForm(false)
+  }
+
+  useEffect(() => {
+    const raw = sessionStorage.getItem("pecosa-order-draft")
+    if (!raw) return
+    sessionStorage.removeItem("pecosa-order-draft")
+    try {
+      applyDraft(JSON.parse(raw) as OrderDraft)
+    } catch {
+      // El borrador no se pudo leer.
+    }
+  }, [])
+
   return {
     customer,
     setCustomer,
@@ -900,6 +955,7 @@ export function useCart(input: {
     handleCustomerSubmit,
     handleGoHome,
     handleSaveOrder,
+    applyDraft,
     handleNewOrder,
     handlePrintTicket,
     selectedProduct,

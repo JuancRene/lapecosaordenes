@@ -29,7 +29,8 @@ export default function HomePage() {
           return
         }
 
-        if (employee.rol === "administrador") {
+        const borrador = new URLSearchParams(window.location.search).get("borrador") === "1"
+        if (employee.rol === "administrador" && !borrador) {
           redirecting = true
           window.location.href = "/admin"
           return

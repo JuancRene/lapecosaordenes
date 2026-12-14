@@ -5,6 +5,7 @@ import dynamic from "next/dynamic"
 import { useToast } from "@/hooks/use-toast"
 import { formatPrice } from "@/lib/utils"
 import { AppHeader } from "./app-header"
+import { OrderChat } from "./order-chat"
 import { ProductDialog } from "@/components/ui/product-dialog"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { OrderSuccessDialog } from "@/components/order-success-dialog"
@@ -94,6 +95,17 @@ export default function OrderInterface({
   const navigate = (view: string) => setCurrentView(view as OrderView)
   const openScanner = () => setIsScannerModalOpen(true)
 
+  const chat = (
+    <OrderChat
+      employee={employee}
+      vendedorNumero={sellerNumber}
+      onEditDraft={(draft) => {
+        order.applyDraft(draft)
+        setCurrentView("home")
+      }}
+    />
+  )
+
   const scannerDialog = (
     <Dialog open={isScannerModalOpen} onOpenChange={setIsScannerModalOpen}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -122,6 +134,7 @@ export default function OrderInterface({
             onBarcodeScanner={openScanner}
           />
         </AppHeader>
+        {chat}
         {scannerDialog}
       </>
     )
@@ -142,6 +155,7 @@ export default function OrderInterface({
             <AdminPanel onBack={() => setCurrentView("home")} onEditOrder={onEditOrder} />
           </div>
         </AppHeader>
+        {chat}
         {scannerDialog}
       </>
     )
@@ -162,6 +176,7 @@ export default function OrderInterface({
             <OrdersDashboard employee={employee} onBack={() => setCurrentView("home")} onEditOrder={onEditOrder} />
           </div>
         </AppHeader>
+        {chat}
         {scannerDialog}
       </>
     )
@@ -319,6 +334,7 @@ export default function OrderInterface({
         onPrintTicket={order.handlePrintTicket}
       />
       {scannerDialog}
+      {chat}
     </AppHeader>
   )
 }

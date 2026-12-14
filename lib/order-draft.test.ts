@@ -1,0 +1,82 @@
+// @ts-nocheck
+import assert from "node:assert/strict"
+import test from "node:test"
+import { buildOrderDraft, draftToOrderBody, resolvePickup, vendorNumberOk, type CatalogProduct } from "./order-draft.ts"
+
+const catalog: CatalogProduct[] = [
+  { id: 12, nombre: "Pollo al horno", precio: 8900, tipoPrecio: "unidad" },
+  { id: 21, nombre: "Vacío", precio: 14500, tipoPrecio: "kilo" },
+  { id: 41, nombre: "Papas fritas", precio: 3500, tipoPrecio: "porcion" },
+]
+
+const cliente = {
+  id: 4,
+  nombre: "Juan",
+  apellido: "Pérez",
+  telefono: "3511234567",
+  nuevo: false,
+  elegidoPor: "telefono" as const,
+}
+
+test("el 24 a la tarde cae en el turno de la tarde", () => {
+  const pickup = resolvePickup({ dia: 24, turno: "tarde" }, 2026)
+  assert.equal(pickup.ok, true)
+  assert.equal(pickup.fecha, "2026-12-24T17:30")
+})
+
+test("un día que no es de retiro no arma el borrador", () => {
+  const draft = buildOrderDraft(
+    {
+      customer: cliente,
+      items: [{ productId: 12, cantidad: 2, unidad: "unidad" }],
+      tipoEntrega: "retiro",
+      fecha: "2026-12-25T11:00",
+    },
+    catalog,
+  )
+  assert.equal(draft.listo, false)
+  assert.match(draft.preguntas.join(" "), /23, 24, 30 y 31/)
+})
+
+test("el precio sale de la carta y el total cierra", () => {
+  const draft = buildOrderDraft(
+    {
+      customer: cliente,
+      items: [
+        { productId: 12, cantidad: 2, unidad: "unidad" },
+        { productId: 41, cantidad: 1, unidad: "porcion" },
+      ],
+      tipoEntrega: "retiro",
+      fecha: "2026-12-24T17:30",
+    },
+    catalog,
+  )
+  assert.equal(draft.listo, true)
+  assert.equal(draft.total, 8900 * 2 + 3500)
+  assert.equal(draft.turno, "tarde")
+  const body = draftToOrderBody(draft, { employeeId: 2, vendedorNumero: "7" })
+  assert.equal(body.vendedorNumero, "7")
+  assert.equal(body.cart[0].produto.precio_unitario, 8900)
+  assert.equal(body.customer.fechaRetiro, "2026-12-24T17:30")
+})
+
+test("un corte por kilo sin unidad pregunta antes de guardar", () => {
+  const draft = buildOrderDraft(
+    {
+      customer: cliente,
+      items: [{ productId: 21, cantidad: 1 }],
+      tipoEntrega: "retiro",
+      fecha: "2026-12-24T17:30",
+    },
+    catalog,
+  )
+  assert.equal(draft.listo, false)
+  assert.match(draft.preguntas.join(" "), /kilo/)
+})
+
+test("el número de vendedor es el mismo que pide el mostrador", () => {
+  assert.equal(vendorNumberOk("7"), true)
+  assert.equal(vendorNumberOk("12"), true)
+  assert.equal(vendorNumberOk(""), false)
+  assert.equal(vendorNumberOk("123"), false)
+})

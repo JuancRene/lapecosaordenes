@@ -4,12 +4,15 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { LogOut } from "lucide-react"
 import { AdminPanel } from "@/components/admin-panel"
+import { OrderChat } from "@/components/order-chat"
 import { Button } from "@/components/ui/button"
 import { isAdminRole } from "@/lib/pin"
+import type { Empleado } from "@/lib/database"
 
 export default function AdminPage() {
   const router = useRouter()
   const [ready, setReady] = useState(false)
+  const [employee, setEmployee] = useState<Empleado | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -27,6 +30,7 @@ export default function AdminPage() {
           router.replace("/")
           return
         }
+        setEmployee(data.employee)
         setReady(true)
       } catch {
         if (!cancelled) router.replace("/")
@@ -61,6 +65,16 @@ export default function AdminPage() {
         </div>
       </header>
       <AdminPanel onBack={() => router.replace("/")} />
+      {employee && (
+        <OrderChat
+          employee={employee}
+          vendedorNumero=""
+          onEditDraft={(draft) => {
+            sessionStorage.setItem("pecosa-order-draft", JSON.stringify(draft))
+            router.push("/?borrador=1")
+          }}
+        />
+      )}
     </div>
   )
 }
