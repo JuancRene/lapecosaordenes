@@ -122,6 +122,37 @@
     @apply bg-background text-foreground;
   }
 
+  .pecosa {
+    --background: #f6f1e7;
+    --foreground: #1c1612;
+    --card: #fffdf8;
+    --card-foreground: #1c1612;
+    --primary: #c23b2e;
+    --primary-foreground: #fffdf8;
+    --muted: #efe7da;
+    --muted-foreground: #5c534c;
+    --border: #e6d9c6;
+    --input: #fffdf8;
+    --ring: #c23b2e;
+    --radius: 1rem;
+    font-family: var(--font-outfit), ui-sans-serif, sans-serif;
+    background: #f6f1e7;
+    color: #1c1612;
+  }
+
+  .pecosa :is(h1, h2, h3, .font-display) {
+    font-family: var(--font-fraunces), Georgia, serif;
+    letter-spacing: -0.03em;
+  }
+
+  .customer-panel .grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .customer-panel .flex.gap-2 {
+    flex-wrap: wrap;
+  }
+
   input[type="number"]::-webkit-outer-spin-button,
   input[type="number"]::-webkit-inner-spin-button {
     -webkit-appearance: none;

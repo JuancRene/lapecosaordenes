@@ -47,11 +47,14 @@ export default function AdminPage() {
   if (!ready) return <div className="min-h-screen bg-background" />
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-red-600 px-4 py-3 text-white shadow">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-          <h1 className="text-xl font-bold">La Pecosa</h1>
-          <Button type="button" variant="ghost" className="text-white hover:bg-white/20" onClick={() => void logout()}>
+    <div className="pecosa min-h-screen bg-[#f6f1e7]">
+      <header className="border-b border-[#eadfce] bg-[#fffaf3] px-4 py-3">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c23b2e]">Administración</p>
+            <h1 className="font-display text-3xl leading-none">La Pecosa</h1>
+          </div>
+          <Button type="button" variant="outline" className="h-12 rounded-2xl" onClick={() => void logout()}>
             <LogOut className="h-4 w-4" />
             Salir
           </Button>

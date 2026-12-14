@@ -1,5 +1,6 @@
 "use client"
 
+import { Phone, Store, Truck, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -52,8 +53,8 @@ function PickupSchedule(props: {
               type="button"
               aria-pressed={active}
               onClick={() => chooseDay(day)}
-              className={`min-h-11 min-w-16 shrink-0 rounded-xl px-3 text-sm font-semibold ${
-                active ? "bg-primary text-primary-foreground shadow" : "border-2 border-border bg-card text-foreground"
+              className={`min-h-12 min-w-16 shrink-0 rounded-2xl px-3 text-sm font-semibold ${
+                active ? "bg-[#c23b2e] text-white shadow-sm" : "border border-[#eadfce] bg-white text-[#1c1612]"
               }`}
             >
               {day}/12
@@ -87,6 +88,7 @@ function PickupSchedule(props: {
 }
 
 export function CustomerForm(props: {
+  panel?: boolean
   customer: CustomerData
   setCustomer: (customer: CustomerData) => void
   validationErrors: ValidationErrors
@@ -102,6 +104,7 @@ export function CustomerForm(props: {
   handleSellerNumberChange: (value: string) => void
 }) {
   const {
+    panel,
     customer,
     setCustomer,
     validationErrors,
@@ -118,10 +121,10 @@ export function CustomerForm(props: {
   } = props
 
   return (
-              <Card className="mx-auto w-full max-w-6xl border bg-card shadow-sm">
-                <CardHeader>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Nuevo pedido</p>
-                  <CardTitle className="text-3xl tracking-tight">Datos del cliente</CardTitle>
+              <Card className={panel ? "customer-panel border-0 bg-transparent shadow-none" : "mx-auto w-full max-w-6xl border-0 bg-white shadow-[0_20px_50px_rgba(28,22,18,0.08)] rounded-3xl"}>
+                <CardHeader className={panel ? "px-0" : undefined}>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#c23b2e]">Nuevo pedido</p>
+                  <CardTitle className="font-display text-4xl tracking-tight">Cliente</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_180px] md:items-start">
@@ -282,7 +285,8 @@ export function CustomerForm(props: {
                             }}
                             className="w-24 h-11 text-sm"
                           >
-                            📞 Sí
+                            <Phone className="h-4 w-4" />
+                            Sí
                           </Button>
                           <Button
                             type="button"
@@ -295,7 +299,8 @@ export function CustomerForm(props: {
                             }}
                             className="w-24 h-11 text-sm"
                           >
-                            ❌ No
+                            <X className="h-4 w-4" />
+                            No
                           </Button>
                         </div>
                         {validationErrors.tomadoPorTelefono && (
@@ -322,7 +327,8 @@ export function CustomerForm(props: {
                             }}
                             className="flex-1 h-11 text-sm"
                           >
-                            🏪 Retiro en Local
+                            <Store className="h-4 w-4" />
+                            Retiro
                           </Button>
                           <Button
                             type="button"
@@ -335,7 +341,8 @@ export function CustomerForm(props: {
                             }}
                             className="flex-1 h-11 text-sm"
                           >
-                            🚚 Envío a Domicilio
+                            <Truck className="h-4 w-4" />
+                            Envío
                           </Button>
                         </div>
                         {validationErrors.tipoEntrega && (
@@ -479,7 +486,7 @@ export function CustomerForm(props: {
                               }}
                               className="flex-1 h-11 text-sm"
                             >
-                              💳 Tarjeta
+                              Tarjeta
                             </Button>
                           </div>
                           {validationErrors.metodoPago && (
@@ -493,9 +500,9 @@ export function CustomerForm(props: {
                     <Button
                       onClick={handleCustomerSubmit}
                       size="lg"
-                      className="w-full h-12 text-lg font-bold bg-primary hover:bg-primary/90 text-primary-foreground kiosk-button shadow-lg"
+                      className="h-14 w-full rounded-2xl text-base font-semibold"
                     >
-                      Continuar con el Pedido
+                      {panel ? "Confirmar datos" : "Continuar con el pedido"}
                     </Button>
                   </div>
                 </CardContent>

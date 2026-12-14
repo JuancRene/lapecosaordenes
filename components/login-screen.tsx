@@ -84,17 +84,17 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <aside className="hidden flex-col justify-between bg-red-600 p-12 text-white lg:flex xl:p-16">
+      <aside className="hidden flex-col justify-between bg-[#241c17] p-12 text-[#f6f1e7] lg:flex xl:p-16">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-white/75">Rotisería</p>
-          <h1 className="mt-6 text-6xl font-bold tracking-tight xl:text-7xl">La Pecosa</h1>
-          <p className="mt-6 max-w-md text-lg leading-relaxed text-white/90">
-            Tomá el pedido en el mostrador, mirá qué hay que preparar y cerrá el día desde esta pantalla.
+          <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[#e7b2a8]">Rotisería</p>
+          <h1 className="mt-6 font-display text-7xl leading-none xl:text-8xl">La Pecosa</h1>
+          <p className="mt-6 max-w-md text-lg leading-relaxed text-[#f6f1e7]/80">
+            El mostrador, los pedidos y lo que hay que hornear, en una sola pantalla.
           </p>
         </div>
-        <p className="text-sm text-white/75">Retiros: 23, 24, 30 y 31 de diciembre.</p>
+        <p className="text-sm text-[#f6f1e7]/60">Retiros: 23, 24, 30 y 31 de diciembre.</p>
       </aside>
-      <div className="flex items-center justify-center bg-gradient-to-b from-red-50 to-background p-6">
+      <div className="pecosa flex items-center justify-center p-6">
       <div className="w-full max-w-lg space-y-8">
         <div className="space-y-3 text-center lg:hidden">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-600 text-2xl font-bold text-white shadow-lg">
