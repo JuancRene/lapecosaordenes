@@ -1,10 +1,12 @@
 // Database connection and query utilities
-import { neon } from "@neondatabase/serverless"
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless"
 import { isUniqueViolation, rowsOf } from "./db-errors"
 import { clockKind } from "./stats-sql"
 import { assertOrderListSql, type OrderClock } from "./orders-list"
 
-let sql: ReturnType<typeof neon> | null = null
+type ShopSql = NeonQueryFunction<false, false>
+
+let sql: ShopSql | null = null
 
 function getDatabase() {
   if (!sql) {
@@ -22,7 +24,7 @@ function getDatabase() {
     }
 
     try {
-      sql = neon(databaseUrl)
+      sql = neon(databaseUrl) as ShopSql
     } catch (error) {
       console.error("Error creating database connection:", error)
       throw new Error(`Error connecting to database: ${error instanceof Error ? error.message : String(error)}`)
@@ -50,8 +52,8 @@ export interface Produto {
   id_produto: number
   nome: string
   imagen?: string
-  precio_unitario?: number
-  tipo_precio: "unidad" | "kilo" | "porcion"
+  precio_unitario?: number | string
+  tipo_precio: "unidad" | "kilo" | "porcion" | "peso"
   categoria?: string
   activo: boolean
   fecha_creacion: string
@@ -84,6 +86,9 @@ export interface Pedido {
   cliente_numero_calle?: string
   cliente_piso?: string
   cliente_departamento?: string
+  fecha?: string
+  fecha_pedido?: string
+  direccion_cliente?: string
 }
 
 export interface DetallePedido {
@@ -98,6 +103,7 @@ export interface DetallePedido {
   producto_nombre?: string
   producto_tipo_precio?: string
   unidad_venta?: string // "kg" or "unidad"
+  vendido_por_unidad?: boolean
   peso_real?: number // Added peso_real field for actual weight when sold by unit
   producto_precio?: number // Added producto_precio field for unit price
 }
@@ -117,6 +123,12 @@ export interface Cliente {
 }
 
 // Database query functions
+function firstRow<T>(rows: Record<string, any>[]): T {
+  const row = rowsOf<T>(rows)[0]
+  if (row === undefined) throw new Error("La consulta no devolvió filas")
+  return row
+}
+
 function withoutPin(row: Record<string, unknown>): Record<string, unknown> {
   const copy = { ...row }
   delete copy.pin
@@ -206,7 +218,7 @@ export async function deleteEmployee(id: number): Promise<void> {
 export async function getProductos(): Promise<Produto[]> {
   try {
     const db = getDatabase()
-    return await db`
+    return rowsOf<Produto>(await db`
       SELECT
         id_producto as id_produto,
         nombre as nome,
@@ -220,7 +232,7 @@ export async function getProductos(): Promise<Produto[]> {
       FROM productos
       WHERE activo = true
       ORDER BY categoria, nome
-    `
+    `)
   } catch (error) {
     console.error("Error in getProductos:", error)
     throw new Error(`Error connecting to database: ${error instanceof Error ? error.message : String(error)}`)
@@ -229,7 +241,7 @@ export async function getProductos(): Promise<Produto[]> {
 
 export async function getProductosByCategoria(categoria: string): Promise<Produto[]> {
   const db = getDatabase()
-  return await db`SELECT * FROM productos WHERE categoria = ${categoria} AND activo = true ORDER BY nome`
+  return rowsOf<Produto>(await db`SELECT * FROM productos WHERE categoria = ${categoria} AND activo = true ORDER BY nome`)
 }
 
 export async function getCategorias(): Promise<string[]> {
@@ -280,7 +292,7 @@ export async function createProduct(
       VALUES (${customId}, ${nome}, ${categoria}, ${precio}, ${tipo_precio}, ${imagen || "/placeholder.svg?height=200&width=200"}, ${permite_venta_por_unidad || false})
       RETURNING id_producto as id_produto, nombre as nome, categoria, precio_unitario as precio, tipo_precio, imagen, permite_venta_por_unidad
     `
-    return result[0]
+    return firstRow<Produto>(result)
   }
 
   const result = await db`
@@ -289,7 +301,7 @@ export async function createProduct(
     RETURNING id_producto as id_produto, nombre as nome, categoria, precio_unitario as precio, tipo_precio, imagen, permite_venta_por_unidad
   `
 
-  return result[0]
+  return firstRow<Produto>(result)
 }
 
 export class ProductUpdateError extends Error {
@@ -520,12 +532,12 @@ export async function getPedidoById(id_pedido: number): Promise<Pedido | null> {
   LEFT JOIN clientes c ON p.telefono_cliente = c.telefono
   WHERE p.id_pedido = ${id_pedido}
   `
-  return result[0] || null
+  return rowsOf<Pedido>(result)[0] ?? null
 }
 
 export async function getDetallePedido(id_pedido: number): Promise<DetallePedido[]> {
   const db = getDatabase()
-  return await db`
+  return rowsOf<DetallePedido>(await db`
     SELECT dp.*, 
            pr.nombre as producto_nombre, 
            pr.tipo_precio as producto_tipo_precio,
@@ -534,7 +546,7 @@ export async function getDetallePedido(id_pedido: number): Promise<DetallePedido
     LEFT JOIN productos pr ON dp.id_producto = pr.id_producto
     WHERE dp.id_pedido = ${id_pedido}
     ORDER BY dp.fecha_creacion
-  `
+  `)
 }
 
 export async function updatePedidoEstado(id_pedido: number, estado: string): Promise<void> {
@@ -578,24 +590,24 @@ export async function calculatePedidoTotal(id_pedido: number): Promise<void> {
 
 export async function searchCustomersByPhone(phone: string): Promise<Cliente[]> {
   const db = getDatabase()
-  return await db`
+  return rowsOf<Cliente>(await db`
     SELECT * FROM clientes 
     WHERE telefono LIKE ${`%${phone}%`} 
     ORDER BY fecha_actualizacion DESC 
     LIMIT 10
-  `
+  `)
 }
 
 export async function searchCustomersByName(name: string): Promise<Cliente[]> {
   const db = getDatabase()
-  return await db`
+  return rowsOf<Cliente>(await db`
     SELECT * FROM clientes 
     WHERE nombre ILIKE '%' || ${name} || '%'
        OR apellido ILIKE '%' || ${name} || '%'
        OR (nombre || ' ' || apellido) ILIKE '%' || ${name} || '%'
     ORDER BY fecha_actualizacion DESC 
     LIMIT 10
-  `
+  `)
 }
 
 // Una sola consulta: teléfono o nombre/apellido, con el mismo tope que antes (10 + 10).
@@ -624,18 +636,18 @@ export async function searchCustomers(query: string): Promise<Cliente[]> {
 
 export async function searchCustomersByApellido(apellido: string): Promise<Cliente[]> {
   const db = getDatabase()
-  return await db`
+  return rowsOf<Cliente>(await db`
     SELECT * FROM clientes 
     WHERE apellido ILIKE '%' || ${apellido} || '%'
     ORDER BY apellido ASC, nombre ASC
     LIMIT 10
-  `
+  `)
 }
 
 export async function getCustomerByPhone(phone: string): Promise<Cliente | null> {
   const db = getDatabase()
   const result = await db`SELECT * FROM clientes WHERE telefono = ${phone}`
-  return result[0] || null
+  return rowsOf<Cliente>(result)[0] ?? null
 }
 
 // Added calle and numero_calle to update and insert
@@ -672,14 +684,14 @@ export async function createOrUpdateCustomer(customerData: {
       WHERE telefono = ${customerData.telefono}
       RETURNING *
     `
-    return result[0]
+    return firstRow<Cliente>(result)
   } else {
     const result = await db`
       INSERT INTO clientes (nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento)
       VALUES (${customerData.nombre}, ${customerData.apellido || null}, ${customerData.telefono}, ${customerData.direccion || ""}, ${customerData.calle || null}, ${customerData.numero_calle || null}, ${customerData.piso || null}, ${customerData.departamento || null})
       RETURNING *
     `
-    return result[0]
+    return firstRow<Cliente>(result)
   }
 }
 
@@ -712,7 +724,7 @@ export async function updateCustomer(
     WHERE id = ${id}
     RETURNING *
   `
-  return result[0]
+  return firstRow<Cliente>(result)
 }
 
 export async function deleteCustomer(id: number): Promise<void> {
@@ -877,7 +889,7 @@ export async function getPedidos(): Promise<Pedido[]> {
       ORDER BY p.id_pedido DESC
     `
 
-    return result
+    return rowsOf<Pedido>(result)
   } catch (error) {
     console.error("DB: Error in getPedidos():", error)
     console.error("DB: Error details:", error instanceof Error ? error.message : "Unknown error")
@@ -1050,7 +1062,7 @@ export async function getAllCustomers(): Promise<Cliente[]> {
       ORDER BY fecha_actualizacion DESC 
       LIMIT 100
     `
-    return customers
+    return rowsOf<Cliente>(customers)
   } catch (error) {
     console.error("Error fetching customers:", error)
     throw error

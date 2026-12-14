@@ -20,7 +20,7 @@ interface OrderItem {
   observaciones?: string
   id_producto?: number
   unidad_venta?: string
-  peso_real?: number // Add peso_real to OrderItem interface
+  peso_real?: number | null
   producto_precio?: number // Added producto_precio to OrderItem interface
 }
 
@@ -347,7 +347,7 @@ export function BarcodeScannerInterface() {
       setScaleBarcode("")
 
       const allProcessed = updatedWeightProducts.every((p) => p.processed)
-      if (allProcessed) {
+      if (allProcessed && order) {
         try {
           const statusResponse = await fetch(`/api/orders/${order.id_pedido}`, {
             method: "PATCH",
@@ -370,7 +370,7 @@ export function BarcodeScannerInterface() {
           setProcessedSubtotals(expectedSubtotals)
 
           try {
-            await printTicketWithData(order.id_pedido, apiData.order, apiData.details, 1, false, true, false)
+            await printTicketWithData(apiData.order, apiData.details, 1, false, true, false)
           } catch (error) {
             console.error("Error printing ticket:", error)
             toast({
@@ -425,7 +425,7 @@ export function BarcodeScannerInterface() {
     if (!order) return
 
     try {
-      await printTicket(order.id_pedido, 1, false, true, false, processedSubtotals)
+      await printTicket(order.id_pedido, 1, false, true, false, true, processedSubtotals)
     } catch (error) {
       console.error("Error printing ticket:", error)
       toast({

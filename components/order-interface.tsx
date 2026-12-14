@@ -173,7 +173,6 @@ export default function OrderInterface({
         currentView={currentView}
         onNavigate={navigate}
         onLogout={onLogout}
-        onBarcodeScanner={openScanner}
       />
       <div className="min-h-0 flex-1 overflow-hidden bg-muted/30">
         <div className="flex h-full min-h-0">
@@ -320,7 +319,6 @@ export default function OrderInterface({
         orderId={order.lastOrderId || 0}
         onNewOrder={order.handleNewOrder}
         onPrintTicket={order.handlePrintTicket}
-        onLogout={onLogout}
       />
       {scannerDialog}
     </div>

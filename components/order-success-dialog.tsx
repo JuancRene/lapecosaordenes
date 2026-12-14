@@ -16,7 +16,7 @@ interface OrderSuccessDialogProps {
   onOpenChange: (open: boolean) => void
   orderId: number
   onNewOrder: () => void
-  onPrintTicket: (copies?: number, forClient?: boolean) => void
+  onPrintTicket: (copies?: number, forClient?: boolean) => void | Promise<void>
 }
 
 export function OrderSuccessDialog({

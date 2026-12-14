@@ -87,7 +87,7 @@ function PickupSchedule(props: {
 }
 
 export function CustomerForm(props: {
-  customer: CustomerData | null
+  customer: CustomerData
   setCustomer: (customer: CustomerData) => void
   validationErrors: ValidationErrors
   setValidationErrors: (value: ValidationErrors | ((prev: ValidationErrors) => ValidationErrors)) => void

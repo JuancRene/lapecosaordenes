@@ -13,7 +13,7 @@ interface ProductDialogProps {
   isOpen: boolean
   onClose: () => void
   product: {
-    id: string
+    id: string | number
     name: string
     price: number
     unit: string
@@ -22,8 +22,8 @@ interface ProductDialogProps {
   }
   initialQuantity?: number
   initialObservations?: string
-  initialSaleUnit?: "kg" | "unidad"
-  onConfirm: (quantity: number, observations: string, customPrice?: number, saleUnit?: "kg" | "unidad") => void
+  initialSaleUnit?: "kg" | "unidad" | "porcion"
+  onConfirm: (quantity: number, observations: string, customPrice?: number, saleUnit?: "kg" | "unidad" | "porcion") => void
 }
 
 export function ProductDialog({
@@ -40,7 +40,7 @@ export function ProductDialog({
   const [customPrice, setCustomPrice] = useState(product.price || 0)
   const [quantityInput, setQuantityInput] = useState(initialQuantity.toString())
   const [hasBeenFocused, setHasBeenFocused] = useState(false)
-  const [saleUnit, setSaleUnit] = useState<"kg" | "unidad">(initialSaleUnit)
+  const [saleUnit, setSaleUnit] = useState<"kg" | "unidad" | "porcion">(initialSaleUnit)
 
   useEffect(() => {
     if (isOpen) {

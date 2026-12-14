@@ -53,10 +53,10 @@ export function TimeRangePicker({
   }
 
   const availableTimes = getAvailableTimes()
-  const isEnvioMode = tipoPedido === "envio"
+  const isEnvioMode = Array.isArray(availableTimes)
   const envioTimes = isEnvioMode ? availableTimes : []
-  const morningTimes = !isEnvioMode ? availableTimes.morningTimes : []
-  const afternoonTimes = !isEnvioMode ? availableTimes.afternoonTimes : []
+  const morningTimes = isEnvioMode ? [] : availableTimes.morningTimes
+  const afternoonTimes = isEnvioMode ? [] : availableTimes.afternoonTimes
 
   useEffect(() => {
 
@@ -152,7 +152,6 @@ export function TimeRangePicker({
             selected={date}
             onSelect={handleDateChange}
             disabled={disabledDays}
-            initialFocus
             locale={es}
           />
         </PopoverContent>

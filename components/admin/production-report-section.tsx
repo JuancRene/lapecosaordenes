@@ -93,8 +93,8 @@ interface ProductionItem {
   categoria: string
   tipo_precio: string
   total_cantidad: number
-  total_peso: number
-  unidad: string // Added to ProductionItem
+  total_peso?: number
+  unidad?: string
   observaciones?: string | null // Added for detailed products
   // ADDED: Para el reporte de produccion por producto
   cantidad?: number // Added for use in groupedData

@@ -4,7 +4,7 @@ export interface OrderInterfaceProps {
   employee: Empleado
   onLogout: () => void
   editOrderId?: number
-  onEditOrder?: (orderId: number) => void
+  onEditOrder?: (orderId: number, employeeId: number) => void
   onClearEditMode?: () => void
 }
 

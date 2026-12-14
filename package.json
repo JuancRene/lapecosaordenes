@@ -9,6 +9,7 @@
     "lint": "next lint",
     "start": "next start",
     "test": "node --experimental-strip-types --import ./scripts/register-ts.mjs --test lib/*.test.ts components/order/*.test.ts",
+    "typecheck": "tsc --noEmit",
     "backup:db": "node scripts/db-backup/backup.mjs",
     "restore:db": "node scripts/db-backup/restore.mjs",
     "test:backup": "node scripts/db-backup/roundtrip.test.mjs"
