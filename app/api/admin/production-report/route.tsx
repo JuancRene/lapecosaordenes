@@ -23,10 +23,11 @@ export async function GET(request: NextRequest) {
           pr.tipo_precio,
           dp.observaciones,
           pr.id_producto,
-          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
           SUM(dp.cantidad) as total_cantidad,
           SUM(CASE WHEN NOT COALESCE(dp.vendido_por_unidad, false) AND dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
-          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad
+          COALESCE(dp.vendido_por_unidad, false) as vendido_por_unidad,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
@@ -47,10 +48,11 @@ export async function GET(request: NextRequest) {
           pr.tipo_precio,
           dp.observaciones,
           pr.id_producto,
-          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
           SUM(dp.cantidad) as total_cantidad,
           SUM(CASE WHEN NOT COALESCE(dp.vendido_por_unidad, false) AND dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
-          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad
+          COALESCE(dp.vendido_por_unidad, false) as vendido_por_unidad,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
@@ -72,10 +74,11 @@ export async function GET(request: NextRequest) {
           pr.tipo_precio,
           dp.observaciones,
           pr.id_producto,
-          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
           SUM(dp.cantidad) as total_cantidad,
           SUM(CASE WHEN NOT COALESCE(dp.vendido_por_unidad, false) AND dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
-          CASE WHEN COALESCE(dp.vendido_por_unidad, false) THEN 'unidad' ELSE dp.unidad_venta END as unidad
+          COALESCE(dp.vendido_por_unidad, false) as vendido_por_unidad,
+          CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
@@ -120,14 +123,14 @@ export async function GET(request: NextRequest) {
     if (!Array.isArray(productionResult)) {
       const response = {
         items: [],
-        totalOrders: Number(ordersCountResult[0]?.total_orders) || 0,
+        totalOrders: Number((ordersCountResult as any[])[0]?.total_orders) || 0,
         date: date,
       }
       return NextResponse.json(response)
     }
 
     const response = {
-      items: productionResult.map((item) => ({
+      items: productionResult.map((item: any) => ({
         id_producto: item.id_producto,
         producto_nombre: item.producto_nombre,
         categoria: item.categoria,
@@ -135,9 +138,10 @@ export async function GET(request: NextRequest) {
         observaciones: item.observaciones || "",
         total_cantidad: Number(item.total_cantidad) || 0,
         total_peso: Number(item.total_peso) || 0,
+        vendido_por_unidad: Boolean(item.vendido_por_unidad),
         unidad: item.unidad_venta || item.unidad,
       })),
-      totalOrders: Number(ordersCountResult[0]?.total_orders) || 0,
+      totalOrders: Number((ordersCountResult as any[])[0]?.total_orders) || 0,
       date: date,
     }
 

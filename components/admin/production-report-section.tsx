@@ -953,24 +953,19 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
       total_cantidad: item.total_cantidad,
     })
 
-    // Si vendido_por_unidad es true, siempre mostrar como unidad
-    if (item.vendido_por_unidad) {
+    // La unidad guardada en el detalle prevalece sobre el tipo de precio del producto.
+    if (item.vendido_por_unidad || item.unidad === "unidad" || item.unidad === "u") {
       return `${Math.round(item.total_cantidad || 0)} unidades`
     }
 
-    // Si no, verificar unidad_venta
     if (item.unidad === "kg" || item.unidad === "peso") {
       return `${(item.total_cantidad || 0).toFixed(2)} kg`
-    } else if (item.unidad === "unidad" || item.unidad === "u") {
-      return `${Math.round(item.total_cantidad || 0)} unidades`
-    } else {
-      // Fallback a tipo_precio solo si no hay unidad
-      if (item.tipo_precio === "peso") {
-        return `${(item.total_cantidad || 0).toFixed(2)} kg`
-      } else {
-        return `${Math.round(item.total_cantidad || 0)} unidades`
-      }
     }
+
+    // Fallback al tipo de precio solo cuando el detalle no especifica unidad.
+    return item.tipo_precio === "peso"
+      ? `${(item.total_cantidad || 0).toFixed(2)} kg`
+      : `${Math.round(item.total_cantidad || 0)} unidades`
   }
 
   const formatOrderQuantity = (item: OrderItem) => {
@@ -1681,8 +1676,10 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
       return {
         producto_nombre: productName,
         total_cantidad: data.cantidad,
+        total_peso: data.unidad_venta === "kg" ? data.cantidad : 0,
         cantidad: data.cantidad,
         tipo_precio: data.tipo_precio,
+        unidad: data.unidad_venta,
         unidad_venta: data.unidad_venta,
         categoria: data.categoria,
         observaciones: data.observaciones,
