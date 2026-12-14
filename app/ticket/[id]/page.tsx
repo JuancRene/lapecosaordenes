@@ -33,8 +33,9 @@ const formatDate = (dateString: string) =>
     year: "numeric",
   })
 
-export default async function TicketPage({ params }: { params: { id: string } }) {
-  const orderId = Number.parseInt(params.id)
+export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const orderId = Number.parseInt(id)
   if (isNaN(orderId)) {
     return (
       <div className="min-h-screen bg-background p-4 flex items-center justify-center">
@@ -110,7 +111,14 @@ export default async function TicketPage({ params }: { params: { id: string } })
               {details.map((item, index) => (
                 <div key={index} className="flex justify-between mb-1" style={{ fontSize: "11px" }}>
                   <span className="flex-1">
-                    {item.cantidad?.toFixed(0)} {item.producto_nombre}
+                    <span>
+                      {item.cantidad?.toFixed(0)} {item.producto_nombre}
+                    </span>
+                    {item.observaciones?.trim() && (
+                      <span className="block" style={{ fontSize: "10px", fontWeight: 600 }}>
+                        ({item.observaciones})
+                      </span>
+                    )}
                   </span>
                   <span style={{ fontWeight: "600", marginLeft: "8px" }}>${formatPrice(item.subtotal)}</span>
                 </div>
