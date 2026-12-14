@@ -1,7 +1,7 @@
 import { getDatabase } from "@/lib/database"
 import { rowsOf } from "@/lib/db-errors"
 import { DIMINUTIVES, fold, phoneDigits, rankCustomers, type CustomerQuery, type MatchCustomer } from "@/lib/customer-match"
-import { rankProducts } from "@/lib/product-match"
+import { closestProducts, rankProducts } from "@/lib/product-match"
 import type { CatalogProduct } from "@/lib/order-draft"
 
 type ProductRow = {
@@ -55,12 +55,16 @@ const customerSelect = `
 `
 
 export async function searchCatalog(query: string) {
-  const candidatos = rankProducts(query, await loadActiveCatalog()).slice(0, 8)
+  const catalog = await loadActiveCatalog()
+  const fuertes = rankProducts(query, catalog).slice(0, 8)
+  const candidatos = fuertes.length ? fuertes : closestProducts(query, catalog, 5)
   return {
     candidatos,
-    aviso: candidatos.length
+    aviso: fuertes.length
       ? "Hay coincidencias. Si hay más de una razonable, preguntá cuál es mostrando el nombre. No digas que no está en la carta."
-      : "No hay nada parecido en la carta.",
+      : candidatos.length
+        ? "No es un match fuerte. Ofrecé estos parecidos por nombre o categoría. No digas que no hay."
+        : "No hay nada parecido en la carta.",
   }
 }
 
@@ -98,12 +102,15 @@ export async function findCustomers(query: CustomerQuery) {
     }
   }
   for (const token of tokens) {
-    const pattern = `${token}%`
+    const prefix = `${token}%`
+    const word = `% ${token}%`
     remember(rowsOf<CustomerRow>(await db`
       SELECT ${db.unsafe(customerSelect)}
       FROM clientes c
-      WHERE translate(lower(c.nombre), 'áéíóúüñ', 'aeiouun') ILIKE ${pattern}
-         OR translate(lower(COALESCE(c.apellido, '')), 'áéíóúüñ', 'aeiouun') ILIKE ${pattern}
+      WHERE translate(lower(c.nombre), 'áéíóúüñ', 'aeiouun') ILIKE ${prefix}
+         OR translate(lower(c.nombre), 'áéíóúüñ', 'aeiouun') ILIKE ${word}
+         OR translate(lower(COALESCE(c.apellido, '')), 'áéíóúüñ', 'aeiouun') ILIKE ${prefix}
+         OR translate(lower(COALESCE(c.apellido, '')), 'áéíóúüñ', 'aeiouun') ILIKE ${word}
       ORDER BY c.fecha_actualizacion DESC
       LIMIT 20
     `))

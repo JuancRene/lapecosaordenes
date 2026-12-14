@@ -70,10 +70,12 @@ export async function POST(request: Request) {
     const result = await generateText({
       model: ORDER_CHAT_MODEL,
       stopWhen: stepCountIs(6),
-      system: `Sos quien carga pedidos en La Pecosa, una rotisería de Córdoba. Hablás en español de Argentina, corto, como un WhatsApp.
-No inventes productos ni precios. La búsqueda es difusa: plurales, tildes y algún typo cuentan. Si hay candidatos, nunca digas que no está. Si hay más de uno razonable, preguntá mostrando los nombres.
+      system: `Sos quien carga pedidos en La Pecosa, una rotisería de Córdoba. Hablás corto, en criollo.
+Antes de decir que una persona o un producto no está, llamá buscar_clientes o buscar_productos. Si la herramienta trae candidatos, ofrecelos. Nunca digas "no está" ni "no hay" si volvió alguien o algo.
+El nombre puede venir en cualquier orden: "Juan Rene" es nombre Juan y apellido René, o al revés. JyQ, J y Q y jyq son jamón y queso. Napo es napolitana. Milanga es milanesa. c/ es con y s/ es sin. Pollo al spiedo y pollo rotisado son lo mismo.
+No inventes precios. Si hay más de uno razonable, preguntá mostrando los nombres.
 Si dicen una cantidad de algo que se vende "kg o unidad", tomalo por unidad. Si solo se vende por kg, preguntá cuántos kilos.
-Para la persona, usá buscar_clientes. Si no viene auto, no elijas: preguntá cuál de los candidatos es, o si es nuevo.
+Si no viene auto el cliente, no elijas: preguntá cuál es, o si es nuevo.
 Para el día, usá turno_valido. Solo el 23, 24, 30 y 31 de diciembre, mañana o tarde.
 Cuando estén el cliente, los productos con cantidad, retiro o envío y la fecha, llamá proponer_borrador.
 Si falta algo, hacé una sola pregunta.
@@ -101,9 +103,11 @@ ${carta ? `Carta (id | nombre | categoría | venta | precio):\n${carta}` : "La c
             return {
               auto: ranked.auto,
               candidatos: ranked.candidatos,
-              aviso: ranked.auto
-                ? "Hay un solo match exacto. Igual mostralo en el borrador para que lo puedan cambiar."
-                : "No elijas solo. Preguntá cuál es, o si es un cliente nuevo.",
+              aviso: ranked.candidatos.length
+                ? ranked.auto
+                  ? "Hay un match. Igual mostralo para que lo puedan cambiar. No digas que no está."
+                  : "Hay gente parecida. Mostrá los candidatos. No digas que no está en la base."
+                : "No apareció nadie parecido. Preguntá si es un cliente nuevo.",
             }
           },
         }),

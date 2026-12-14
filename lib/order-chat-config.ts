@@ -1,5 +1,5 @@
 /** Modelo de chat. Se cambia acá. Pasa por el AI Gateway (string provider/model). */
-export const ORDER_CHAT_MODEL = "openai/gpt-4o-mini"
+export const ORDER_CHAT_MODEL = "openai/gpt-4.1-mini"
 
 /** Transcripción de respaldo cuando el navegador no tiene dictado. También por el gateway. */
 export const ORDER_TRANSCRIBE_MODEL = "openai/whisper-1"

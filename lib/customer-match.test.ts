@@ -34,6 +34,18 @@ test("dos Juanes piden que elija la persona", () => {
   assert.equal(result.candidatos.length, 2)
 })
 
+test("Juan Rene matchea nombre y apellido en cualquier orden", () => {
+  const juanRene: MatchCustomer = { id: 6, nombre: "Juan", apellido: "René", telefono: "3510000006" }
+  const junto: MatchCustomer = { id: 7, nombre: "Juan René", apellido: "", telefono: "3510000007" }
+  const separado = rankCustomers({ nombre: "Juan Rene" }, [juanRene, juanPerez, juanGomez])
+  assert.equal(separado.auto?.id, juanRene.id)
+  assert.equal(separado.candidatos.some((item) => item.id === juanPerez.id), true)
+  const alReves = rankCustomers({ nombre: "Rene", apellido: "Juan" }, [juanRene, juanPerez])
+  assert.equal(alReves.auto?.id, juanRene.id)
+  const enUnCampo = rankCustomers({ nombre: "Juan Rene" }, [junto, juanPerez])
+  assert.equal(enUnCampo.auto?.id, junto.id)
+})
+
 test("el teléfono gana aunque el nombre sea un apodo de otro", () => {
   const result = rankCustomers({ nombre: "Juani", apellido: "Perez", telefono: "3515551999" }, [juanPerez, juanGomez])
   assert.equal(result.auto?.id, juanGomez.id)

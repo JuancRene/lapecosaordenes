@@ -11,10 +11,37 @@ const STOP = new Set([
   "por", "al", "en", "a", "o", "u", "que", "su", "sus", "lo", "los",
 ])
 
-/** Apodos de la carta. La clave ya va en singular y sin tilde. */
-const FOOD: Record<string, string[]> = {
+/** Cada forma queda en las palabras de la carta, de los dos lados. */
+const TOKEN_EXPAND: Record<string, string[]> = {
+  jyq: ["jamon", "queso"],
+  jq: ["jamon", "queso"],
+  napo: ["napolitana"],
   milanga: ["milanesa"],
   mila: ["milanesa"],
+  spiedo: ["spiedo"],
+  rotisado: ["spiedo"],
+  rotizado: ["spiedo"],
+  rotiseria: ["spiedo"],
+}
+
+export function normalizeFood(value: string): string {
+  let text = fold(value)
+  text = text.replace(/\bc\s*\/\s*/g, " con ")
+  text = text.replace(/\bs\s*\/\s*/g, " sin ")
+  text = text.replace(/\bj\s*&\s*q\b/g, " jyq ")
+  text = text.replace(/\bj\s+y\s+q\b/g, " jyq ")
+  text = text.replace(/\bjamon\s+y\s+queso\b/g, " jyq ")
+  text = text.replace(/\bqueso\s+y\s+jamon\b/g, " jyq ")
+  text = text.replace(/\bpollo\s+al\s+spiedo\b/g, " pollo spiedo ")
+  text = text.replace(/\bpollo\s+rotisad[oa]\b/g, " pollo spiedo ")
+  text = text.replace(/\bpollo\s+rotizad[oa]\b/g, " pollo spiedo ")
+  return text
+}
+
+function expandTokens(tokens: string[]): string[] {
+  const out: string[] = []
+  for (const token of tokens) out.push(...(TOKEN_EXPAND[token] || [token]))
+  return [...new Set(out)]
 }
 
 export function singularize(token: string): string {
@@ -29,12 +56,12 @@ export function singularize(token: string): string {
 
 export function queryTokens(value: string): string[] {
   const tokens: string[] = []
-  for (const raw of fold(value).split(" ")) {
+  for (const raw of normalizeFood(value).split(" ")) {
     if (!raw || STOP.has(raw) || /^\d+$/.test(raw)) continue
     const token = singularize(raw)
     if (token && !STOP.has(token)) tokens.push(token)
   }
-  return tokens
+  return expandTokens(tokens)
 }
 
 function editDistance(a: string, b: string): number {
@@ -68,7 +95,7 @@ function trigramDice(a: string, b: string): number {
 }
 
 function tokenScore(query: string, stored: string, fromCategory: boolean): number {
-  const forms = [query, ...(FOOD[query] || [])]
+  const forms = [query]
   let best = 0
   for (const form of forms) {
     if (form === stored) best = Math.max(best, fromCategory ? 78 : 100)
@@ -88,46 +115,61 @@ function fieldTokens(value: string): string[] {
   return queryTokens(value)
 }
 
-export function rankProducts(query: string, products: CatalogProduct[]): ScoredProduct[] {
+function scoreProduct(query: string, product: CatalogProduct): ScoredProduct | null {
   const tokens = queryTokens(query)
-  if (!tokens.length) return []
-  const scored: ScoredProduct[] = []
-  for (const product of products) {
-    const name = fieldTokens(product.nombre)
-    const category = fieldTokens(product.categoria || "")
-    const parts: number[] = []
-    const reasons: string[] = []
-    let missed = false
-    for (const token of tokens) {
-      let best = 0
-      let where = ""
-      for (const stored of name) {
-        const score = tokenScore(token, stored, false)
-        if (score > best) {
-          best = score
-          where = "nombre"
-        }
+  if (!tokens.length) return null
+  const name = fieldTokens(product.nombre)
+  const category = fieldTokens(product.categoria || "")
+  const parts: number[] = []
+  const reasons: string[] = []
+  let missed = 0
+  for (const token of tokens) {
+    let best = 0
+    let where = ""
+    for (const stored of name) {
+      const score = tokenScore(token, stored, false)
+      if (score > best) {
+        best = score
+        where = "nombre"
       }
-      for (const stored of category) {
-        const score = tokenScore(token, stored, true)
-        if (score > best) {
-          best = score
-          where = "categoria"
-        }
+    }
+    for (const stored of category) {
+      const score = tokenScore(token, stored, true)
+      if (score > best) {
+        best = score
+        where = "categoria"
       }
-      if (best < 50) {
-        missed = true
-        break
-      }
+    }
+    if (best < 50) missed += 1
+    else {
       parts.push(best)
       reasons.push(where)
     }
-    if (missed || !parts.length) continue
-    const score = Math.min(...parts)
-    scored.push({ ...product, score, motivo: reasons.join("+") })
   }
+  if (!parts.length) return null
+  const average = parts.reduce((sum, score) => sum + score, 0) / tokens.length
+  const strong = missed === 0
+  return {
+    ...product,
+    score: Math.round(strong ? Math.min(...parts) : average),
+    motivo: strong ? reasons.join("+") : "parcial",
+  }
+}
+
+export function rankProducts(query: string, products: CatalogProduct[]): ScoredProduct[] {
+  const scored = products
+    .map((product) => scoreProduct(query, product))
+    .filter((product): product is ScoredProduct => Boolean(product && product.motivo !== "parcial"))
   scored.sort((a, b) => b.score - a.score || a.nombre.localeCompare(b.nombre))
   return scored
+}
+
+export function closestProducts(query: string, products: CatalogProduct[], limit = 5): ScoredProduct[] {
+  const scored = products
+    .map((product) => scoreProduct(query, product))
+    .filter((product): product is ScoredProduct => Boolean(product))
+  scored.sort((a, b) => b.score - a.score || a.nombre.localeCompare(b.nombre))
+  return scored.slice(0, limit)
 }
 
 export function saleLabel(product: CatalogProduct): string {
