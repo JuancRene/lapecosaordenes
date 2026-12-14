@@ -17,8 +17,6 @@ interface AppHeaderProps {
   isEditMode?: boolean
   editingOrderId?: number
   onCancelEdit?: () => void
-  sellerNumber?: string
-  onSellerNumberChange?: (value: string) => void
   accessory?: ReactNode
   children?: ReactNode
 }
@@ -37,8 +35,6 @@ export function AppHeader({
   isEditMode = false,
   editingOrderId,
   onCancelEdit,
-  sellerNumber = "",
-  onSellerNumberChange,
   accessory,
   children,
 }: AppHeaderProps) {
@@ -106,19 +102,6 @@ export function AppHeader({
         </div>
         <nav className="mt-8 flex flex-1 flex-col gap-1">{nav()}</nav>
         <div className="space-y-3 border-t border-[#eadfce] pt-4">
-          {onSellerNumberChange && (
-            <label className="hidden px-2 text-xs font-semibold text-[#5c534c] xl:block">
-              Vendedor
-              <input
-                value={sellerNumber}
-                onChange={(event) => onSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 10))}
-                inputMode="numeric"
-                aria-label="Número de vendedor"
-                placeholder="N.º"
-                className="mt-1 h-12 w-full rounded-2xl border border-[#eadfce] bg-white px-3 text-center text-base text-[#1c1612] outline-none focus:ring-2 focus:ring-[#c23b2e]"
-              />
-            </label>
-          )}
           <p className="hidden px-2 text-sm xl:block">
             <span className="block text-xs text-[#5c534c]">En el mostrador</span>
             <span className="font-semibold">{employee.nombre || "Equipo"}</span>

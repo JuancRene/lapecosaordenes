@@ -145,12 +145,9 @@
     letter-spacing: -0.03em;
   }
 
-  .customer-panel .grid {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
-
-  .customer-panel .flex.gap-2 {
-    flex-wrap: wrap;
+  .customer-panel button {
+    min-height: 44px;
+    min-width: 44px;
   }
 
   input[type="number"]::-webkit-outer-spin-button,

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { Mic, Send, Sparkles } from "lucide-react"
 import { formatPrice } from "@/lib/utils"
 import { draftToOrderBody, vendorNumberOk, type OrderDraft } from "@/lib/order-draft"
+import { vendorNumberForEmployee } from "@/lib/vendor-number"
 import type { ScoredCustomer } from "@/lib/customer-match"
 import type { Empleado } from "@/lib/database"
 
@@ -44,15 +45,13 @@ export function OrderChat(props: {
   const [text, setText] = useState("")
   const [sending, setSending] = useState(false)
   const [listening, setListening] = useState(false)
-  const [vendor, setVendor] = useState(props.vendedorNumero)
+  const vendor = vendorNumberForEmployee(props.employee) || props.vendedorNumero
   const recognition = useRef<InstanceType<SpeechCtor> | null>(null)
   const recorder = useRef<MediaRecorder | null>(null)
   const startedAt = useRef(0)
   const finalText = useRef("")
   const baseText = useRef("")
   const sendRef = useRef<(value: string) => void>(() => {})
-
-  useEffect(() => setVendor(props.vendedorNumero), [props.vendedorNumero])
 
   useEffect(() => {
     if (!open || configurada !== null) return
@@ -198,7 +197,7 @@ export function OrderChat(props: {
 
   async function confirm(draft: OrderDraft) {
     if (!vendorNumberOk(vendor)) {
-      setAviso("Poné el número de vendedor, de uno o dos dígitos, como en el mostrador.")
+      setAviso("No se pudo identificar al vendedor de la sesión.")
       return
     }
     setSending(true)
@@ -277,7 +276,7 @@ export function OrderChat(props: {
                     </button>
                   </div>
                 )}
-                {turn.borrador?.items.length ? <DraftCard draft={turn.borrador} vendor={vendor} setVendor={setVendor} busy={sending} onConfirm={() => void confirm(turn.borrador as OrderDraft)} onEdit={() => props.onEditDraft(turn.borrador as OrderDraft)} /> : null}
+                {turn.borrador?.items.length ? <DraftCard draft={turn.borrador} busy={sending} onConfirm={() => void confirm(turn.borrador as OrderDraft)} onEdit={() => props.onEditDraft(turn.borrador as OrderDraft)} /> : null}
               </div>
             ))}
             {aviso && <p className="text-sm text-[#c23b2e]">{aviso}</p>}
@@ -327,8 +326,6 @@ export function OrderChat(props: {
 
 function DraftCard(props: {
   draft: OrderDraft
-  vendor: string
-  setVendor: (value: string) => void
   busy: boolean
   onConfirm: () => void
   onEdit: () => void
@@ -361,15 +358,6 @@ function DraftCard(props: {
       </p>
       <p className="font-display text-3xl">${formatPrice(draft.total)}</p>
       {draft.preguntas.length > 0 && <p className="mt-1 text-sm text-[#c23b2e]">{draft.preguntas[0]}</p>}
-      <label className="mt-3 block text-xs font-semibold text-[#5c534c]">
-        Vendedor
-        <input
-          value={props.vendor}
-          onChange={(event) => props.setVendor(event.target.value.replace(/\D/g, "").slice(0, 2))}
-          inputMode="numeric"
-          className="mt-1 h-12 w-full rounded-2xl border border-[#eadfce] px-3 text-base"
-        />
-      </label>
       <div className="mt-3 flex flex-col gap-2">
         <button type="button" disabled={props.busy || !draft.listo} className="h-12 rounded-2xl bg-[#c23b2e] text-sm font-semibold text-white disabled:opacity-40" onClick={props.onConfirm}>
           Confirmar y guardar

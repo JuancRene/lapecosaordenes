@@ -14,6 +14,7 @@ import { CartPanel } from "@/components/order/CartPanel"
 import { CustomerForm } from "@/components/order/CustomerForm"
 import { ProductGrid } from "@/components/order/ProductGrid"
 import type { OrderInterfaceProps, OrderView } from "@/components/order/types"
+import { vendorNumberForEmployee } from "@/lib/vendor-number"
 import { useCart } from "@/hooks/use-cart"
 import { useCustomerSearch } from "@/hooks/use-customer-search"
 import { useProducts } from "@/hooks/use-products"
@@ -46,7 +47,7 @@ export default function OrderInterface({
   onClearEditMode,
 }: OrderInterfaceProps) {
   const { toast } = useToast()
-  const [sellerNumber, setSellerNumber] = useState("")
+  const sellerNumber = vendorNumberForEmployee(employee)
   const [currentView, setCurrentView] = useState<OrderView>("home")
   const [isScannerModalOpen, setIsScannerModalOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
@@ -71,10 +72,6 @@ export default function OrderInterface({
   }, [order.showSuccessDialog])
 
   useEffect(() => {
-    setSellerNumber(sessionStorage.getItem("seller_number") || "")
-  }, [])
-
-  useEffect(() => {
     const handleResizeObserverError = (event: ErrorEvent) => {
       if (event.message === "ResizeObserver loop completed with undelivered notifications.") {
         event.preventDefault()
@@ -85,12 +82,6 @@ export default function OrderInterface({
     window.addEventListener("error", handleResizeObserverError)
     return () => window.removeEventListener("error", handleResizeObserverError)
   }, [])
-
-  const handleSellerNumberChange = (value: string) => {
-    setSellerNumber(value)
-    sessionStorage.setItem("seller_number", value)
-    order.setValidationErrors((prev) => (prev.sellerNumber ? { ...prev, sellerNumber: "" } : prev))
-  }
 
   const navigate = (view: string) => setCurrentView(view as OrderView)
   const openScanner = () => setIsScannerModalOpen(true)
@@ -126,8 +117,6 @@ export default function OrderInterface({
           currentView={currentView}
           onNavigate={navigate}
           onLogout={onLogout}
-          sellerNumber={sellerNumber}
-          onSellerNumberChange={handleSellerNumberChange}
           accessory={chat}
         >
           <ProductsViewPanel
@@ -149,8 +138,6 @@ export default function OrderInterface({
           currentView={currentView}
           onNavigate={navigate}
           onLogout={onLogout}
-          sellerNumber={sellerNumber}
-          onSellerNumberChange={handleSellerNumberChange}
           accessory={chat}
         >
           <div className="h-full overflow-y-auto">
@@ -170,8 +157,6 @@ export default function OrderInterface({
           currentView={currentView}
           onNavigate={navigate}
           onLogout={onLogout}
-          sellerNumber={sellerNumber}
-          onSellerNumberChange={handleSellerNumberChange}
           accessory={chat}
         >
           <div className="h-full overflow-y-auto">
@@ -189,11 +174,9 @@ export default function OrderInterface({
       currentView={currentView}
       onNavigate={navigate}
       onLogout={onLogout}
-      sellerNumber={sellerNumber}
-      onSellerNumberChange={handleSellerNumberChange}
     >
       <div className="flex h-full min-h-0">
-        <div className={`${order.showCustomerForm ? "flex" : "hidden"} min-h-0 w-full flex-col overflow-y-auto border-[#eadfce] bg-[#fffaf3] p-4 lg:flex lg:w-[360px] lg:shrink-0 lg:border-r lg:p-5`}>
+        <div className={`${order.showCustomerForm ? "flex" : "hidden"} min-h-0 w-full flex-col overflow-y-auto border-[#eadfce] bg-[#fffaf3] px-3 py-1.5 lg:flex lg:w-[340px] lg:shrink-0 lg:border-r`}>
           <CustomerForm
             panel
             customer={order.customer}
@@ -207,8 +190,6 @@ export default function OrderInterface({
             customerSearchResults={search.customerSearchResults}
             handleSelectCustomer={search.handleSelectCustomer}
             handleCustomerSubmit={order.handleCustomerSubmit}
-            sellerNumber={sellerNumber}
-            handleSellerNumberChange={handleSellerNumberChange}
           />
         </div>
         <div className={`${order.showCustomerForm ? "hidden" : "block"} min-h-0 min-w-0 flex-1 overflow-y-auto p-4 pb-28 lg:block lg:p-6 lg:pb-6`}>

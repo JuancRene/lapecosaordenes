@@ -401,10 +401,6 @@ export function useCart(input: {
   const handleCustomerSubmit = () => {
     const errors: ValidationErrors = {}
 
-    if (!sellerNumber.trim()) {
-      errors.sellerNumber = "Número de vendedor requerido"
-    }
-
     if (!customer?.nombre?.trim()) {
       errors.nombre = "Nombre requerido"
     }
@@ -461,6 +457,15 @@ export function useCart(input: {
       toast({
         title: "❌ Campos requeridos",
         description: `${firstError}. Revise los campos marcados en rojo.`,
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (!/^\d{1,2}$/.test(sellerNumber.trim())) {
+      toast({
+        title: "No se pudo identificar al vendedor",
+        description: "La sesión no tiene un número de uno o dos dígitos.",
         variant: "destructive",
       })
       return
