@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ProductDialog } from "@/components/ui/product-dialog"
+import { ProductDialog, toDialogProduct } from "@/components/ui/product-dialog"
 import { ArrowLeft, Trash2, Search, ShoppingCart, Edit2, ChevronUp, ChevronDown } from "lucide-react"
 import type { Produto } from "@/lib/database"
 import { formatPrice } from "@/lib/utils"
@@ -1989,34 +1989,8 @@ export function EditOrderClient({
           setShowProductDialog(false)
           setEditingItemIndex(null)
         }}
-        product={
-          selectedProduct
-            ? {
-                id: selectedProduct.id_produto.toString(),
-                name: selectedProduct.nome,
-                price: Number(selectedProduct.precio_unitario || 0),
-                unit:
-                  selectedProduct.tipo_precio === "peso"
-                    ? "kg"
-                    : selectedProduct.tipo_precio === "unidad"
-                      ? "u"
-                      : "porción",
-                type:
-                  selectedProduct.tipo_precio === "peso"
-                    ? "weight"
-                    : selectedProduct.tipo_precio === "unidad"
-                      ? "unit"
-                      : "portion",
-                permite_venta_por_unidad: selectedProduct.permite_venta_por_unidad,
-              }
-            : {
-                id: "",
-                name: "",
-                price: 0,
-                unit: "u",
-                type: "unit" as const,
-              }
-        }
+        product={toDialogProduct(selectedProduct)}
+        confirmLabel={editingItemIndex !== null ? "Guardar cambios" : "Agregar al pedido"}
         initialQuantity={
           editingItemIndex !== null && items[editingItemIndex]
             ? items[editingItemIndex].saleUnit === "kg"
@@ -2032,8 +2006,9 @@ export function EditOrderClient({
         }
         initialSaleUnit={
           editingItemIndex !== null && items[editingItemIndex]
-            ? items[editingItemIndex].saleUnit || (selectedProduct?.tipo_precio === "peso" ? "kg" : "unidad")
-            : selectedProduct?.tipo_precio === "peso"
+            ? items[editingItemIndex].saleUnit ||
+              (selectedProduct?.tipo_precio === "peso" || selectedProduct?.tipo_precio === "kilo" ? "kg" : "unidad")
+            : selectedProduct?.tipo_precio === "peso" || selectedProduct?.tipo_precio === "kilo"
               ? "kg"
               : "unidad"
         }

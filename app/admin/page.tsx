@@ -58,23 +58,26 @@ export default function AdminPage() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c23b2e]">Administración</p>
             <h1 className="font-display text-3xl leading-none">La Pecosa</h1>
           </div>
-          <Button type="button" variant="outline" className="h-12 rounded-2xl" onClick={() => void logout()}>
-            <LogOut className="h-4 w-4" />
-            Salir
-          </Button>
+          <div className="flex items-center gap-2">
+            {employee && (
+              <OrderChat
+                dock="inline"
+                employee={employee}
+                vendedorNumero=""
+                onEditDraft={(draft) => {
+                  sessionStorage.setItem("pecosa-order-draft", JSON.stringify(draft))
+                  router.push("/?borrador=1")
+                }}
+              />
+            )}
+            <Button type="button" variant="outline" className="h-12 rounded-2xl" onClick={() => void logout()}>
+              <LogOut className="h-4 w-4" />
+              Salir
+            </Button>
+          </div>
         </div>
       </header>
       <AdminPanel onBack={() => router.replace("/")} />
-      {employee && (
-        <OrderChat
-          employee={employee}
-          vendedorNumero=""
-          onEditDraft={(draft) => {
-            sessionStorage.setItem("pecosa-order-draft", JSON.stringify(draft))
-            router.push("/?borrador=1")
-          }}
-        />
-      )}
     </div>
   )
 }

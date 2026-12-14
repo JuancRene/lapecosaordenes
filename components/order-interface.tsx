@@ -6,7 +6,7 @@ import { useToast } from "@/hooks/use-toast"
 import { formatPrice } from "@/lib/utils"
 import { AppHeader } from "./app-header"
 import { OrderChat } from "./order-chat"
-import { ProductDialog } from "@/components/ui/product-dialog"
+import { ProductDialog, toDialogProduct } from "@/components/ui/product-dialog"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { OrderSuccessDialog } from "@/components/order-success-dialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -97,6 +97,7 @@ export default function OrderInterface({
 
   const chat = (
     <OrderChat
+      dock={currentView === "home" ? "catalog" : "inline"}
       employee={employee}
       vendedorNumero={sellerNumber}
       onEditDraft={(draft) => {
@@ -127,6 +128,7 @@ export default function OrderInterface({
           onLogout={onLogout}
           sellerNumber={sellerNumber}
           onSellerNumberChange={handleSellerNumberChange}
+          accessory={chat}
         >
           <ProductsViewPanel
             onBack={() => setCurrentView("home")}
@@ -134,7 +136,6 @@ export default function OrderInterface({
             onBarcodeScanner={openScanner}
           />
         </AppHeader>
-        {chat}
         {scannerDialog}
       </>
     )
@@ -150,12 +151,12 @@ export default function OrderInterface({
           onLogout={onLogout}
           sellerNumber={sellerNumber}
           onSellerNumberChange={handleSellerNumberChange}
+          accessory={chat}
         >
           <div className="h-full overflow-y-auto">
             <AdminPanel onBack={() => setCurrentView("home")} onEditOrder={onEditOrder} />
           </div>
         </AppHeader>
-        {chat}
         {scannerDialog}
       </>
     )
@@ -171,12 +172,12 @@ export default function OrderInterface({
           onLogout={onLogout}
           sellerNumber={sellerNumber}
           onSellerNumberChange={handleSellerNumberChange}
+          accessory={chat}
         >
           <div className="h-full overflow-y-auto">
             <OrdersDashboard employee={employee} onBack={() => setCurrentView("home")} onEditOrder={onEditOrder} />
           </div>
         </AppHeader>
-        {chat}
         {scannerDialog}
       </>
     )
@@ -281,34 +282,8 @@ export default function OrderInterface({
       <ProductDialog
         isOpen={order.showProductDialog}
         onClose={() => order.setShowProductDialog(false)}
-        product={
-          order.selectedProduct
-            ? {
-                id: order.selectedProduct.id_produto,
-                name: order.selectedProduct.nome,
-                price: Number(order.selectedProduct.precio_unitario || 0),
-                unit:
-                  order.selectedProduct.tipo_precio === "peso"
-                    ? "kg"
-                    : order.selectedProduct.tipo_precio === "unidad"
-                      ? "u"
-                      : "porción",
-                type:
-                  order.selectedProduct.tipo_precio === "peso"
-                    ? "weight"
-                    : order.selectedProduct.tipo_precio === "unidad"
-                      ? "unit"
-                      : "portion",
-                permite_venta_por_unidad: order.selectedProduct.permite_venta_por_unidad,
-              }
-            : {
-                id: "",
-                name: "",
-                price: 0,
-                unit: "u",
-                type: "unit" as const,
-              }
-        }
+        product={toDialogProduct(order.selectedProduct)}
+        confirmLabel={order.editingCartItemIndex !== null ? "Guardar cambios" : "Agregar al pedido"}
         initialQuantity={
           order.editingCartItemIndex !== null && order.cart[order.editingCartItemIndex]
             ? order.cart[order.editingCartItemIndex].quantidade || order.cart[order.editingCartItemIndex].cantidad || 1

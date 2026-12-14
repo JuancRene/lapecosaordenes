@@ -19,6 +19,7 @@ interface AppHeaderProps {
   onCancelEdit?: () => void
   sellerNumber?: string
   onSellerNumberChange?: (value: string) => void
+  accessory?: ReactNode
   children?: ReactNode
 }
 
@@ -38,6 +39,7 @@ export function AppHeader({
   onCancelEdit,
   sellerNumber = "",
   onSellerNumberChange,
+  accessory,
   children,
 }: AppHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -149,6 +151,9 @@ export function AppHeader({
           </div>
         </header>
         {menuOpen && <div className="flex flex-col gap-1 border-b border-[#eadfce] bg-[#fffaf3] p-3 lg:hidden">{nav(true)}</div>}
+        {accessory ? (
+          <div className="flex items-center justify-end border-b border-[#eadfce] bg-[#fffaf3] px-4 py-2">{accessory}</div>
+        ) : null}
         <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
       </div>
     </div>

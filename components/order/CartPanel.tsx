@@ -5,20 +5,24 @@ import { Edit2, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react"
 import { formatPrice } from "@/lib/utils"
 import type { CartItem } from "@/components/order/types"
 
+function soldByWeight(item: CartItem) {
+  return item.produto.tipo_precio === "peso" || item.produto.tipo_precio === "kilo"
+}
+
 function lineIsPending(item: CartItem) {
-  if (item.saleUnit === "unidad" && item.produto.tipo_precio === "peso") return true
+  if (item.saleUnit === "unidad" && soldByWeight(item)) return true
   if (item.produto.tipo_precio === "peso" && !item.scannedPrice && !item.peso_real) return true
   return false
 }
 
 function lineDetail(item: CartItem) {
-  if (item.saleUnit === "unidad" && item.produto.tipo_precio === "peso") {
+  if (item.saleUnit === "unidad" && soldByWeight(item)) {
     return `${item.quantidade || item.cantidad} u (pendiente de peso)`
   }
   if (item.saleUnit === "unidad" || item.produto.tipo_precio === "unidad") {
     return `${item.quantidade || item.cantidad} u × $${formatPrice(item.produto.precio_unitario || 0)}`
   }
-  if (item.produto.tipo_precio === "peso") {
+  if (soldByWeight(item)) {
     return `${item.peso || item.cantidad || 0} ${item.unidad_venta || "kg"} × $${formatPrice(item.produto.precio_unitario || 0)}`
   }
   if (item.produto.tipo_precio === "porcion") {
@@ -133,7 +137,7 @@ export function CartPanel(props: {
                             <Minus className="h-5 w-5" />
                           </Button>
                           <span className="min-w-8 text-center text-base font-bold text-[#1c1612]">
-                            {item.produto.tipo_precio === "peso" && item.saleUnit !== "unidad"
+                            {soldByWeight(item) && item.saleUnit !== "unidad"
                               ? item.peso || item.cantidad || 0
                               : item.quantidade || item.cantidad}
                           </span>
