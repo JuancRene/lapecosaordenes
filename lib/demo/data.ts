@@ -56,6 +56,8 @@ export const demoCustomers = [
   { id: 1, nombre: "Marta", apellido: "Benítez", telefono: "3515551001", direccion: "Obispo Trejo 420", calle: "Obispo Trejo", numero_calle: "420", piso: "", departamento: "", fecha_creacion: "2026-11-01", fecha_actualizacion: "2026-12-01" },
   { id: 2, nombre: "Hugo", apellido: "Sosa", telefono: "3515551002", direccion: "Av. Colón 1100", calle: "Av. Colón", numero_calle: "1100", piso: "2", departamento: "B", fecha_creacion: "2026-11-02", fecha_actualizacion: "2026-12-02" },
   { id: 3, nombre: "Elena", apellido: "Ruiz", telefono: "3515551003", direccion: "Duarte Quirós 80", calle: "Duarte Quirós", numero_calle: "80", piso: "", departamento: "", fecha_creacion: "2026-11-03", fecha_actualizacion: "2026-12-03" },
+  { id: 4, nombre: "Juan", apellido: "Pérez", telefono: "3511234567", direccion: "Ituzaingó 500", calle: "Ituzaingó", numero_calle: "500", piso: "", departamento: "", fecha_creacion: "2026-11-04", fecha_actualizacion: "2026-12-10" },
+  { id: 5, nombre: "Juan", apellido: "Gómez", telefono: "3515551999", direccion: "Lima 90", calle: "Lima", numero_calle: "90", piso: "", departamento: "", fecha_creacion: "2026-11-05", fecha_actualizacion: "2026-12-08" },
 ]
 
 export const demoOrders = [

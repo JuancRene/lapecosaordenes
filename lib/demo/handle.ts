@@ -1,4 +1,5 @@
 import { assertDemoNotProduction } from "@/lib/demo/guard"
+import { demoChatReply } from "@/lib/order-chat-demo"
 import {
   demoAdmin,
   demoCategories,
@@ -150,6 +151,20 @@ export async function handleDemoFetch(input: RequestInfo | URL, init?: RequestIn
   }
   if (path.startsWith("/api/admin/production-report")) {
     return json(demoProduction)
+  }
+  if (path === "/api/order-chat" && method === "GET") {
+    return json({ configurada: true, dictado: true })
+  }
+  if (path === "/api/order-chat" && method === "POST") {
+    const body = await readBody(input, init)
+    const mensajes = Array.isArray(body.mensajes) ? body.mensajes : []
+    const last = [...mensajes].reverse().find((item) => item && typeof item === "object" && (item as { rol?: string }).rol === "user") as
+      | { texto?: string }
+      | undefined
+    return json(demoChatReply(String(last?.texto || "")))
+  }
+  if (path === "/api/order-chat/transcribe" && method === "POST") {
+    return json({ texto: "Pérez Juan 3511234567, 2 pollos enteros y 1 papas, retira el 24 a la tarde" })
   }
 
   if (method === "GET") return json([])

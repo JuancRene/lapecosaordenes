@@ -1,0 +1,149 @@
+import { generateText, stepCountIs, tool } from "ai"
+import { z } from "zod"
+import { enforceApiAccess } from "@/lib/guard"
+import { readSession } from "@/lib/session"
+import { aiGatewayConfigured, ORDER_CHAT_MAX_CHARS, ORDER_CHAT_MAX_MESSAGES, ORDER_CHAT_MODEL } from "@/lib/order-chat-config"
+import { allowChatHit } from "@/lib/order-chat-limit"
+import { catalogByIds, findCustomers, searchCatalog } from "@/lib/order-chat-lookup"
+import { buildOrderDraft, resolvePickup, type DraftCustomer, type OrderDraft } from "@/lib/order-draft"
+
+export const dynamic = "force-dynamic"
+export const runtime = "nodejs"
+
+type ChatTurn = { rol: "user" | "assistant"; texto: string }
+
+export async function GET(request: Request) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
+  return Response.json({
+    configurada: aiGatewayConfigured(),
+    dictado: aiGatewayConfigured(),
+  })
+}
+
+export async function POST(request: Request) {
+  const denied = await enforceApiAccess(request)
+  if (denied) return denied
+  if (!aiGatewayConfigured()) {
+    return Response.json(
+      { error: "IA no configurada", codigo: "sin-ia" },
+      { status: 503 },
+    )
+  }
+
+  const session = await readSession(request)
+  const key = String(session?.id ?? "anon")
+  if (!allowChatHit(`chat:${key}`, Date.now())) {
+    return Response.json({ error: "Demasiados mensajes. Esperá un momento." }, { status: 429 })
+  }
+
+  let body: { mensajes?: ChatTurn[] }
+  try {
+    body = await request.json()
+  } catch {
+    return Response.json({ error: "El mensaje no se pudo leer." }, { status: 400 })
+  }
+  const mensajes = Array.isArray(body.mensajes) ? body.mensajes.slice(-ORDER_CHAT_MAX_MESSAGES) : []
+  const ultimo = mensajes.filter((item) => item?.rol === "user").at(-1)?.texto || ""
+  if (!ultimo.trim()) return Response.json({ error: "Escribí el pedido." }, { status: 400 })
+  if (ultimo.length > ORDER_CHAT_MAX_CHARS || mensajes.some((item) => String(item?.texto || "").length > ORDER_CHAT_MAX_CHARS)) {
+    return Response.json({ error: "El mensaje es demasiado largo." }, { status: 413 })
+  }
+
+  const found: {
+    candidatos: Awaited<ReturnType<typeof findCustomers>>["candidatos"]
+    borrador: OrderDraft | null
+  } = { candidatos: [], borrador: null }
+
+  try {
+    const result = await generateText({
+      model: ORDER_CHAT_MODEL,
+      stopWhen: stepCountIs(6),
+      system: `Sos quien carga pedidos en La Pecosa, una rotisería de Córdoba. Hablás en español de Argentina, corto, como un WhatsApp.
+No inventes productos ni precios: usá buscar_productos.
+Para la persona, usá buscar_clientes. Si no viene auto, no elijas: preguntá cuál de los candidatos es, o si es nuevo.
+Para el día, usá turno_valido. Solo el 23, 24, 30 y 31 de diciembre, mañana o tarde.
+Cuando estén el cliente, los productos con cantidad, retiro o envío y la fecha, llamá proponer_borrador.
+Si falta algo, hacé una sola pregunta.`,
+      messages: mensajes.map((item) => ({
+        role: item.rol === "assistant" ? "assistant" as const : "user" as const,
+        content: String(item.texto || ""),
+      })),
+      tools: {
+        buscar_productos: tool({
+          description: "Busca productos activos de la carta por nombre o categoría.",
+          inputSchema: z.object({ consulta: z.string().min(2).max(80) }),
+          execute: async ({ consulta }) => searchCatalog(consulta),
+        }),
+        buscar_clientes: tool({
+          description: "Busca clientes. El teléfono, si está, manda. No elijas si hay varios parecidos.",
+          inputSchema: z.object({
+            nombre: z.string().max(80).optional(),
+            apellido: z.string().max(80).optional(),
+            telefono: z.string().max(30).optional(),
+          }),
+          execute: async (query) => {
+            const ranked = await findCustomers(query)
+            found.candidatos = ranked.candidatos
+            return {
+              auto: ranked.auto,
+              candidatos: ranked.candidatos,
+              aviso: ranked.auto
+                ? "Hay un solo match exacto. Igual mostralo en el borrador para que lo puedan cambiar."
+                : "No elijas solo. Preguntá cuál es, o si es un cliente nuevo.",
+            }
+          },
+        }),
+        turno_valido: tool({
+          description: "Valida día y turno de retiro con las reglas del local.",
+          inputSchema: z.object({
+            dia: z.number().int().optional(),
+            turno: z.string().max(20).optional(),
+            fecha: z.string().max(20).optional(),
+          }),
+          execute: async (input) => resolvePickup(input),
+        }),
+        proponer_borrador: tool({
+          description: "Arma el borrador con precios de la carta. No guarda el pedido.",
+          inputSchema: z.object({
+            cliente: z.object({
+              id: z.number().int().nullable(),
+              nombre: z.string().max(80),
+              apellido: z.string().max(80),
+              telefono: z.string().max(30),
+              nuevo: z.boolean(),
+              elegidoPor: z.enum(["telefono", "nombre", "nuevo", "manual"]),
+            }),
+            items: z.array(z.object({
+              productId: z.number().int(),
+              cantidad: z.number().positive(),
+              unidad: z.string().max(20).optional(),
+            })).max(30),
+            tipoEntrega: z.enum(["retiro", "envio"]),
+            fecha: z.string().max(20).optional(),
+            calle: z.string().max(80).optional(),
+            numero: z.string().max(20).optional(),
+            piso: z.string().max(20).optional(),
+            departamento: z.string().max(20).optional(),
+          }),
+          execute: async (input) => {
+            const catalog = await catalogByIds(input.items.map((item) => item.productId))
+            const customer: DraftCustomer = input.cliente
+            const draft = buildOrderDraft({ ...input, customer }, catalog)
+            found.borrador = draft
+            return { borrador: draft, listo: draft.listo, preguntas: draft.preguntas }
+          },
+        }),
+      },
+    })
+
+    return Response.json({
+      texto: result.text || (found.borrador && !found.borrador.listo ? found.borrador.preguntas[0] : "Listo, mirá el borrador."),
+      borrador: found.borrador,
+      candidatos: found.candidatos,
+    })
+  } catch (error) {
+    console.error("Order chat error:", error instanceof Error ? error.message : "unknown")
+    return Response.json({ error: "No pude armar el pedido. Probá de nuevo." }, { status: 502 })
+  }
+}

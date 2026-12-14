@@ -164,6 +164,8 @@ test("solo tres rutas públicas quedan abiertas y el resto sigue con sesión", (
   assert.equal(accessFor("/api/public/orders/corto", "GET"), "staff")
   assert.equal(accessFor("/api/orders", "GET"), "staff")
   assert.equal(accessFor("/api/orders", "POST"), "staff")
+  assert.equal(accessFor("/api/order-chat", "POST"), "staff")
+  assert.equal(accessFor("/api/order-chat/transcribe", "POST"), "staff")
   assert.equal(accessFor("/api/admin/settings", "PUT"), "admin")
   assert.equal(accessFor("/api/customers", "GET"), "admin")
 })
