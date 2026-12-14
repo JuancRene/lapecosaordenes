@@ -35,6 +35,7 @@ export function OrderChat(props: {
   employee: Empleado
   vendedorNumero: string
   onEditDraft: (draft: OrderDraft) => void
+  dock?: "catalog" | "inline"
 }) {
   const [open, setOpen] = useState(false)
   const [configurada, setConfigurada] = useState<boolean | null>(null)
@@ -222,10 +223,20 @@ export function OrderChat(props: {
     }
   }
 
+  const dock = props.dock || "inline"
+  const shell =
+    dock === "catalog"
+      ? "pecosa pointer-events-none fixed right-4 top-auto bottom-[5.75rem] z-30 flex flex-col items-end lg:bottom-auto lg:top-4"
+      : "pecosa pointer-events-none relative z-30 flex flex-col items-end"
+  const panel =
+    dock === "catalog"
+      ? "pointer-events-auto fixed bottom-44 right-4 top-20 z-40 flex w-[min(320px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl bg-[#fffdf8] shadow-[0_24px_60px_rgba(28,22,18,0.18)] ring-1 ring-[#eadfce]"
+      : "pointer-events-auto fixed right-4 top-16 z-40 flex h-[min(680px,calc(100dvh-6rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl bg-[#fffdf8] shadow-[0_24px_60px_rgba(28,22,18,0.18)] ring-1 ring-[#eadfce]"
+
   return (
-    <div className="pecosa pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3">
+    <div className={shell}>
       {open && (
-        <section className="pointer-events-auto flex h-[min(680px,78dvh)] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl bg-[#fffdf8] shadow-[0_24px_60px_rgba(28,22,18,0.18)] ring-1 ring-[#eadfce]">
+        <section className={panel}>
           <header className="flex items-center gap-3 border-b border-[#eadfce] px-4 py-3">
             <Sparkles className="h-5 w-5 text-[#c23b2e]" />
             <div>
@@ -304,7 +315,7 @@ export function OrderChat(props: {
       )}
       <button
         type="button"
-        className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#c23b2e] text-white shadow-[0_12px_30px_rgba(194,59,46,0.35)]"
+        className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#c23b2e] text-white shadow-[0_12px_30px_rgba(194,59,46,0.35)]"
         aria-label={open ? "Cerrar chat de pedidos" : "Abrir chat de pedidos"}
         onClick={() => setOpen((value) => !value)}
       >

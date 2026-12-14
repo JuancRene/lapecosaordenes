@@ -239,7 +239,7 @@ export function useCart(input: {
 
     const effectivePrice = customPrice !== undefined ? customPrice : Number(selectedProduct.precio_unitario) || 0
 
-    const isWeightProduct = selectedProduct.tipo_precio === "peso"
+    const isWeightProduct = selectedProduct.tipo_precio === "peso" || selectedProduct.tipo_precio === "kilo"
     const isPortionProduct = selectedProduct.tipo_precio === "porcion"
 
     let newItem: CartItem
