@@ -197,8 +197,8 @@ export function OnlineMenu() {
   }
 
   return (
-    <div className="min-h-screen bg-[#fff7f2] text-stone-900">
-      <header className="sticky top-0 z-20 border-b border-orange-100 bg-[#fff7f2]/95 backdrop-blur">
+    <div className="pecosa min-h-screen bg-[#f6f1e7] text-[#1c1612]">
+      <header className="sticky top-0 z-20 border-b border-[#eadfce] bg-[#fffaf3]/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-700">La Pecosa</p>

@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Settings, Users, Package, ShoppingCart, BarChart3, UserCheck, TrendingUp, ArrowLeft } from "lucide-react"
 import { useEffect, useState } from "react"
+import { cordobaToday } from "@/lib/stats-format"
+import { formatPrice } from "@/lib/utils"
 import dynamic from "next/dynamic"
 import { EmployeesSection } from "./admin/employees-section"
 import { ProductsSection } from "./admin/products-section"
@@ -49,6 +51,17 @@ const tiles: Array<{
 
 export function AdminPanel({ onBack, onEditOrder }: AdminPanelProps) {
   const [currentSection, setCurrentSection] = useState<AdminSection>("main")
+  const [today, setToday] = useState<{ pedidos: number; ventas: number; ticketPromedio: number } | null>(null)
+
+  useEffect(() => {
+    const day = cordobaToday()
+    void fetch(`/api/admin/stats?desde=${day}&hasta=${day}&turno=todos`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (data?.resumen) setToday(data.resumen)
+      })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     setCurrentSection(readSection())
@@ -74,8 +87,8 @@ export function AdminPanel({ onBack, onEditOrder }: AdminPanelProps) {
   if (currentSection === "settings") return <SettingsSection onBack={() => goTo("main")} />
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <header className="border-b bg-card">
+    <div className="min-h-full bg-transparent">
+      <header className="border-b border-[#eadfce] bg-[#fffaf3]">
         <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-4 px-4 py-5 sm:px-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">Administración</p>
@@ -91,7 +104,22 @@ export function AdminPanel({ onBack, onEditOrder }: AdminPanelProps) {
         </div>
       </header>
 
-      <main className="mx-auto grid w-full max-w-[1400px] grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-3 2xl:grid-cols-4">
+      <main className="mx-auto w-full max-w-[1400px] space-y-6 p-4 sm:p-6">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <article className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-[#eadfce]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#5c534c]">Ventas de hoy</p>
+            <p className="font-display mt-2 text-4xl">${today ? formatPrice(today.ventas) : "—"}</p>
+          </article>
+          <article className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-[#eadfce]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#5c534c]">Pedidos</p>
+            <p className="font-display mt-2 text-4xl">{today ? today.pedidos : "—"}</p>
+          </article>
+          <article className="rounded-3xl bg-[#241c17] p-5 text-[#f6f1e7] shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#e7b2a8]">Ticket promedio</p>
+            <p className="font-display mt-2 text-4xl">${today ? formatPrice(today.ticketPromedio) : "—"}</p>
+          </article>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {tiles.map((tile) => {
           const Icon = tile.icon
           return (
@@ -112,6 +140,7 @@ export function AdminPanel({ onBack, onEditOrder }: AdminPanelProps) {
             </Card>
           )
         })}
+        </div>
       </main>
     </div>
   )

@@ -4,6 +4,7 @@ import type React from "react"
 
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
+import { demoAllowed } from "@/lib/demo/guard"
 import { useEffect } from "react"
 import { Suspense } from "react"
 
@@ -15,7 +16,13 @@ export default function ClientLayout({
   useEffect(() => {
     const originalFetch = window.fetch
     let redirecting = false
+    const demo = demoAllowed(process.env.NODE_ENV, process.env.NEXT_PUBLIC_DEMO)
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (demo) {
+        const { handleDemoFetch } = await import("@/lib/demo/handle")
+        const mocked = await handleDemoFetch(input, init)
+        if (mocked) return mocked
+      }
       const response = await originalFetch(input, init)
       const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
       let path = rawUrl

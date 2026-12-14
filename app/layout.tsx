@@ -1,6 +1,6 @@
 import type React from "react"
 import type { Metadata } from "next"
-import { Inter, JetBrains_Mono } from "next/font/google"
+import { Fraunces, JetBrains_Mono, Outfit } from "next/font/google"
 import ClientLayout from "./client-layout"
 import "./globals.css"
 
@@ -10,9 +10,14 @@ export const metadata: Metadata = {
   generator: "v0.app",
 }
 
-const inter = Inter({
+const outfit = Outfit({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-outfit",
+})
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-fraunces",
 })
 
 const jetbrainsMono = JetBrains_Mono({
@@ -26,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="es" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="es" className={`${outfit.variable} ${fraunces.variable} ${jetbrainsMono.variable}`}>
       <body className="antialiased">
         <ClientLayout>{children}</ClientLayout>
       </body>

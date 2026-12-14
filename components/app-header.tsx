@@ -1,8 +1,9 @@
 "use client"
 
+import type { ReactNode } from "react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Home, ChefHat, FileText, Package, LogOut, ArrowLeft, Menu, X } from "lucide-react"
+import { ChefHat, FileText, Home, LogOut, Menu, Package, X } from "lucide-react"
 import { isAdminRole } from "@/lib/pin"
 
 interface AppHeaderProps {
@@ -18,7 +19,14 @@ interface AppHeaderProps {
   onCancelEdit?: () => void
   sellerNumber?: string
   onSellerNumberChange?: (value: string) => void
+  children?: ReactNode
 }
+
+const links = [
+  { id: "home", label: "Pedido", icon: Home },
+  { id: "orders", label: "Pedidos", icon: FileText },
+  { id: "products", label: "Productos", icon: Package },
+]
 
 export function AppHeader({
   employee,
@@ -30,108 +38,119 @@ export function AppHeader({
   onCancelEdit,
   sellerNumber = "",
   onSellerNumberChange,
+  children,
 }: AppHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const go = (view: string) => {
     setMenuOpen(false)
     onNavigate(view)
   }
-  const itemClass = (view: string) =>
-    currentView === view
-      ? "h-11 justify-start rounded-full bg-white px-4 text-red-700 hover:bg-white hover:text-red-700 lg:justify-center"
-      : "h-11 justify-start rounded-full px-4 text-white hover:bg-white/15 lg:justify-center"
 
-  const links = () => (
+  const nav = (compact = false) => (
     <>
-      {!isEditMode && (
-        <>
-          <Button variant="ghost" onClick={() => go("home")} className={itemClass("home")}>
-            <Home className="h-4 w-4" />
-            Inicio
-          </Button>
-          {isAdminRole(employee.rol) && (
-            <Button variant="ghost" onClick={() => go("admin")} className={itemClass("admin")}>
-              <ChefHat className="h-4 w-4" />
-              Admin
-            </Button>
-          )}
-          <Button variant="ghost" onClick={() => go("orders")} className={itemClass("orders")}>
-            <FileText className="h-4 w-4" />
-            Pedidos
-          </Button>
-          <Button variant="ghost" onClick={() => go("products")} className={itemClass("products")}>
-            <Package className="h-4 w-4" />
-            Productos
-          </Button>
-        </>
+      {!isEditMode &&
+        links.map((item) => {
+          const Icon = item.icon
+          const active = currentView === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => go(item.id)}
+              className={`flex h-12 items-center justify-center gap-3 rounded-2xl px-3 text-left text-sm font-semibold transition xl:justify-start ${
+                active ? "bg-[#c23b2e] text-white shadow-sm" : "text-[#3f342c] hover:bg-[#f3e7d8]"
+              } ${compact ? "w-full justify-start" : ""}`}
+            >
+              <Icon className="h-5 w-5 shrink-0" />
+              <span className={compact ? "" : "hidden xl:inline"}>{item.label}</span>
+            </button>
+          )
+        })}
+      {!isEditMode && isAdminRole(employee.rol) && (
+        <button
+          type="button"
+          onClick={() => go("admin")}
+          className={`flex h-12 items-center justify-center gap-3 rounded-2xl px-3 text-left text-sm font-semibold transition xl:justify-start ${
+            currentView === "admin" ? "bg-[#c23b2e] text-white shadow-sm" : "text-[#3f342c] hover:bg-[#f3e7d8]"
+          } ${compact ? "w-full justify-start" : ""}`}
+        >
+          <ChefHat className="h-5 w-5" />
+          <span className={compact ? "" : "hidden xl:inline"}>Admin</span>
+        </button>
       )}
-      <Button
-        variant="ghost"
+      <button
+        type="button"
         onClick={() => {
           setMenuOpen(false)
           onLogout()
         }}
-        className="h-11 justify-start text-white hover:bg-white/20"
+        className={`flex h-12 items-center justify-center gap-3 rounded-2xl px-3 text-left text-sm font-semibold text-[#3f342c] hover:bg-[#f3e7d8] xl:justify-start ${compact ? "w-full justify-start" : ""}`}
       >
-        <LogOut className="h-4 w-4" />
-        Salir
-      </Button>
+        <LogOut className="h-5 w-5" />
+        <span className={compact ? "" : "hidden xl:inline"}>Salir</span>
+      </button>
     </>
   )
 
   return (
-    <header className="relative bg-red-600 text-white shadow-md">
-      <div className="flex w-full items-center justify-between gap-4 px-4 py-3 xl:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          {isEditMode && onCancelEdit && (
-            <Button variant="ghost" onClick={onCancelEdit} className="h-11 rounded-full text-white hover:bg-white/15">
-              <ArrowLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">Cancelar</span>
-            </Button>
-          )}
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75">Mostrador</p>
-            <h1 className="truncate text-2xl font-bold leading-none">
-              La Pecosa
-              {isEditMode && editingOrderId ? ` #${editingOrderId.toString().padStart(4, "0")}` : ""}
-            </h1>
-          </div>
+    <div className="pecosa flex h-dvh bg-[#f6f1e7] text-[#1c1612]">
+      <aside className="hidden w-[84px] shrink-0 flex-col border-r border-[#eadfce] bg-[#fffaf3] px-3 py-5 lg:flex xl:w-[232px] xl:px-4">
+        <div className="px-1 xl:px-2">
+          <p className="hidden text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c23b2e] xl:block">Rotisería</p>
+          <p className="font-display text-2xl leading-none text-[#1c1612] xl:text-3xl">
+            <span className="xl:hidden">LP</span>
+            <span className="hidden xl:inline">La Pecosa</span>
+          </p>
         </div>
-
-        <div className="flex items-center gap-2">
+        <nav className="mt-8 flex flex-1 flex-col gap-1">{nav()}</nav>
+        <div className="space-y-3 border-t border-[#eadfce] pt-4">
           {onSellerNumberChange && (
-            <label className="flex items-center gap-2 text-sm font-medium whitespace-nowrap">
-              <span className="hidden sm:inline">Vendedor</span>
+            <label className="hidden px-2 text-xs font-semibold text-[#5c534c] xl:block">
+              Vendedor
               <input
                 value={sellerNumber}
                 onChange={(event) => onSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 10))}
                 inputMode="numeric"
                 aria-label="Número de vendedor"
                 placeholder="N.º"
-                className="h-11 w-16 rounded-md border border-white/40 bg-white px-2 text-center text-sm text-red-700 outline-none placeholder:text-red-300 focus:ring-2 focus:ring-white sm:w-20"
+                className="mt-1 h-12 w-full rounded-2xl border border-[#eadfce] bg-white px-3 text-center text-base text-[#1c1612] outline-none focus:ring-2 focus:ring-[#c23b2e]"
               />
             </label>
           )}
-
-          <div className="hidden items-center gap-1 lg:flex">{links()}</div>
-
-          <Button
-            variant="ghost"
-            className="h-11 w-11 p-0 text-white hover:bg-white/20 lg:hidden"
-            aria-expanded={menuOpen}
-            aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </Button>
+          <p className="hidden px-2 text-sm xl:block">
+            <span className="block text-xs text-[#5c534c]">En el mostrador</span>
+            <span className="font-semibold">{employee.nombre || "Equipo"}</span>
+          </p>
         </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between gap-3 border-b border-[#eadfce] bg-[#fffaf3] px-4 py-3 lg:hidden">
+          <div className="min-w-0">
+            <p className="font-display text-2xl leading-none">La Pecosa</p>
+            {isEditMode && editingOrderId ? (
+              <p className="text-xs text-[#5c534c]">Pedido #{editingOrderId.toString().padStart(4, "0")}</p>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-2">
+            {isEditMode && onCancelEdit && (
+              <Button variant="outline" className="h-12 rounded-2xl" onClick={onCancelEdit}>
+                Cancelar
+              </Button>
+            )}
+            <button
+              type="button"
+              className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#eadfce] bg-white"
+              aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </header>
+        {menuOpen && <div className="flex flex-col gap-1 border-b border-[#eadfce] bg-[#fffaf3] p-3 lg:hidden">{nav(true)}</div>}
+        <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
       </div>
-
-      {menuOpen && (
-        <div className="absolute inset-x-0 top-full z-50 flex flex-col gap-1 border-t border-white/20 bg-red-700 p-3 shadow-lg lg:hidden">
-          {links()}
-        </div>
-      )}
-    </header>
+    </div>
   )
 }

@@ -108,21 +108,20 @@ export default function OrderInterface({
   if (currentView === "products") {
     return (
       <>
-        <div className="flex h-dvh flex-col bg-background">
-          <AppHeader
-            employee={employee}
-            currentView={currentView}
-            onNavigate={navigate}
-            onLogout={onLogout}
-            sellerNumber={sellerNumber}
-            onSellerNumberChange={handleSellerNumberChange}
-          />
+        <AppHeader
+          employee={employee}
+          currentView={currentView}
+          onNavigate={navigate}
+          onLogout={onLogout}
+          sellerNumber={sellerNumber}
+          onSellerNumberChange={handleSellerNumberChange}
+        >
           <ProductsViewPanel
             onBack={() => setCurrentView("home")}
             onProductClick={order.addToCart}
             onBarcodeScanner={openScanner}
           />
-        </div>
+        </AppHeader>
         {scannerDialog}
       </>
     )
@@ -131,17 +130,18 @@ export default function OrderInterface({
   if (currentView === "admin") {
     return (
       <>
-        <div className="flex h-dvh flex-col bg-background">
-          <AppHeader
-            employee={employee}
-            currentView={currentView}
-            onNavigate={navigate}
-            onLogout={onLogout}
-            sellerNumber={sellerNumber}
-            onSellerNumberChange={handleSellerNumberChange}
-          />
-          <AdminPanel onBack={() => setCurrentView("home")} onEditOrder={onEditOrder} />
-        </div>
+        <AppHeader
+          employee={employee}
+          currentView={currentView}
+          onNavigate={navigate}
+          onLogout={onLogout}
+          sellerNumber={sellerNumber}
+          onSellerNumberChange={handleSellerNumberChange}
+        >
+          <div className="h-full overflow-y-auto">
+            <AdminPanel onBack={() => setCurrentView("home")} onEditOrder={onEditOrder} />
+          </div>
+        </AppHeader>
         {scannerDialog}
       </>
     )
@@ -150,67 +150,67 @@ export default function OrderInterface({
   if (currentView === "orders") {
     return (
       <>
-        <div className="flex h-dvh flex-col bg-background">
-          <AppHeader
-            employee={employee}
-            currentView={currentView}
-            onNavigate={navigate}
-            onLogout={onLogout}
-            sellerNumber={sellerNumber}
-            onSellerNumberChange={handleSellerNumberChange}
-          />
-          <OrdersDashboard employee={employee} onBack={() => setCurrentView("home")} onEditOrder={onEditOrder} />
-        </div>
+        <AppHeader
+          employee={employee}
+          currentView={currentView}
+          onNavigate={navigate}
+          onLogout={onLogout}
+          sellerNumber={sellerNumber}
+          onSellerNumberChange={handleSellerNumberChange}
+        >
+          <div className="h-full overflow-y-auto">
+            <OrdersDashboard employee={employee} onBack={() => setCurrentView("home")} onEditOrder={onEditOrder} />
+          </div>
+        </AppHeader>
         {scannerDialog}
       </>
     )
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-background">
-      <AppHeader
-        employee={employee}
-        currentView={currentView}
-        onNavigate={navigate}
-        onLogout={onLogout}
-      />
-      <div className="min-h-0 flex-1 overflow-hidden bg-muted/30">
-        <div className="flex h-full min-h-0">
-          <div className={`min-h-0 flex-1 overflow-y-auto p-4 ${order.showCustomerForm ? "" : "pb-28 lg:pb-6"} lg:p-6 xl:p-8`}>
-            {order.showCustomerForm ? (
-              <CustomerForm
-                customer={order.customer}
-                setCustomer={order.setCustomer}
-                validationErrors={order.validationErrors}
-                setValidationErrors={order.setValidationErrors}
-                customerSearchTerm={search.customerSearchTerm}
-                setCustomerSearchTerm={search.setCustomerSearchTerm}
-                isSearchingCustomers={search.isSearchingCustomers}
-                showCustomerResults={search.showCustomerResults}
-                customerSearchResults={search.customerSearchResults}
-                handleSelectCustomer={search.handleSelectCustomer}
-                handleCustomerSubmit={order.handleCustomerSubmit}
-                sellerNumber={sellerNumber}
-                handleSellerNumberChange={handleSellerNumberChange}
-              />
-            ) : (
-              <ProductGrid
-                categorias={products.categorias}
-                selectedCategory={products.selectedCategory}
-                setSelectedCategory={products.setSelectedCategory}
-                handleManualRefresh={products.handleManualRefresh}
-                isRefreshing={products.isRefreshing}
-                searchTerm={products.searchTerm}
-                setSearchTerm={products.setSearchTerm}
-                filteredProducts={products.filteredProducts}
-                addToCart={order.addToCart}
-                setShowCustomerForm={order.setShowCustomerForm}
-                customer={order.customer}
-              />
-            )}
-          </div>
-          {!order.showCustomerForm && (
-            <CartPanel
+    <AppHeader
+      employee={employee}
+      currentView={currentView}
+      onNavigate={navigate}
+      onLogout={onLogout}
+      sellerNumber={sellerNumber}
+      onSellerNumberChange={handleSellerNumberChange}
+    >
+      <div className="flex h-full min-h-0">
+        <div className={`${order.showCustomerForm ? "flex" : "hidden"} min-h-0 w-full flex-col overflow-y-auto border-[#eadfce] bg-[#fffaf3] p-4 lg:flex lg:w-[360px] lg:shrink-0 lg:border-r lg:p-5`}>
+          <CustomerForm
+            panel
+            customer={order.customer}
+            setCustomer={order.setCustomer}
+            validationErrors={order.validationErrors}
+            setValidationErrors={order.setValidationErrors}
+            customerSearchTerm={search.customerSearchTerm}
+            setCustomerSearchTerm={search.setCustomerSearchTerm}
+            isSearchingCustomers={search.isSearchingCustomers}
+            showCustomerResults={search.showCustomerResults}
+            customerSearchResults={search.customerSearchResults}
+            handleSelectCustomer={search.handleSelectCustomer}
+            handleCustomerSubmit={order.handleCustomerSubmit}
+            sellerNumber={sellerNumber}
+            handleSellerNumberChange={handleSellerNumberChange}
+          />
+        </div>
+        <div className={`${order.showCustomerForm ? "hidden" : "block"} min-h-0 min-w-0 flex-1 overflow-y-auto p-4 pb-28 lg:block lg:p-6 lg:pb-6`}>
+          <ProductGrid
+            categorias={products.categorias}
+            selectedCategory={products.selectedCategory}
+            setSelectedCategory={products.setSelectedCategory}
+            handleManualRefresh={products.handleManualRefresh}
+            isRefreshing={products.isRefreshing}
+            searchTerm={products.searchTerm}
+            setSearchTerm={products.setSearchTerm}
+            filteredProducts={products.filteredProducts}
+            addToCart={order.addToCart}
+            setShowCustomerForm={order.setShowCustomerForm}
+            customer={order.customer}
+          />
+        </div>
+        <CartPanel
               cart={order.cart}
               editCartItem={order.editCartItem}
               removeFromCart={order.removeFromCart}
@@ -223,26 +223,24 @@ export default function OrderInterface({
               orderCreatorName={order.orderCreatorName}
               orderEditorName={order.orderEditorName}
             />
-          )}
         </div>
-      </div>
       {!order.showCustomerForm && (
         <>
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            className="fixed inset-x-0 bottom-0 z-40 flex min-h-14 items-center justify-between gap-3 border-t border-white/10 bg-gray-900 px-4 py-3 text-white lg:hidden"
+            className="fixed inset-x-0 bottom-0 z-40 flex min-h-14 items-center justify-between gap-3 border-t border-[#eadfce] bg-[#fffaf3] px-4 py-3 text-[#1c1612] shadow-[0_-8px_24px_rgba(28,22,18,0.08)] lg:hidden"
           >
             <span className="text-sm font-semibold">
               {order.cart.filter((item) => item.produto.id_produto !== 999).length} productos
             </span>
-            <span className="text-lg font-bold text-red-400">
+            <span className="text-lg font-bold text-[#c23b2e]">
               {order.getCartTotal() === null ? "Pendiente" : `$${formatPrice(order.getCartTotal() as number)}`}
             </span>
             <span className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Ver pedido</span>
           </button>
           <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-            <SheetContent side="bottom" className="h-[85dvh] gap-0 bg-gray-900 p-0 text-white [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center [&>button]:text-white">
+            <SheetContent side="bottom" className="h-[85dvh] gap-0 bg-[#fffdf8] p-0 text-[#1c1612] [&>button]:flex [&>button]:h-12 [&>button]:w-12 [&>button]:items-center [&>button]:justify-center">
               <SheetTitle className="sr-only">Pedido</SheetTitle>
               <CartPanel
                 variant="sheet"
@@ -321,6 +319,6 @@ export default function OrderInterface({
         onPrintTicket={order.handlePrintTicket}
       />
       {scannerDialog}
-    </div>
+    </AppHeader>
   )
 }

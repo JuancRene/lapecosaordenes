@@ -3,11 +3,31 @@
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { ArrowLeft, RefreshCw, Search } from "lucide-react"
+import { ArrowLeft, Beef, CakeSlice, Croissant, Drumstick, RefreshCw, Salad, Search, ShoppingBag, Utensils, Wheat } from "lucide-react"
 import { formatPrice } from "@/lib/utils"
 import type { Produto } from "@/lib/database"
 import type { CustomerData } from "@/components/order/types"
 import { createLocalDate } from "@/components/order/pickup-dates"
+
+function CategoryMark({ name }: { name: string }) {
+  const value = name.toLowerCase()
+  const Icon = value.includes("pollo")
+    ? Drumstick
+    : value.includes("carne") || value.includes("vac") || value.includes("matam")
+      ? Beef
+      : value.includes("empan")
+        ? Croissant
+        : value.includes("ensal")
+          ? Salad
+          : value.includes("postre") || value.includes("flan")
+            ? CakeSlice
+            : value.includes("beb") || value.includes("gase")
+              ? ShoppingBag
+              : value.includes("pan")
+                ? Wheat
+                : Utensils
+  return <Icon className="h-5 w-5" />
+}
 
   const getProductEmoji = (produto: Produto) => {
     const name = produto.nome?.toLowerCase() || ""
@@ -190,7 +210,7 @@ export function ProductGrid(props: {
   } = props
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       {customer && (
         <button
           type="button"
@@ -214,8 +234,8 @@ export function ProductGrid(props: {
 
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl xl:text-4xl">Productos</h2>
-          <p className="text-sm text-muted-foreground">Tocá una tarjeta para sumarla al pedido.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#c23b2e]">Catálogo</p>
+          <h2 className="font-display text-4xl text-[#1c1612]">Qué llevás</h2>
         </div>
         <Button
           variant="outline"
@@ -234,12 +254,13 @@ export function ProductGrid(props: {
             key={categoria}
             type="button"
             onClick={() => setSelectedCategory(categoria)}
-            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${
+            className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${
               selectedCategory === categoria
-                ? "bg-primary text-primary-foreground shadow"
-                : "border-2 border-border bg-card text-foreground"
+                ? "bg-[#1c1612] text-white"
+                : "border border-[#eadfce] bg-white text-[#1c1612]"
             }`}
           >
+            <CategoryMark name={categoria} />
             {categoria}
           </button>
         ))}
@@ -262,23 +283,23 @@ export function ProductGrid(props: {
           <p className="mt-1 text-sm text-muted-foreground">Probá otra categoría o borrá el texto del buscador.</p>
         </div>
       ) : (
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 @min-[640px]:grid-cols-3 @min-[960px]:grid-cols-4">
         {filteredProducts.map((produto) => (
-          <Card
+          <button
             key={produto.id_produto}
-            className="cursor-pointer border bg-card shadow-sm transition active:scale-[0.99] hover:border-primary/50 hover:shadow-md"
+            type="button"
+            className="flex min-h-[168px] flex-col rounded-3xl bg-white p-4 text-left shadow-[0_10px_30px_rgba(28,22,18,0.06)] ring-1 ring-[#eadfce] transition hover:-translate-y-0.5 hover:ring-[#c23b2e]/40"
             onClick={() => addToCart(produto)}
           >
-            <CardContent className="flex min-h-44 flex-col p-4 text-left xl:min-h-48 xl:p-5">
-              <span className="mb-3 text-4xl" role="img" aria-hidden="true">
-                {getProductEmoji(produto)}
-              </span>
-              <h3 className="text-base font-bold leading-snug text-foreground xl:text-lg">{produto.nome}</h3>
+            <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f8ebe6] text-[#c23b2e]">
+              <CategoryMark name={produto.categoria || produto.nome} />
+            </span>
+            <h3 className="font-display text-2xl leading-tight text-[#1c1612]">{produto.nome}</h3>
               <div className="mt-auto pt-3">
                 {produto.precio_unitario && Number(produto.precio_unitario) > 0 ? (
-                  <div className="text-xl font-bold text-primary">${formatPrice(produto.precio_unitario)}</div>
+                  <div className="text-xl font-semibold text-[#c23b2e]">${formatPrice(produto.precio_unitario)}</div>
                 ) : (
-                  <div className="text-sm font-semibold text-muted-foreground">Precio a consultar</div>
+                  <div className="text-sm font-semibold text-[#5c534c]">Precio a consultar</div>
                 )}
                 <div className="text-xs text-muted-foreground">
                   {produto.tipo_precio === "peso" || produto.tipo_precio === "kilo"
@@ -288,8 +309,7 @@ export function ProductGrid(props: {
                       : "por unidad"}
                 </div>
               </div>
-            </CardContent>
-          </Card>
+          </button>
         ))}
       </div>
       )}

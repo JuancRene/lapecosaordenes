@@ -61,17 +61,17 @@ export function CartPanel(props: {
   const pending = cart.some(lineIsPending)
   const shell =
     variant === "sheet"
-      ? "flex h-full min-h-0 w-full flex-col bg-gray-900 text-white"
-      : "hidden h-full min-h-0 w-[420px] flex-col border-l border-gray-800/50 bg-gradient-to-b from-gray-900 via-gray-900 to-black shadow-2xl lg:flex xl:w-[460px]"
+      ? "flex h-full min-h-0 w-full flex-col bg-[#fffdf8] text-[#1c1612]"
+      : "hidden h-full min-h-0 w-[340px] shrink-0 flex-col border-l border-[#eadfce] bg-[#fffdf8] shadow-[-12px_0_40px_rgba(28,22,18,0.04)] lg:flex"
 
   return (
     <div className={shell}>
-      <div className="flex items-center justify-between gap-3 border-b border-gray-800/50 p-4 pr-12">
-        <h3 className="flex items-center gap-3 text-xl font-bold text-white">
-          <div className="rounded-xl bg-gradient-to-br from-red-600 to-red-700 p-2.5 shadow-lg shadow-red-900/30">
-            <ShoppingCart className="h-6 w-6 text-white" />
-          </div>
-          Pedido ({cart.filter((item) => item.produto.id_produto !== 999).length})
+      <div className="flex items-center justify-between gap-3 border-b border-dashed border-[#eadfce] p-5">
+        <h3 className="font-display text-3xl text-[#1c1612]">
+          Ticket
+          <span className="ml-2 text-lg text-[#5c534c]">
+            {cart.filter((item) => item.produto.id_produto !== 999).length}
+          </span>
         </h3>
         {isEditMode && (orderCreatorName || orderEditorName) && (
           <div className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium">
@@ -86,10 +86,10 @@ export function CartPanel(props: {
       </div>
 
       {cart.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-4 py-16 text-center">
-          <ShoppingCart className="mb-4 h-14 w-14 text-gray-600" />
-          <p className="text-xl font-semibold text-gray-300">El carrito está vacío</p>
-          <p className="mt-1 text-sm text-gray-500">Agregá productos para comenzar</p>
+        <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+          <ShoppingCart className="mb-4 h-12 w-12 text-[#c23b2e]/40" />
+          <p className="font-display text-2xl text-[#1c1612]">El ticket está vacío</p>
+          <p className="mt-1 text-sm text-[#5c534c]">Tocá un producto para sumarlo.</p>
         </div>
       ) : (
         <>
@@ -100,19 +100,19 @@ export function CartPanel(props: {
                 return (
                   <div
                     key={`${item.produto.id_produto}-${index}`}
-                    className="space-y-3 rounded-xl border border-gray-700/50 bg-gradient-to-br from-gray-800/60 to-gray-900/60 p-4"
+                    className="space-y-3 rounded-2xl border border-[#eadfce] bg-white p-4 shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <h4 className="mb-1 font-bold leading-snug text-white">{item.produto.nome}</h4>
-                        <p className="text-sm font-medium text-gray-300">{lineDetail(item)}</p>
+                        <h4 className="mb-1 font-semibold leading-snug text-[#1c1612]">{item.produto.nome}</h4>
+                        <p className="text-sm text-[#5c534c]">{lineDetail(item)}</p>
                         {item.observaciones && (
                           <p className="mt-2 rounded-lg border border-gray-800/50 bg-gray-900/50 px-2 py-1 text-xs italic text-gray-400">
                             {item.observaciones}
                           </p>
                         )}
                       </div>
-                      <div className="text-right text-xl font-bold text-red-400">
+                      <div className="text-right text-lg font-semibold text-[#c23b2e]">
                         {lineIsPending(item) ? (
                           <span className="text-sm font-semibold text-amber-400">Pendiente</span>
                         ) : (
@@ -127,12 +127,12 @@ export function CartPanel(props: {
                             type="button"
                             variant="outline"
                             onClick={() => changeCartQuantity(index, -1)}
-                            className="h-11 w-11 border-gray-600 bg-gray-800 p-0 text-white hover:bg-gray-700"
+                            className="h-12 w-12 rounded-2xl border-[#eadfce] bg-white p-0 text-[#1c1612]"
                             aria-label={`Restar ${item.produto.nome}`}
                           >
                             <Minus className="h-5 w-5" />
                           </Button>
-                          <span className="min-w-8 text-center text-base font-bold text-white">
+                          <span className="min-w-8 text-center text-base font-bold text-[#1c1612]">
                             {item.produto.tipo_precio === "peso" && item.saleUnit !== "unidad"
                               ? item.peso || item.cantidad || 0
                               : item.quantidade || item.cantidad}
@@ -141,7 +141,7 @@ export function CartPanel(props: {
                             type="button"
                             variant="outline"
                             onClick={() => changeCartQuantity(index, 1)}
-                            className="h-11 w-11 border-gray-600 bg-gray-800 p-0 text-white hover:bg-gray-700"
+                            className="h-12 w-12 rounded-2xl border-[#eadfce] bg-white p-0 text-[#1c1612]"
                             aria-label={`Sumar ${item.produto.nome}`}
                           >
                             <Plus className="h-5 w-5" />
@@ -152,7 +152,7 @@ export function CartPanel(props: {
                             type="button"
                             variant="outline"
                             onClick={() => editCartItem(item, index)}
-                            className="h-11 border-gray-600 bg-transparent px-3 text-sm text-gray-200"
+                            className="h-12 rounded-2xl border-[#eadfce] bg-white px-3 text-sm text-[#1c1612]"
                           >
                             <Edit2 className="h-4 w-4" />
                             Nota
@@ -161,7 +161,7 @@ export function CartPanel(props: {
                             type="button"
                             variant="outline"
                             onClick={() => removeFromCart(index)}
-                            className="h-11 w-11 border-red-900/40 bg-transparent p-0 text-red-300 hover:bg-red-900/30"
+                            className="h-12 w-12 rounded-2xl border-[#eadfce] bg-white p-0 text-[#c23b2e]"
                             aria-label={`Quitar ${item.produto.nome}`}
                           >
                             <Trash2 className="h-5 w-5" />
@@ -175,10 +175,10 @@ export function CartPanel(props: {
             </div>
           </div>
 
-          <div className="z-10 shrink-0 border-t-2 border-gray-800/70 bg-black p-3">
-            <div className="mb-3 flex items-center justify-between rounded-xl border border-gray-700/50 bg-gray-800/40 p-3">
-              <span className="text-lg font-bold text-gray-200">Total</span>
-              <span className="text-2xl font-bold text-red-400">
+          <div className="z-10 shrink-0 border-t border-dashed border-[#eadfce] bg-[#fffaf3] p-4">
+            <div className="mb-3 flex items-end justify-between">
+              <span className="text-sm font-semibold uppercase tracking-wide text-[#5c534c]">Total</span>
+              <span className="font-display text-4xl text-[#1c1612]">
                 {total === null ? "Pendiente" : `$${formatPrice(total)}`}
               </span>
             </div>
@@ -196,7 +196,7 @@ export function CartPanel(props: {
               <Button
                 onClick={handleSaveOrder}
                 disabled={isSaving || cart.length === 0}
-                className="h-14 flex-1 rounded-xl bg-primary text-base font-bold text-primary-foreground hover:bg-primary/90"
+                className="h-14 flex-[1.4] rounded-2xl bg-[#c23b2e] text-base font-semibold text-white hover:bg-[#a83227]"
               >
                 {isSaving ? "Guardando..." : "Guardar pedido"}
               </Button>

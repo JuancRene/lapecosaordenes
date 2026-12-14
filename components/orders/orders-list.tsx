@@ -1009,7 +1009,7 @@ export function OrdersList({
   )
 
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div className="min-h-full bg-transparent">
       <header className="border-b bg-card">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4 sm:px-6">
           <Button variant="outline" onClick={onBack} className="h-11">
