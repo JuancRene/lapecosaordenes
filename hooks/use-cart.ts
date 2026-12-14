@@ -145,56 +145,11 @@ export function useCart(input: {
     }
   }
 
-  const needsChoice = (produto: Produto) => {
-    if (produto.tipo_precio === "peso" || produto.tipo_precio === "kilo" || produto.tipo_precio === "porcion") return true
-    if (produto.permite_venta_por_unidad) return true
-    const price = Number(produto.precio_unitario)
-    return !Number.isFinite(price) || price <= 0
-  }
-
   const addToCart = (produto: Produto) => {
-    if (needsChoice(produto)) {
-      setSelectedProduct(produto)
-      setEditingCartItem(null)
-      setEditingCartItemIndex(null)
-      setShowProductDialog(true)
-      return
-    }
-
-    const price = Number(produto.precio_unitario) || 0
-    const existingIndex = cart.findIndex(
-      (item) => item.produto.id_produto === produto.id_produto && item.saleUnit === "unidad" && !item.observaciones,
-    )
-    if (existingIndex >= 0) {
-      const current = cart[existingIndex]
-      const next = Number(current.quantidade || current.cantidad || 1) + 1
-      const updated = [...cart]
-      updated[existingIndex] = {
-        ...current,
-        quantidade: next,
-        cantidad: next,
-        subtotal: next * price,
-      }
-      setCart(updated)
-      toast({ title: produto.nome, description: `Quedaron ${next}` })
-      return
-    }
-
-    setCart([
-      ...cart,
-      {
-        produto: { ...produto, precio_unitario: price.toString() },
-        observaciones: "",
-        precio: price,
-        quantidade: 1,
-        cantidad: 1,
-        saleUnit: "unidad",
-        unidad_venta: "unidad",
-        unit: "u",
-        subtotal: price,
-      },
-    ])
-    toast({ title: "Sumado", description: `${produto.nome} × 1` })
+    setSelectedProduct(produto)
+    setEditingCartItem(null)
+    setEditingCartItemIndex(null)
+    setShowProductDialog(true)
   }
 
   const changeCartQuantity = (index: number, delta: number) => {
@@ -350,8 +305,38 @@ export function useCart(input: {
         newItem.unit = "u"
         newItem.subtotal = portionCount * effectivePrice
       } else {
-        // Unit-based product
         const unitCount = quantity
+        const note = observations.trim()
+        const existingIndex = note
+          ? -1
+          : cart.findIndex(
+              (item) =>
+                item.produto.id_produto === selectedProduct.id_produto &&
+                item.saleUnit === "unidad" &&
+                !item.observaciones,
+            )
+        if (existingIndex >= 0) {
+          const current = cart[existingIndex]
+          const next = Number(current.quantidade || current.cantidad || 0) + unitCount
+          const updated = [...cart]
+          updated[existingIndex] = {
+            ...current,
+            produto: { ...current.produto, precio_unitario: effectivePrice.toString() },
+            precio: effectivePrice,
+            quantidade: next,
+            cantidad: next,
+            saleUnit: "unidad",
+            unidad_venta: "unidad",
+            unit: "u",
+            subtotal: next * effectivePrice,
+          }
+          setCart(updated)
+          toast({ title: selectedProduct.nome, description: `Quedaron ${next}` })
+          setShowProductDialog(false)
+          setEditingCartItem(null)
+          setEditingCartItemIndex(null)
+          return
+        }
         newItem.quantidade = unitCount
         newItem.cantidad = unitCount
         newItem.saleUnit = saleUnit || "unidad"
@@ -359,6 +344,7 @@ export function useCart(input: {
         newItem.peso_real = undefined
         newItem.peso = undefined
         newItem.subtotal = unitCount * effectivePrice
+        toast({ title: selectedProduct.nome, description: `Quedaron ${unitCount}` })
       }
 
       setCart([...cart, newItem])

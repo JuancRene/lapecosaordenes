@@ -128,9 +128,10 @@ export function ProductDialog({
     onClose()
   }
 
+  const priceUnit = product.type === "unit" ? "unidad" : product.unit
   const priceLine = priceLater
     ? "Se cobra cuando se pesa"
-    : `$${Math.round(effectivePrice).toLocaleString("es-AR")} / ${product.unit}`
+    : `$${Math.round(effectivePrice).toLocaleString("es-AR")} / ${priceUnit}`
 
   const atMin = product.type === "weight" && saleUnit === "kg" ? quantity <= 0.1 : quantity <= 1
   const atMax = product.type === "weight" && saleUnit === "kg" ? quantity >= 50 : quantity >= 99
