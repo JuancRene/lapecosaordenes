@@ -1,7 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict"
 import test from "node:test"
-import { buildOrderDraft, draftToOrderBody, resolvePickup, vendorNumberOk, type CatalogProduct } from "./order-draft.ts"
+import { buildOrderDraft, draftToOrderBody, parseShift, resolvePickup, shopYear, vendorNumberOk, type CatalogProduct } from "./order-draft.ts"
 
 const catalog: CatalogProduct[] = [
   { id: 12, nombre: "Pollo al horno", precio: 8900, tipoPrecio: "unidad" },
@@ -17,6 +17,33 @@ const cliente = {
   nuevo: false,
   elegidoPor: "telefono" as const,
 }
+
+test("mediodía, manana y temprano son la mañana; noche y tardecita son la tarde", () => {
+  for (const value of ["mediodía", "al mediodia", "a la mañana", "manana", "temprano"]) {
+    assert.equal(parseShift(value), "mañana")
+  }
+  for (const value of ["a la tarde", "tardecita", "noche"]) {
+    assert.equal(parseShift(value), "tarde")
+  }
+})
+
+test("el 31 a la mañana está habilitado y el año es el de Buenos Aires", () => {
+  const morning = resolvePickup({ dia: 31, turno: "manana" }, 2026)
+  assert.equal(morning.ok, true)
+  assert.equal(morning.fecha, "2026-12-31T08:30")
+  assert.equal(morning.turno, "mañana")
+  assert.match(morning.mensaje, /habilitado/)
+  assert.equal(morning.mensaje.includes("no está disponible"), false)
+  const noon = resolvePickup({ dia: 31, turno: "al mediodia" }, 2026)
+  assert.equal(noon.ok, true)
+  assert.equal(noon.turno, "mañana")
+  const ask = resolvePickup({ dia: 31 }, 2026)
+  assert.equal(ask.ok, false)
+  assert.deepEqual(ask.disponibles, ["mañana", "tarde"])
+  assert.match(ask.mensaje, /mañana/)
+  assert.match(ask.mensaje, /tarde/)
+  assert.equal(shopYear(new Date("2027-01-01T02:00:00Z")), 2026)
+})
 
 test("el 24 a la tarde cae en el turno de la tarde", () => {
   const pickup = resolvePickup({ dia: 24, turno: "tarde" }, 2026)

@@ -47,12 +47,13 @@ export async function POST(request: Request) {
     return Response.json({ error: "Demasiados mensajes. Esperá un momento." }, { status: 429 })
   }
 
-  let body: { mensajes?: ChatTurn[] }
+  let body: { mensajes?: ChatTurn[]; cliente?: { nuevo?: boolean; nombre?: string; apellido?: string } | null }
   try {
     body = await request.json()
   } catch {
     return Response.json({ error: "El mensaje no se pudo leer." }, { status: 400 })
   }
+  const clienteFijo = Boolean(body.cliente && (body.cliente.nuevo || body.cliente.nombre || body.cliente.apellido))
   const mensajes = Array.isArray(body.mensajes) ? body.mensajes.slice(-ORDER_CHAT_MAX_MESSAGES) : []
   const ultimo = mensajes.filter((item) => item?.rol === "user").at(-1)?.texto || ""
   if (!ultimo.trim()) return Response.json({ error: "Escribí el pedido." }, { status: 400 })
@@ -75,10 +76,11 @@ Antes de decir que una persona o un producto no está, llamá buscar_clientes o 
 El nombre puede venir en cualquier orden: "Juan Rene" es nombre Juan y apellido René, o al revés. JyQ, J y Q y jyq son jamón y queso. Napo es napolitana. Milanga es milanesa. c/ es con y s/ es sin. Pollo al spiedo y pollo rotisado son lo mismo.
 No inventes precios. Si hay más de uno razonable, preguntá mostrando los nombres.
 Si dicen una cantidad de algo que se vende "kg o unidad", tomalo por unidad. Si solo se vende por kg, preguntá cuántos kilos.
-Si no viene auto el cliente, no elijas: preguntá cuál es, o si es nuevo.
-Para el día, usá turno_valido. Solo el 23, 24, 30 y 31 de diciembre, mañana o tarde.
+Si no viene auto el cliente, no elijas: preguntá cuál es, o si es nuevo. Si el cliente ya fue elegido, no lo busques de nuevo.
+Los turnos salen solo de turno_valido. Repetí su mensaje: no inventes que un turno está lleno. Mediodía, a la mañana y temprano son la mañana. Noche y tardecita son la tarde. "El 31" es el 31 de diciembre.
 Cuando estén el cliente, los productos con cantidad, retiro o envío y la fecha, llamá proponer_borrador.
 Si falta algo, hacé una sola pregunta.
+${clienteFijo ? "El cliente de este chat ya está elegido. No llames buscar_clientes ni vuelvas a listar candidatos." : ""}
 ${carta ? `Carta (id | nombre | categoría | venta | precio):\n${carta}` : "La carta es grande: usá buscar_productos antes de decir que algo no está."}`,
       messages: mensajes.map((item) => ({
         role: item.rol === "assistant" ? "assistant" as const : "user" as const,
@@ -112,11 +114,11 @@ ${carta ? `Carta (id | nombre | categoría | venta | precio):\n${carta}` : "La c
           },
         }),
         turno_valido: tool({
-          description: "Valida día y turno de retiro con las reglas del local.",
+          description: "Única fuente de turnos. Devuelve si el día y el turno están habilitados y la lista real. No hay cupos: mañana y tarde del 23, 24, 30 y 31 están abiertos.",
           inputSchema: z.object({
             dia: z.number().int().optional(),
-            turno: z.string().max(20).optional(),
-            fecha: z.string().max(20).optional(),
+            turno: z.string().max(40).optional(),
+            fecha: z.string().max(30).optional(),
           }),
           execute: async (input) => resolvePickup(input),
         }),
@@ -157,7 +159,7 @@ ${carta ? `Carta (id | nombre | categoría | venta | precio):\n${carta}` : "La c
     return Response.json({
       texto: result.text || (found.borrador && !found.borrador.listo ? found.borrador.preguntas[0] : "Listo, mirá el borrador."),
       borrador: found.borrador,
-      candidatos: found.candidatos,
+      candidatos: clienteFijo ? [] : found.candidatos,
     })
   } catch (error) {
     console.error("Order chat error:", error instanceof Error ? error.message : "unknown")

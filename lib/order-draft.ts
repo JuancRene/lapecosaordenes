@@ -60,34 +60,61 @@ export type DraftRequest = {
 const MORNING = "08:30"
 const AFTERNOON = "17:30"
 
-export function resolvePickup(
-  input: { dia?: number; turno?: string; fecha?: string },
-  year = new Date().getFullYear(),
-): { ok: boolean; fecha?: string; mensaje: string } {
-  const turno = foldTurno(input.turno)
-  if (input.fecha) {
-    const check = validatePickupTime(input.fecha.length === 16 ? input.fecha : `${input.fecha}:00`.slice(0, 16))
-    const fecha = input.fecha.slice(0, 16)
-    if (!check.valid) return { ok: false, mensaje: check.message || "Esa fecha no sirve para retirar." }
-    return { ok: true, fecha, mensaje: "Fecha válida." }
-  }
-  if (!input.dia) return { ok: false, mensaje: "Falta el día. Se retira el 23, 24, 30 o 31 de diciembre." }
-  if (!turno) return { ok: false, mensaje: "Falta el turno: mañana o tarde." }
-  const fecha = `${year}-12-${String(input.dia).padStart(2, "0")}T${turno === "tarde" ? AFTERNOON : MORNING}`
-  const check = validatePickupTime(fecha)
-  if (!check.valid) return { ok: false, mensaje: check.message || "Esa fecha no sirve para retirar." }
-  return { ok: true, fecha, mensaje: `Queda el ${input.dia}/12 a la ${turno}.` }
+const PICKUP_DAYS = [23, 24, 30, 31]
+const TURNOS_ABIERTOS = ["mañana", "tarde"] as const
+
+export function shopYear(now = new Date()): number {
+  const year = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric",
+  }).format(now)
+  return Number(year)
 }
 
-function foldTurno(value?: string): "mañana" | "tarde" | null {
+export function parseShift(value?: string): "mañana" | "tarde" | null {
   if (!value) return null
   const text = value
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
-  if (text.startsWith("man") || text.startsWith("mañ")) return "mañana"
-  if (text.startsWith("tar")) return "tarde"
+  if (/\b(mediodia|medio dia|temprano|manana)\b/.test(text)) return "mañana"
+  if (/\b(tardecita|tarde|noche)\b/.test(text)) return "tarde"
   return null
+}
+
+export function resolvePickup(
+  input: { dia?: number; turno?: string; fecha?: string },
+  year = shopYear(),
+): { ok: boolean; fecha?: string; turno?: "mañana" | "tarde"; disponibles: string[]; mensaje: string } {
+  const turno = parseShift(input.turno)
+  const oferta = "El 23, 24, 30 y 31 de diciembre se retiran a la mañana (8:30 a 13:30) o a la tarde (17:30 a 21:00). Esos turnos están habilitados."
+  if (input.fecha) {
+    const raw = input.fecha.length >= 16 && input.fecha.includes("T") ? input.fecha.slice(0, 16) : input.fecha
+    const check = validatePickupTime(raw)
+    if (!check.valid) return { ok: false, disponibles: [...TURNOS_ABIERTOS], mensaje: check.message || oferta }
+    return { ok: true, fecha: raw, turno: getPickupShift(raw) || undefined, disponibles: [...TURNOS_ABIERTOS], mensaje: "Esa fecha y ese horario están habilitados." }
+  }
+  if (!input.dia || !PICKUP_DAYS.includes(input.dia)) {
+    return { ok: false, disponibles: [...TURNOS_ABIERTOS], mensaje: oferta }
+  }
+  if (!turno) {
+    return {
+      ok: false,
+      disponibles: [...TURNOS_ABIERTOS],
+      mensaje: `El ${input.dia}/12 se puede retirar a la mañana (8:30 a 13:30) o a la tarde (17:30 a 21:00). Las dos están habilitadas.`,
+    }
+  }
+  const fecha = `${year}-12-${String(input.dia).padStart(2, "0")}T${turno === "tarde" ? AFTERNOON : MORNING}`
+  const check = validatePickupTime(fecha)
+  if (!check.valid) return { ok: false, disponibles: [...TURNOS_ABIERTOS], mensaje: check.message || oferta }
+  const horario = turno === "tarde" ? "17:30 a 21:00" : "8:30 a 13:30"
+  return {
+    ok: true,
+    fecha,
+    turno,
+    disponibles: [...TURNOS_ABIERTOS],
+    mensaje: `El ${input.dia}/12 a la ${turno} está habilitado (${horario}).`,
+  }
 }
 
 function needsWeight(tipo: string): boolean {

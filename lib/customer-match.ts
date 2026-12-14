@@ -64,6 +64,20 @@ export function fold(value: string): string {
     .trim()
 }
 
+export function formatCustomerChoice(person: { nombre?: string | null; apellido?: string | null; telefono?: string | null }) {
+  const nombre = (person.nombre || "").trim()
+  const apellido = (person.apellido || "").trim()
+  const titulo = [apellido, nombre].filter(Boolean).join(", ") || "Sin nombre"
+  const digits = (person.telefono || "").replace(/\D/g, "")
+  const telefono = digits.length >= 6 ? (person.telefono || "").trim() : "sin teléfono"
+  const frase = digits.length >= 6 ? `Es ${titulo}, teléfono ${telefono}` : `Es ${titulo}`
+  return { titulo, telefono, frase }
+}
+
+export function visibleCandidates<T>(pinned: boolean, candidatos: T[]): T[] {
+  return pinned ? [] : candidatos
+}
+
 export function phoneDigits(value: string): string {
   let digits = value.replace(/\D/g, "")
   if (digits.startsWith("54")) digits = digits.slice(2)

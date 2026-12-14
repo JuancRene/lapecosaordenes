@@ -69,7 +69,7 @@ export function demoChatReply(texto: string) {
 
   const day = Number(texto.match(/(?:el\s+)?(\d{1,2})(?:\s+de)?/)?.[1] || "")
   const turno = /tarde/i.test(texto) ? "tarde" : /mañana|manana/i.test(texto) ? "mañana" : ""
-  const pickup = day ? resolvePickup({ dia: day, turno }, 2026) : { ok: false, mensaje: "" }
+  const pickup = day ? resolvePickup({ dia: day, turno }, 2026) : { ok: false as const, fecha: undefined, mensaje: "" }
   const envio = /env[ií]a|domicilio/i.test(texto)
 
   if (dudas.length) {
