@@ -126,6 +126,8 @@ export function CustomerForm(props: {
   customerSearchResults: Cliente[]
   handleSelectCustomer: (customer: Cliente) => void
   handleCustomerSubmit: () => void
+  sellerNumber: string
+  handleSellerNumberChange: (value: string) => void
 }) {
   const {
     panel,
@@ -140,6 +142,8 @@ export function CustomerForm(props: {
     customerSearchResults,
     handleSelectCustomer,
     handleCustomerSubmit,
+    sellerNumber,
+    handleSellerNumberChange,
   } = props
 
   const clear = (key: keyof ValidationErrors) => {
@@ -211,21 +215,37 @@ export function CustomerForm(props: {
           </div>
         </div>
 
-        <div>
-          <Label htmlFor="telefono" className="text-xs font-semibold text-[#5c534c]">Teléfono *</Label>
-          <Input
-            id="telefono"
-            type="tel"
-            inputMode="numeric"
-            value={customer?.telefono || ""}
-            onChange={(event) => {
-              setCustomer({ ...customer, telefono: event.target.value.replace(/[^0-9\s\-+]/g, "") })
-              clear("telefono")
-            }}
-            placeholder="Teléfono"
-            className={`mt-1 h-11 rounded-xl text-base ${validationErrors.telefono ? "border-red-500 bg-red-50" : "border-[#eadfce]"}`}
-          />
-          <FieldError message={validationErrors.telefono} />
+        <div className="grid grid-cols-[minmax(0,1fr)_8.4rem] gap-2">
+          <div>
+            <Label htmlFor="telefono" className="text-xs font-semibold text-[#5c534c]">Teléfono *</Label>
+            <Input
+              id="telefono"
+              type="tel"
+              inputMode="numeric"
+              value={customer?.telefono || ""}
+              onChange={(event) => {
+                setCustomer({ ...customer, telefono: event.target.value.replace(/[^0-9\s\-+]/g, "") })
+                clear("telefono")
+              }}
+              placeholder="Teléfono"
+              className={`mt-1 h-11 rounded-xl text-base ${validationErrors.telefono ? "border-red-500 bg-red-50" : "border-[#eadfce]"}`}
+            />
+            <FieldError message={validationErrors.telefono} />
+          </div>
+          <div>
+            <Label htmlFor="seller-number" className="block whitespace-nowrap text-[10px] font-semibold leading-none text-[#5c534c]">NÚMERO DE VENDEDOR *</Label>
+            <Input
+              id="seller-number"
+              inputMode="numeric"
+              required
+              value={sellerNumber}
+              onChange={(event) => handleSellerNumberChange(event.target.value.replace(/\D/g, "").slice(0, 2))}
+              placeholder="N.º"
+              aria-invalid={Boolean(validationErrors.sellerNumber)}
+              className={`mt-1 h-11 rounded-xl px-2 text-center text-base ${validationErrors.sellerNumber ? "border-red-500 bg-red-50" : "border-[#eadfce]"}`}
+            />
+            <FieldError message={validationErrors.sellerNumber} />
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2">

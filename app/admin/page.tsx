@@ -7,7 +7,6 @@ import { AdminPanel } from "@/components/admin-panel"
 import { OrderChat } from "@/components/order-chat"
 import { Button } from "@/components/ui/button"
 import { isAdminRole } from "@/lib/pin"
-import { vendorNumberForEmployee } from "@/lib/vendor-number"
 import type { Empleado } from "@/lib/database"
 
 export default function AdminPage() {
@@ -64,7 +63,7 @@ export default function AdminPage() {
               <OrderChat
                 dock="inline"
                 employee={employee}
-                vendedorNumero={vendorNumberForEmployee(employee)}
+                vendedorNumero=""
                 onEditDraft={(draft) => {
                   sessionStorage.setItem("pecosa-order-draft", JSON.stringify(draft))
                   router.push("/?borrador=1")
