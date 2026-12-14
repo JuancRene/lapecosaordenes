@@ -721,14 +721,19 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
         morningOrders.forEach((order: Order) => {
           order.items.forEach((item: OrderItem) => {
-            const productKey = `${item.producto_nombre}|${item.unidad_venta}`
+            const saleUnit = item.vendido_por_unidad
+            ? "unidad"
+            : item.unidad_venta === "u"
+              ? "unidad"
+              : item.unidad_venta || (item.tipo_precio === "peso" ? "kg" : "unidad")
+          const productKey = `${item.producto_nombre}|${saleUnit}`
 
             if (!summary[productKey]) {
               summary[productKey] = {
                 productName: item.producto_nombre,
                 tipo_precio: item.tipo_precio || "unidad",
                 total: 0,
-                unidad_venta: item.unidad_venta || "u",
+                unidad_venta: saleUnit,
                 categoria: item.categoria || "Sin categoría",
               }
             }
@@ -741,14 +746,19 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
         afternoonOrders.forEach((order: Order) => {
           order.items.forEach((item: OrderItem) => {
-            const productKey = `${item.producto_nombre}|${item.unidad_venta}`
+            const saleUnit = item.vendido_por_unidad
+            ? "unidad"
+            : item.unidad_venta === "u"
+              ? "unidad"
+              : item.unidad_venta || (item.tipo_precio === "peso" ? "kg" : "unidad")
+          const productKey = `${item.producto_nombre}|${saleUnit}`
 
             if (!summary[productKey]) {
               summary[productKey] = {
                 productName: item.producto_nombre,
                 tipo_precio: item.tipo_precio || "unidad",
                 total: 0,
-                unidad_venta: item.unidad_venta || "u",
+                unidad_venta: saleUnit,
                 categoria: item.categoria || "Sin categoría",
               }
             }
