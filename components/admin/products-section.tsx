@@ -144,9 +144,9 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
 
       // </CHANGE>
 
-      setProducts(data)
-      const uniqueCategories = [...new Set(data.map((product: Product) => product.categoria))]
-      setCategories(uniqueCategories)
+      const rows = data as Product[]
+      setProducts(rows)
+      setCategories([...new Set(rows.map((product) => product.categoria))])
     } catch (error) {
       console.error("Error fetching products:", error)
       toast({

@@ -265,7 +265,7 @@ export function EditOrderClient({
           const productsRes = await fetch("/api/products")
           const productsJson = await productsRes.json()
           setProducts(productsJson)
-          const productsMap = new Map(productsJson.map((p: any) => [p.id_produto, p]))
+          const productsMap = new Map<number, Produto>(productsJson.map((p: Produto) => [p.id_produto, p]))
 
           const loadedItems: OrderItem[] = orderJson.details
             .filter((d: any) => d.id_producto !== 999) // Exclude delivery cost item
@@ -399,7 +399,7 @@ export function EditOrderClient({
     quantity: number,
     observations: string,
     customPrice?: number,
-    saleUnit?: "kg" | "unidad",
+    saleUnit?: "kg" | "unidad" | "porcion",
   ) => {
     if (!selectedProduct) return
 
@@ -791,7 +791,7 @@ export function EditOrderClient({
           preco: item.isPricePending || item.precio == null ? null : item.precio,
           subtotal: item.subtotal,
           unidade_venda: item.saleUnit,
-          observacoes: item.observacoes || "",
+          observacoes: item.observaciones || "",
           peso_real: item.peso_real || null,
           vendido_por_unidad: item.vendido_por_unidad || false,
         }
@@ -855,7 +855,7 @@ export function EditOrderClient({
     }
   }
 
-  const categorias = ["Todos", ...new Set(products.map((p) => p.categoria).filter(Boolean))]
+  const categorias = ["Todos", ...new Set(products.flatMap((p) => (p.categoria ? [p.categoria] : [])))]
 
   const filteredProducts = products.filter((p) => {
     const searchLower = productSearch.toLowerCase()

@@ -58,7 +58,7 @@ function Calendar({
           "select-none font-semibold text-black text-lg capitalize", // Simplificado para mostrar solo el label sin dropdown
           defaultClassNames.caption_label,
         ),
-        table: "w-full border-collapse mt-4",
+        month_grid: cn("w-full border-collapse mt-4", defaultClassNames.month_grid),
         weekdays: cn("flex mb-2", defaultClassNames.weekdays),
         weekday: cn(
           "text-gray-600 rounded-md flex-1 font-semibold text-sm select-none h-12 flex items-center justify-center uppercase tracking-wide",

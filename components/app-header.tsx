@@ -7,7 +7,7 @@ import { isAdminRole } from "@/lib/pin"
 
 interface AppHeaderProps {
   employee: {
-    nome: string
+    nombre?: string
     rol?: string
   }
   currentView: string

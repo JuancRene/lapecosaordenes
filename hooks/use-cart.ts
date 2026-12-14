@@ -30,7 +30,7 @@ export function useCart(input: {
   } = input
 
   const [cart, setCart] = useState<CartItem[]>([])
-  const [customer, setCustomer] = useState<CustomerData | null>(emptyCustomer())
+  const [customer, setCustomer] = useState<CustomerData>(emptyCustomer())
   const [showCustomerForm, setShowCustomerForm] = useState(true)
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({})
   const [selectedProduct, setSelectedProduct] = useState<CartItem["produto"] | null>(null)
@@ -313,6 +313,7 @@ export function useCart(input: {
         },
         observaciones: observations,
         precio: effectivePrice,
+        cantidad: quantity,
       }
 
       if (isWeightProduct) {
@@ -444,7 +445,7 @@ export function useCart(input: {
       } else {
         const pickupValidation = validatePickupTime(customer.fechaRetiro)
         if (!pickupValidation.valid) {
-          errors.fechaRetiro = pickupValidation.message
+          errors.fechaRetiro = pickupValidation.message ?? "Fecha de retiro inválida"
         }
       }
     }
@@ -610,10 +611,11 @@ export function useCart(input: {
         produto: {
           id_produto: 999, // Special ID for delivery cost product
           nome: "Costo de Envío",
-          precio_unitario: deliveryCost.toString(),
+          precio_unitario: deliveryCost,
           tipo_precio: "unidad",
           categoria: "Servicio",
-          disponible: true,
+          activo: true,
+          fecha_creacion: "",
         },
         cantidad: 1,
         observaciones: "",
@@ -780,8 +782,8 @@ export function useCart(input: {
         tomado_por_telefono: customer.tomadoPorTelefono || false,
         detalles: validOrderItems.map((item) => ({
           // Use orderItems here
-          id_producto: item.produto.id_producto,
-          cantidad: item.quantidade,
+          id_producto: item.produto.id_produto,
+          cantidad: item.cantidad,
           precio: item.precio,
           unidad_venta: item.unidad_venta,
           peso_real: item.peso_real,
