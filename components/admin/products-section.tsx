@@ -141,7 +141,7 @@ export function ProductsSection({ onBack }: ProductsSectionProps) {
       // </CHANGE>
 
       setProducts(data)
-      const uniqueCategories = [...new Set(data.map((product: Product) => product.categoria))]
+      const uniqueCategories = [...new Set<string>(data.map((product: Product) => product.categoria).filter(Boolean))]
       setCategories(uniqueCategories)
     } catch (error) {
       console.error("Error fetching products:", error)

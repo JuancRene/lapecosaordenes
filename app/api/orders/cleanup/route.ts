@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { neon } from "@neondatabase/serverless"
 
-export async function POST(request: NextRequest) {
+async function cleanupOrders() {
   try {
     const sql = neon(process.env.DATABASE_URL!)
 
@@ -57,6 +57,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export async function POST(_request: NextRequest) {
+  return cleanupOrders()
+}
+
 export async function GET() {
-  return POST(new NextRequest("http://localhost/api/orders/cleanup"))
+  return cleanupOrders()
 }

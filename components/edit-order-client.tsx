@@ -292,7 +292,9 @@ export function EditOrderClient({
           const productsRes = await fetch("/api/products")
           const productsJson = await productsRes.json()
           setProducts(productsJson)
-          const productsMap = new Map(productsJson.map((p: any) => [p.id_produto, p]))
+          const productsMap = new Map<number, Produto>(
+            productsJson.map((p: Produto): [number, Produto] => [p.id_produto, p]),
+          )
 
           const loadedItems: OrderItem[] = orderJson.details
             .filter((d: any) => d.id_producto !== 999) // Exclude delivery cost item
@@ -353,7 +355,7 @@ export function EditOrderClient({
                 produto: product,
                 cantidad: saleUnit === "kg" ? cantidad : undefined,
                 quantidade: saleUnit === "unidad" || saleUnit === "porcion" ? cantidad : undefined,
-                observaciones: d.observacoes || "",
+                observaciones: d.observaciones || "",
                 peso: saleUnit === "kg" ? cantidad : undefined,
                 peso_real: pesoReal,
                 unit: saleUnit === "kg" ? "kg" : "u",
@@ -843,7 +845,7 @@ export function EditOrderClient({
           preco: item.isPricePending || item.precio == null ? null : item.precio,
           subtotal: item.subtotal,
           unidade_venda: item.saleUnit,
-          observacoes: item.observacoes || "",
+          observacoes: item.observaciones || "",
           peso_real: item.peso_real || null,
           vendido_por_unidad: item.vendido_por_unidad || false,
         }
@@ -1946,7 +1948,7 @@ export function EditOrderClient({
                   {categorias.map((categoria) => (
                     <button
                       key={categoria}
-                      onClick={() => setSelectedCategory(categoria)}
+                      onClick={() => setSelectedCategory(categoria ?? "Todos")}
                       className={`rounded-xl font-semibold whitespace-nowrap transition-all duration-200 py-2 px-4 ${
                         selectedCategory === categoria
                           ? "bg-primary text-primary-foreground shadow-lg scale-105"
@@ -2177,7 +2179,9 @@ export function EditOrderClient({
         }
         initialSaleUnit={
           editingItemIndex !== null && items[editingItemIndex]
-            ? items[editingItemIndex].saleUnit || (selectedProduct?.tipo_precio === "peso" ? "kg" : "unidad")
+            ? items[editingItemIndex].saleUnit === "kg"
+              ? "kg"
+              : "unidad"
             : selectedProduct?.tipo_precio === "peso"
               ? "kg"
               : "unidad"

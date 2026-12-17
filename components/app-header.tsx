@@ -2,12 +2,10 @@
 
 import { Button } from "@/components/ui/button"
 import { Home, ChefHat, FileText, Package, LogOut, ArrowLeft } from "lucide-react"
+import type { Empleado } from "@/lib/database"
 
 interface AppHeaderProps {
-  employee: {
-    nome: string
-    rol: "admin" | "empleado"
-  }
+  employee: Empleado
   currentView: string
   onNavigate: (view: string) => void
   onLogout: () => void

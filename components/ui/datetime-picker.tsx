@@ -91,7 +91,6 @@ export function DateTimePicker({ value, onChange, min, className, placeholder }:
               selected={selectedDate}
               onSelect={handleDateSelect}
               disabled={(date) => date < minDate}
-              initialFocus
               className="rounded-md"
             />
           </div>

@@ -1,7 +1,12 @@
 // Database connection and query utilities
 import { neon } from "@neondatabase/serverless"
 
-let sql: ReturnType<typeof neon> | null = null
+interface DatabaseClient {
+  (strings: TemplateStringsArray, ...values: unknown[]): Promise<any[]>
+  transaction(queries: Promise<any>[]): Promise<any>
+}
+
+let sql: DatabaseClient | null = null
 
 function getDatabase() {
   if (!sql) {
@@ -19,7 +24,7 @@ function getDatabase() {
     }
 
     try {
-      sql = neon(databaseUrl)
+      sql = neon(databaseUrl) as unknown as DatabaseClient
     } catch (error) {
       console.error("[v0] Error creating database connection:", error)
       throw new Error(`Error connecting to database: ${error instanceof Error ? error.message : String(error)}`)
@@ -34,6 +39,8 @@ export { getDatabase }
 // Database types
 export interface Empleado {
   id_empleado: number
+  id?: number
+  nome?: string
   nombre: string
   pin?: string
   rol?: string
@@ -46,12 +53,13 @@ export interface Produto {
   id_produto: number
   nome: string
   imagen?: string
-  precio_unitario?: number
-  tipo_precio: "unidad" | "kilo" | "porcion"
+  precio_unitario?: number | string
+  tipo_precio: "unidad" | "kilo" | "peso" | "porcion"
   categoria?: string
   activo: boolean
   fecha_creacion: string
   permite_venta_por_unidad?: boolean
+  disponible?: boolean
 }
 
 export interface Pedido {
@@ -80,6 +88,9 @@ export interface Pedido {
   cliente_numero_calle?: string
   cliente_piso?: string
   cliente_departamento?: string
+  direccion_cliente?: string
+  fecha?: string
+  fecha_pedido?: string
 }
 
 export interface DetallePedido {
@@ -96,6 +107,7 @@ export interface DetallePedido {
   unidad_venta?: string // "kg" or "unidad"
   peso_real?: number // Added peso_real field for actual weight when sold by unit
   producto_precio?: number // Added producto_precio field for unit price
+  vendido_por_unidad?: boolean
 }
 
 export interface Cliente {
