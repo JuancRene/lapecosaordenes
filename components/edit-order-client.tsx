@@ -33,6 +33,7 @@ interface OrderItem {
 
 interface OrderData {
   id_pedido: number
+  id_cliente?: number
   nome_cliente: string
   apellido_cliente?: string // Added
   telefone_cliente: string
@@ -48,9 +49,10 @@ interface OrderData {
   // </CHANGE>
   estado: string
   total: number
+  vendedor_numero: string
   custo_envio?: number
-  id_empregado: number
-  id_empregado_editor?: number
+  id_empregado: number | null
+  id_empregado_editor?: number | null
 }
 
 interface EditOrderClientProps {
@@ -152,7 +154,7 @@ export function EditOrderClient({
         if (orderJson.order && orderJson.details) {
           const order = orderJson.order
 
-          let costoEnvio = Number.parseFloat(order.custo_envio) || 0
+          let costoEnvio = Number.parseFloat(order.costo_envio) || 0
 
           // If costo_envio is 0 or null, fetch from product id 999
           if (costoEnvio === 0 || order.costo_envio == null) {
@@ -261,6 +263,7 @@ export function EditOrderClient({
 
           const orderData = {
             id_pedido: order.id_pedido,
+            id_cliente: order.id_cliente,
             nome_cliente: order.nombre_cliente || "",
             apellido_cliente: order.apellido_cliente || "", // Added
             telefone_cliente: order.telefono_cliente || "",
@@ -269,16 +272,17 @@ export function EditOrderClient({
             piso_cliente: pisoCliente,
             departamento_cliente: departamentoCliente,
             tipo_pedido: order.tipo_pedido || "retiro",
-            data_retirada: order.fecha_retiro || "",
+            data_retirada: order.fecha_retiro || order.fecha_envio || "",
             metodo_pagamento: order.metodo_pago || "efectivo",
             observacoes: order.observacoes || "",
             tomado_por_telefono: order.tomado_por_telefono || false,
             // </CHANGE>
             estado: order.estado,
             total: Number.parseFloat(order.total) || 0,
+            vendedor_numero: String(order.vendedor_numero || ""),
             custo_envio: costoEnvio,
-            id_empregado: order.id_empleado,
-            id_empregado_editor: order.id_empleado_editor,
+            id_empregado: order.id_empleado == null ? null : Number(order.id_empleado),
+            id_empregado_editor: order.id_empleado_editor == null ? null : Number(order.id_empleado_editor),
           }
 
           console.log("[v0] Loaded order data:", orderData)
@@ -288,7 +292,9 @@ export function EditOrderClient({
           const productsRes = await fetch("/api/products")
           const productsJson = await productsRes.json()
           setProducts(productsJson)
-          const productsMap = new Map(productsJson.map((p: any) => [p.id_produto, p]))
+          const productsMap = new Map<number, Produto>(
+            productsJson.map((p: Produto): [number, Produto] => [p.id_produto, p]),
+          )
 
           const loadedItems: OrderItem[] = orderJson.details
             .filter((d: any) => d.id_producto !== 999) // Exclude delivery cost item
@@ -349,7 +355,7 @@ export function EditOrderClient({
                 produto: product,
                 cantidad: saleUnit === "kg" ? cantidad : undefined,
                 quantidade: saleUnit === "unidad" || saleUnit === "porcion" ? cantidad : undefined,
-                observaciones: d.observacoes || "",
+                observaciones: d.observaciones || "",
                 peso: saleUnit === "kg" ? cantidad : undefined,
                 peso_real: pesoReal,
                 unit: saleUnit === "kg" ? "kg" : "u",
@@ -805,9 +811,14 @@ export function EditOrderClient({
       return
     }
 
-    if (!orderData.nome_cliente || !orderData.telefone_cliente) {
+    if (!orderData.nome_cliente.trim() || !orderData.apellido_cliente?.trim() || !orderData.telefone_cliente.trim()) {
       console.log("[v0] Save failed: Missing customer name or phone")
-      alert("Debe completar nombre y teléfono del cliente")
+      alert("Debe completar nombre, apellido y teléfono del cliente")
+      return
+    }
+
+    if (!/^\d{1,2}$/.test(orderData.vendedor_numero || "")) {
+      alert("Debe completar un número de vendedor de uno o dos dígitos")
       return
     }
 
@@ -834,7 +845,7 @@ export function EditOrderClient({
           preco: item.isPricePending || item.precio == null ? null : item.precio,
           subtotal: item.subtotal,
           unidade_venda: item.saleUnit,
-          observacoes: item.observacoes || "",
+          observacoes: item.observaciones || "",
           peso_real: item.peso_real || null,
           vendido_por_unidad: item.vendido_por_unidad || false,
         }
@@ -855,13 +866,16 @@ export function EditOrderClient({
         piso: orderData.piso_cliente || null,
         departamento: orderData.departamento_cliente || null,
         tipo_pedido: orderData.tipo_pedido,
-        fecha_retiro: orderData.data_retirada,
+        fecha_retiro: orderData.tipo_pedido === "retiro" ? orderData.data_retirada : null,
+        fecha_envio: orderData.tipo_pedido === "envio" ? orderData.data_retirada : null,
         metodo_pago: orderData.metodo_pagamento,
         observacoes: orderData.observacoes,
         // persist tomado_por_telefono to order
         tomado_por_telefono: orderData.tomado_por_telefono || false,
         // </CHANGE>
         estado: orderData.estado,
+        id_empleado: orderData.id_empregado,
+        vendedor_numero: orderData.vendedor_numero,
         total: total === null ? orderData.total : total,
         costo_envio: orderData.tipo_pedido === "envio" ? deliveryCost : 0,
         detalles,
@@ -1041,6 +1055,53 @@ export function EditOrderClient({
                     placeholder="Número de teléfono"
                     className="mt-1 h-10 text-sm border-primary"
                   />
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-3">
+                <div>
+                  <Label htmlFor="empleado-asignado" className="text-sm font-medium">Número de empleado</Label>
+                  <Input
+                    id="empleado-asignado"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={orderData?.id_empregado ?? ""}
+                    onChange={(event) => updateOrderField("id_empregado", event.target.value ? Number(event.target.value) : null)}
+                    placeholder="Sin asignar"
+                    className="mt-1 h-10 text-sm border-primary"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="numero-vendedor" className="text-sm font-medium">Número de vendedor *</Label>
+                  <Input
+                    id="numero-vendedor"
+                    inputMode="numeric"
+                    maxLength={2}
+                    value={orderData?.vendedor_numero || ""}
+                    onChange={(event) => updateOrderField("vendedor_numero", event.target.value.replace(/\D/g, "").slice(0, 2))}
+                    placeholder="00"
+                    className="mt-1 h-10 text-sm border-primary"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="estado-pedido" className="text-sm font-medium">Estado del pedido *</Label>
+                  <select
+                    id="estado-pedido"
+                    value={orderData?.estado || "pendiente"}
+                    onChange={(event) => updateOrderField("estado", event.target.value)}
+                    className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="pendiente">Pendiente</option>
+                    <option value="en cocina">En cocina</option>
+                    <option value="para retirar">Para retirar</option>
+                    <option value="para enviar">Para enviar</option>
+                    <option value="completado">Completado</option>
+                    <option value="cancelado">Cancelado</option>
+                    <option value="Activo">Activo</option>
+                    <option value="Completado">Completado (registro actual)</option>
+                    <option value="Cancelado">Cancelado (registro actual)</option>
+                  </select>
                 </div>
               </div>
 
@@ -1779,6 +1840,21 @@ export function EditOrderClient({
                   </div>
 
                   <div>
+                    <Label htmlFor="costo-envio" className="text-sm font-medium">Costo de envío</Label>
+                    <Input
+                      id="costo-envio"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={deliveryCost}
+                      onChange={(event) => {
+                        const value = Number(event.target.value)
+                        setDeliveryCost(Number.isFinite(value) && value >= 0 ? value : 0)
+                      }}
+                      className="mt-1 h-10 text-sm border-primary"
+                    />
+                  </div>
+                  <div>
                     <Label className="text-sm font-medium">Método de Pago *</Label>
                     <div className="flex gap-2 mt-2">
                       <Button
@@ -1804,6 +1880,30 @@ export function EditOrderClient({
                     </div>
                   </div>
                 </>
+              )}
+
+              {orderData?.tipo_pedido === "retiro" && (
+                <div>
+                  <Label className="text-sm font-medium">Método de Pago *</Label>
+                  <div className="mt-2 flex gap-2">
+                    <Button
+                      type="button"
+                      variant={orderData.metodo_pagamento === "efectivo" ? "default" : "outline"}
+                      onClick={() => updateOrderField("metodo_pagamento", "efectivo")}
+                      className="h-9 flex-1 text-sm"
+                    >
+                      Efectivo
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={orderData.metodo_pagamento === "debito" || orderData.metodo_pagamento === "tarjeta" ? "default" : "outline"}
+                      onClick={() => updateOrderField("metodo_pagamento", "tarjeta")}
+                      className="h-9 flex-1 text-sm"
+                    >
+                      Tarjeta
+                    </Button>
+                  </div>
+                </div>
               )}
 
               <div>
@@ -1848,7 +1948,7 @@ export function EditOrderClient({
                   {categorias.map((categoria) => (
                     <button
                       key={categoria}
-                      onClick={() => setSelectedCategory(categoria)}
+                      onClick={() => setSelectedCategory(categoria ?? "Todos")}
                       className={`rounded-xl font-semibold whitespace-nowrap transition-all duration-200 py-2 px-4 ${
                         selectedCategory === categoria
                           ? "bg-primary text-primary-foreground shadow-lg scale-105"
@@ -2079,7 +2179,9 @@ export function EditOrderClient({
         }
         initialSaleUnit={
           editingItemIndex !== null && items[editingItemIndex]
-            ? items[editingItemIndex].saleUnit || (selectedProduct?.tipo_precio === "peso" ? "kg" : "unidad")
+            ? items[editingItemIndex].saleUnit === "kg"
+              ? "kg"
+              : "unidad"
             : selectedProduct?.tipo_precio === "peso"
               ? "kg"
               : "unidad"

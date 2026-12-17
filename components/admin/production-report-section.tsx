@@ -1045,7 +1045,9 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
   const filteredOrders = useMemo(() => {
     return ordersData.filter((order) => {
-      const orderDate = new Date(order.fecha_retiro || order.fecha_envio)
+      const dateValue = order.fecha_retiro || order.fecha_envio
+      if (!dateValue) return false
+      const orderDate = new Date(dateValue)
 
       // Extract just the date part in format YYYY-MM-DD from the order's date
       const orderDateString = orderDate.toISOString().split("T")[0]

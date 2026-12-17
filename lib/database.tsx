@@ -1,7 +1,12 @@
 // Database connection and query utilities
 import { neon } from "@neondatabase/serverless"
 
-let sql: ReturnType<typeof neon> | null = null
+interface DatabaseClient {
+  (strings: TemplateStringsArray, ...values: unknown[]): Promise<any[]>
+  transaction(queries: Promise<any>[]): Promise<any>
+}
+
+let sql: DatabaseClient | null = null
 
 function getDatabase() {
   if (!sql) {
@@ -19,7 +24,7 @@ function getDatabase() {
     }
 
     try {
-      sql = neon(databaseUrl)
+      sql = neon(databaseUrl) as unknown as DatabaseClient
     } catch (error) {
       console.error("[v0] Error creating database connection:", error)
       throw new Error(`Error connecting to database: ${error instanceof Error ? error.message : String(error)}`)
@@ -34,6 +39,8 @@ export { getDatabase }
 // Database types
 export interface Empleado {
   id_empleado: number
+  id?: number
+  nome?: string
   nombre: string
   pin?: string
   rol?: string
@@ -46,16 +53,18 @@ export interface Produto {
   id_produto: number
   nome: string
   imagen?: string
-  precio_unitario?: number
-  tipo_precio: "unidad" | "kilo" | "porcion"
+  precio_unitario?: number | string
+  tipo_precio: "unidad" | "kilo" | "peso" | "porcion"
   categoria?: string
   activo: boolean
   fecha_creacion: string
   permite_venta_por_unidad?: boolean
+  disponible?: boolean
 }
 
 export interface Pedido {
   id_pedido: number
+  id_cliente?: number
   nombre_cliente: string
   apellido_cliente?: string
   telefono_cliente: string
@@ -79,6 +88,9 @@ export interface Pedido {
   cliente_numero_calle?: string
   cliente_piso?: string
   cliente_departamento?: string
+  direccion_cliente?: string
+  fecha?: string
+  fecha_pedido?: string
 }
 
 export interface DetallePedido {
@@ -95,6 +107,7 @@ export interface DetallePedido {
   unidad_venta?: string // "kg" or "unidad"
   peso_real?: number // Added peso_real field for actual weight when sold by unit
   producto_precio?: number // Added producto_precio field for unit price
+  vendido_por_unidad?: boolean
 }
 
 export interface Cliente {
@@ -372,9 +385,10 @@ export async function getPedidosWithDetails(): Promise<any[]> {
     const results = await db`
       SELECT 
         p.id_pedido,
-        p.nombre_cliente,
-        p.apellido_cliente,
-        p.telefono_cliente,
+        p.id_cliente,
+        COALESCE(c.nombre, p.nombre_cliente) as nombre_cliente,
+        COALESCE(c.apellido, p.apellido_cliente) as apellido_cliente,
+        COALESCE(c.telefono, p.telefono_cliente) as telefono_cliente,
         p.tipo_pedido,
         p.estado,
         p.total,
@@ -398,7 +412,7 @@ export async function getPedidosWithDetails(): Promise<any[]> {
       FROM pedidos p
       LEFT JOIN empleados e1 ON p.id_empleado = e1.id_empleado
       LEFT JOIN empleados e2 ON p.id_empleado_editor = e2.id_empleado
-      LEFT JOIN clientes c ON p.telefono_cliente = c.telefono
+      LEFT JOIN clientes c ON p.id_cliente = c.id
       ORDER BY p.id_pedido DESC
     `
 
@@ -417,6 +431,9 @@ export async function getPedidoById(id_pedido: number): Promise<Pedido | null> {
   const db = getDatabase()
   const result = await db`
   SELECT p.*,
+  COALESCE(c.nombre, p.nombre_cliente) as nombre_cliente,
+  COALESCE(c.apellido, p.apellido_cliente) as apellido_cliente,
+  COALESCE(c.telefono, p.telefono_cliente) as telefono_cliente,
   e.nombre as empleado_nombre,
   e_editor.nombre as empleado_editor_nombre,
   c.calle as cliente_calle,
@@ -427,7 +444,7 @@ export async function getPedidoById(id_pedido: number): Promise<Pedido | null> {
   FROM pedidos p
   LEFT JOIN empleados e ON p.id_empleado = e.id_empleado
   LEFT JOIN empleados e_editor ON p.id_empleado_editor = e_editor.id_empleado
-  LEFT JOIN clientes c ON p.telefono_cliente = c.telefono
+  LEFT JOIN clientes c ON p.id_cliente = c.id
   WHERE p.id_pedido = ${id_pedido}
   `
   return result[0] || null
@@ -751,14 +768,14 @@ export async function getPedidos(): Promise<Pedido[]> {
   try {
     const result = await db`
       SELECT p.*, 
-             c.nombre as nombre_cliente,
-             c.apellido as apellido_cliente,
-             c.telefono as telefono_cliente,
+             COALESCE(c.nombre, p.nombre_cliente) as nombre_cliente,
+             COALESCE(c.apellido, p.apellido_cliente) as apellido_cliente,
+             COALESCE(c.telefono, p.telefono_cliente) as telefono_cliente,
              e1.nombre as empleado_nombre,
              e2.nombre as empleado_editor_nombre,
              to_char(p.hora_creacion, 'YYYY-MM-DD HH24:MI:SS') as fecha_string
       FROM pedidos p 
-      LEFT JOIN clientes c ON p.telefono_cliente = c.telefono
+      LEFT JOIN clientes c ON p.id_cliente = c.id
       LEFT JOIN empleados e1 ON p.id_empleado = e1.id_empleado 
       LEFT JOIN empleados e2 ON p.id_empleado_editor = e2.id_empleado
       ORDER BY p.id_pedido DESC
@@ -779,6 +796,9 @@ export async function getPedidoWithDetails(idPedido: number): Promise<{ order: a
     const orderResult = await db`
       SELECT 
         p.*,
+        COALESCE(c.nombre, p.nombre_cliente) as nombre_cliente,
+        COALESCE(c.apellido, p.apellido_cliente) as apellido_cliente,
+        COALESCE(c.telefono, p.telefono_cliente) as telefono_cliente,
         e1.nombre as empleado_nombre,
         e2.nombre as empleado_editor_nombre,
         c.direccion as cliente_direccion,
@@ -789,7 +809,7 @@ export async function getPedidoWithDetails(idPedido: number): Promise<{ order: a
       FROM pedidos p
       LEFT JOIN empleados e1 ON p.id_empleado = e1.id_empleado
       LEFT JOIN empleados e2 ON p.id_empleado_editor = e2.id_empleado
-      LEFT JOIN clientes c ON p.telefono_cliente = c.telefono
+      LEFT JOIN clientes c ON p.id_cliente = c.id
       WHERE p.id_pedido = ${idPedido}
     `
 
@@ -858,9 +878,9 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
     const result = await db`
       SELECT 
         p.id_pedido,
-        p.nombre_cliente,
-        p.apellido_cliente,
-        p.telefono_cliente,
+        COALESCE(c.nombre, p.nombre_cliente) as nombre_cliente,
+        COALESCE(c.apellido, p.apellido_cliente) as apellido_cliente,
+        COALESCE(c.telefono, p.telefono_cliente) as telefono_cliente,
         p.id_empleado,
         p.id_empleado_editor,
         p.tipo_pedido,
@@ -885,11 +905,12 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
           '[]'
         ) as items
       FROM pedidos p
+      LEFT JOIN clientes c ON p.id_cliente = c.id
       LEFT JOIN detalle_pedido dp ON p.id_pedido = dp.id_pedido
       LEFT JOIN productos pr ON dp.id_producto = pr.id_producto
       WHERE DATE(COALESCE(p.fecha_retiro, p.hora_creacion)) = ${date}
         AND p.estado NOT IN ('cancelado', 'Cancelado', 'completado', 'Completado')
-      GROUP BY p.id_pedido, p.nombre_cliente, p.apellido_cliente, p.telefono_cliente
+      GROUP BY p.id_pedido, p.nombre_cliente, p.apellido_cliente, p.telefono_cliente, c.id, c.nombre, c.apellido, c.telefono
       ORDER BY COALESCE(p.fecha_retiro, p.hora_creacion) DESC
     `
 

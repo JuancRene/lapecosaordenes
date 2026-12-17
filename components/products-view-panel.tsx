@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Search, Package } from "lucide-react"
 import { formatPrice } from "@/lib/utils"
-import type { Produto } from "@/types"
+import type { Produto } from "@/lib/database"
 
 interface ProductsViewPanelProps {
   onBack: () => void

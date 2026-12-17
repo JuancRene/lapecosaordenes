@@ -266,7 +266,7 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                     {order.direccion_cliente && (
                       <div className="flex items-start gap-2 text-sm text-red-600">
                         <MapPin className="h-4 w-4 mt-0.5" />
-                        <span className="text-xs">{formatAddress(order.direccion_cliente)}</span>
+                        <span className="text-xs">{formatAddress(order.direccion_cliente, null, null, null)}</span>
                       </div>
                     )}
                   </div>

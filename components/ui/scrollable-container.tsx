@@ -50,13 +50,13 @@ export function ScrollableContainer({
     }
   }, [direction])
 
-  const scroll = (direction: "start" | "end") => {
+  const scroll = (edge: "start" | "end") => {
     if (!containerRef.current) return
 
     const scrollAmount = 200
     const isVertical = direction === "vertical"
 
-    if (direction === "start") {
+    if (edge === "start") {
       containerRef.current.scrollBy({
         top: isVertical ? -scrollAmount : 0,
         left: isVertical ? 0 : -scrollAmount,

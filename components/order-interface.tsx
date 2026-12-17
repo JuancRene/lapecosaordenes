@@ -96,7 +96,7 @@ export default function OrderInterface({
   const [barcodeInput, setBarcodeInput] = useState("")
   const [sellerNumber, setSellerNumber] = useState("")
   const [cart, setCart] = useState<CartItem[]>([])
-  const [customer, setCustomer] = useState<CustomerData | null>({
+  const [customer, setCustomer] = useState<CustomerData>({
     nombre: "",
     apellido: "",
     telefono: "",
@@ -143,9 +143,7 @@ export default function OrderInterface({
   const [editingCartItem, setEditingCartItem] = useState<CartItem | null>(null)
   const [editingCartItemIndex, setEditingCartItemIndex] = useState<number | null>(null) // Added to track index for dialog
 
-  const [currentView, setCurrentView] = useState<
-    "home" | "admin" | "orders" | "products" | "main" | "dashboard" | "product-selection"
-  >("home") // Added "products", "main", "dashboard" and "product-selection" to view options
+  const [currentView, setCurrentView] = useState<string>("home") // Added "products", "main", "dashboard" and "product-selection" to view options
 
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({})
 
@@ -193,7 +191,7 @@ export default function OrderInterface({
     const produto = selectedProduct || editingCartItem?.produto
     if (!produto) return null
 
-    const priceString = produto.precio_unitario || "0"
+    const priceString = String(produto.precio_unitario ?? 0)
     const priceNumber = Number.parseFloat(priceString)
 
     const result = {
@@ -808,7 +806,7 @@ export default function OrderInterface({
         observaciones: observations,
         produto: {
           ...itemToUpdate.produto,
-          precio_unitario: effectivePrice.toString(),
+          precio_unitario: effectivePrice,
         },
         precio: effectivePrice,
       }
@@ -865,8 +863,9 @@ export default function OrderInterface({
       newItem = {
         produto: {
           ...selectedProduct,
-          precio_unitario: effectivePrice.toString(),
+          precio_unitario: effectivePrice,
         },
+        cantidad: quantity,
         observaciones: observations,
         precio: effectivePrice,
       }
@@ -1012,12 +1011,12 @@ export default function OrderInterface({
             unit: newUnit,
             peso: newWeight, // Store in new unit
             peso_real: weightInKg,
-            precio: (item.produto.precio_unitario || 0) * weightInKg,
+            precio: Number(item.produto.precio_unitario || 0) * weightInKg,
             cantidad: weightInKg, // Store weight in kg for database
             quantidade: weightInKg, // Set quantidade for consistency
             saleUnit: newUnit === "kg" ? "kg" : "unidad", // Update sale unit accordingly
             unidad_venta: newUnit === "kg" ? "kg" : "unidad",
-            subtotal: (item.produto.precio_unitario || 0) * weightInKg,
+            subtotal: Number(item.produto.precio_unitario || 0) * weightInKg,
           }
           return newItem
         }
@@ -1036,7 +1035,7 @@ export default function OrderInterface({
 
       if (item.saleUnit === "unidad") {
         // For items sold by unit with defined prices
-        return total + (item.quantidade || item.cantidad) * Number(item.produto.precio_unitario || 0)
+        return total + Number(item.quantidade || item.cantidad) * Number(item.produto.precio_unitario || 0)
       }
 
       let itemTotal = 0
@@ -1103,7 +1102,7 @@ export default function OrderInterface({
       } else {
         const pickupValidation = validatePickupTime(customer.fechaRetiro)
         if (!pickupValidation.valid) {
-          errors.fechaRetiro = pickupValidation.message
+          errors.fechaRetiro = pickupValidation.message || "Horario de retiro no válido"
         }
       }
     }
@@ -1391,7 +1390,7 @@ export default function OrderInterface({
 
       if (isEditMode && editingOrderId) {
         // Para PUT: usar formato que espera la API PUT
-        console.log("[v0] Editing mode - id_empleado_editor:", employee.id)
+        console.log("[v0] Editing mode - id_empleado_editor:", employee.id_empleado)
         console.log("[v0] Editing mode - nombre_empleado_editor:", employee.nombre)
 
         const validOrderItems = orderItems.filter((item) => {
@@ -1419,8 +1418,8 @@ export default function OrderInterface({
           tomado_por_telefono: customer.tomadoPorTelefono || false,
           detalles: validOrderItems.map((item) => ({
             // Use orderItems here
-            id_producto: item.produto.id_producto,
-            cantidad: item.quantidade,
+            id_producto: item.produto.id_produto,
+cantidad: item.cantidad,
             precio: item.precio,
             unidad_venta: item.unidad_venta,
             peso_real: item.peso_real,
@@ -1429,7 +1428,7 @@ export default function OrderInterface({
           })),
           total: cartTotal,
           // </CHANGE>
-          id_empleado_editor: employee.id,
+          id_empleado_editor: employee.id_empleado,
           nombre_empleado_editor: employee.nombre,
         }
 
@@ -1621,7 +1620,7 @@ export default function OrderInterface({
 
       // Update the local products state
       setProdutos((prev) =>
-        prev.map((p) => (p.id_produto === productId ? { ...p, precio_unitario: newPrice.toString() } : p)),
+        prev.map((p) => (p.id_produto === productId ? { ...p, precio_unitario: newPrice } : p)),
       )
 
       // Update cart items with the new price
@@ -1630,7 +1629,7 @@ export default function OrderInterface({
           item.produto.id_produto === productId
             ? {
                 ...item,
-                produto: { ...item.produto, precio_unitario: newPrice.toString() },
+                produto: { ...item.produto, precio_unitario: newPrice },
                 precio: newPrice, // Update item price
                 subtotal: (item.quantidade || item.cantidad || 0) * newPrice, // Recalculate subtotal
               }
@@ -1868,6 +1867,8 @@ export default function OrderInterface({
           precio_unitario: deliveryCost.toString(),
           tipo_precio: "unidad",
           categoria: "Servicio",
+          activo: true,
+          fecha_creacion: new Date().toISOString(),
           disponible: true,
         },
         cantidad: 1,
@@ -2028,7 +2029,7 @@ export default function OrderInterface({
 
     if (isEditMode && editingOrderId) {
       // Para PUT: usar formato que espera la API PUT
-      console.log("[v0] Editing mode - id_empleado_editor:", employee.id)
+      console.log("[v0] Editing mode - id_empleado_editor:", employee.id_empleado)
       console.log("[v0] Editing mode - nombre_empleado_editor:", employee.nombre)
 
       const validOrderItems = orderItems.filter((item) => {
@@ -2056,8 +2057,8 @@ export default function OrderInterface({
         tomado_por_telefono: customer.tomadoPorTelefono || false,
         detalles: validOrderItems.map((item) => ({
           // Use orderItems here
-          id_producto: item.produto.id_producto,
-          cantidad: item.quantidade,
+id_producto: item.produto.id_produto,
+            cantidad: item.cantidad,
           precio: item.precio,
           unidad_venta: item.unidad_venta,
           peso_real: item.peso_real,
@@ -2066,7 +2067,7 @@ export default function OrderInterface({
         })),
         total: cartTotal,
         // </CHANGE>
-        id_empleado_editor: employee.id,
+        id_empleado_editor: employee.id_empleado,
         nombre_empleado_editor: employee.nombre,
       }
 
@@ -3484,7 +3485,6 @@ export default function OrderInterface({
         currentView={currentView}
         onNavigate={setCurrentView}
         onLogout={onLogout}
-        onBarcodeScanner={handleBarcodeScanner}
       />
       <div className="flex-1 overflow-hidden">
         <div className="flex h-full">
@@ -4672,7 +4672,7 @@ export default function OrderInterface({
         product={
           selectedProduct
             ? {
-                id: selectedProduct.id_produto,
+                id: selectedProduct.id_produto.toString(),
                 name: selectedProduct.nome,
                 price: Number(selectedProduct.precio_unitario || 0),
                 unit:
@@ -4708,7 +4708,11 @@ export default function OrderInterface({
             : ""
         }
         initialSaleUnit={
-          editingCartItemIndex !== null && cart[editingCartItemIndex] ? cart[editingCartItemIndex].saleUnit : "kg"
+          editingCartItemIndex !== null && cart[editingCartItemIndex]
+            ? cart[editingCartItemIndex].saleUnit === "porcion"
+              ? "unidad"
+              : cart[editingCartItemIndex].saleUnit
+            : "kg"
         }
         onConfirm={handleProductDialogConfirm}
       />
@@ -4719,7 +4723,6 @@ export default function OrderInterface({
         orderId={lastOrderId || 0}
         onNewOrder={handleNewOrder}
         onPrintTicket={handlePrintTicket}
-        onLogout={onLogout}
       />
 
       {scannerDialog}

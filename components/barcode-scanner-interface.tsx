@@ -20,7 +20,7 @@ interface OrderItem {
   observaciones?: string
   id_producto?: number
   unidad_venta?: string
-  peso_real?: number // Add peso_real to OrderItem interface
+  peso_real?: number | null // Scale result is null for sales by weight
   producto_precio?: number // Added producto_precio to OrderItem interface
 }
 
@@ -196,7 +196,7 @@ export function BarcodeScannerInterface() {
 
       console.log("[v0] Estado weightProducts actualizado:", {
         count: weightItems.length,
-        products: weightItems.map((p) => ({
+        products: weightItems.map((p: WeightProduct) => ({
           id: p.id_detalle,
           nombre: p.producto_nombre,
           cantidad: p.cantidad,
@@ -390,7 +390,9 @@ export function BarcodeScannerInterface() {
       const allProcessed = updatedWeightProducts.every((p) => p.processed)
       if (allProcessed) {
         try {
-          const statusResponse = await fetch(`/api/orders/${order.id_pedido}`, {
+          const currentOrder = order
+          if (!currentOrder) throw new Error("Pedido no encontrado")
+          const statusResponse = await fetch(`/api/orders/${currentOrder.id_pedido}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ estado: "completado" }),
@@ -400,9 +402,9 @@ export function BarcodeScannerInterface() {
             throw new Error("Error al actualizar el estado del pedido")
           }
 
-          setOrder({ ...order, estado: "completado" })
+          setOrder({ ...currentOrder, estado: "completado" })
 
-          console.log("[v0] Imprimiendo ticket para pedido:", order.id_pedido)
+          console.log("[v0] Imprimiendo ticket para pedido:", currentOrder.id_pedido)
 
           const expectedSubtotals = new Map<number, number>()
           if (apiData.details) {
@@ -415,7 +417,7 @@ export function BarcodeScannerInterface() {
           console.log("[v0] Subtotales del API:", Array.from(expectedSubtotals.entries()))
 
           try {
-            await printTicketWithData(order.id_pedido, apiData.order, apiData.details, 1, false, true, false)
+            await printTicketWithData(apiData.order, apiData.details, 1, false, true, false, true)
           } catch (error) {
             console.error("Error printing ticket:", error)
             toast({
@@ -471,7 +473,7 @@ export function BarcodeScannerInterface() {
     if (!order) return
 
     try {
-      await printTicket(order.id_pedido, 1, false, true, false, processedSubtotals)
+      await printTicket(order.id_pedido, 1, false, true, false, true, processedSubtotals)
     } catch (error) {
       console.error("Error printing ticket:", error)
       toast({

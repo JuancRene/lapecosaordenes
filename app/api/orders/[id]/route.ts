@@ -87,13 +87,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const orderId = Number.parseInt((await params).id)
+    const orderId = Number.parseInt((await params).id, 10)
+    if (!Number.isSafeInteger(orderId) || orderId <= 0) {
+      return NextResponse.json({ error: "ID de pedido inválido" }, { status: 400 })
+    }
+
     const body = await request.json()
-
-    console.log("[v0] PUT order - orderId:", orderId)
-    console.log("[v0] PUT order - id_empleado_editor received:", body.id_empleado_editor)
-    console.log("[v0] PUT order - nombre_empleado_editor received:", body.nombre_empleado_editor)
-
     const {
       estado,
       nombre_cliente,
@@ -105,93 +104,163 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       departamento,
       tipo_pedido,
       fecha_retiro,
+      fecha_envio,
       metodo_pago,
-      observaciones,
+      observacoes,
       total,
       detalles,
+      id_empleado,
+      vendedor_numero,
       id_empleado_editor,
       nombre_empleado_editor,
       costo_envio,
       tomado_por_telefono,
     } = body
 
-    const sql = neon(process.env.DATABASE_URL!)
+    const nombre = typeof nombre_cliente === "string" ? nombre_cliente.trim() : ""
+    const apellido = typeof apellido_cliente === "string" ? apellido_cliente.trim() : ""
+    const telefono = typeof telefono_cliente === "string" ? telefono_cliente.trim() : ""
+    const vendedor = String(vendedor_numero ?? "").trim()
+    const calleValue = typeof calle === "string" ? calle.trim() : ""
+    const numeroCalleValue = typeof numero_calle === "string" ? numero_calle.trim() : ""
+    const pisoValue = typeof piso === "string" ? piso.trim() : ""
+    const departamentoValue = typeof departamento === "string" ? departamento.trim() : ""
+    const allowedStates = ["pendiente", "en cocina", "para retirar", "para enviar", "completado", "cancelado", "activo"]
 
-    console.log("[v0] About to UPDATE with id_empleado_editor:", id_empleado_editor, "nombre:", nombre_empleado_editor)
-
-    await sql`
-      UPDATE pedidos
-      SET 
-        nombre_cliente = ${nombre_cliente},
-        apellido_cliente = ${apellido_cliente || null},
-        telefono_cliente = ${telefono_cliente},
-        tipo_pedido = ${tipo_pedido},
-        fecha_retiro = ${fecha_retiro || null},
-        metodo_pago = ${metodo_pago || "efectivo"},
-        observaciones = ${observaciones || ""},
-        total = ${total},
-        id_empleado_editor = ${id_empleado_editor || null},
-        nombre_empleado_editor = ${nombre_empleado_editor || null},
-        costo_envio = ${costo_envio || 0},
-        tomado_por_telefono = ${tomado_por_telefono || false}
-      WHERE id_pedido = ${orderId}
-    `
-
-    const verificacion =
-      await sql`SELECT id_empleado, id_empleado_editor, nombre_empleado_editor FROM pedidos WHERE id_pedido = ${orderId}`
-    console.log("[v0] After UPDATE - pedido data:", verificacion[0])
-
-    if (telefono_cliente && (calle || numero_calle || piso || departamento)) {
-      await sql`
-        UPDATE clientes
-        SET 
-          calle = ${calle || null},
-          numero_calle = ${numero_calle || null},
-          piso = ${piso || null},
-          departamento = ${departamento || null},
-          direccion = ${calle && numero_calle ? `${calle} ${numero_calle}${departamento ? " " + departamento : ""}` : null},
-          fecha_actualizacion = NOW()
-        WHERE telefono = ${telefono_cliente}
-      `
+    if (!nombre || nombre.length > 100 || !telefono || telefono.length > 40) {
+      return NextResponse.json({ error: "El nombre y el teléfono del cliente son obligatorios y deben ser válidos." }, { status: 400 })
+    }
+    if (tipo_pedido !== "retiro" && tipo_pedido !== "envio") {
+      return NextResponse.json({ error: "El tipo de pedido es inválido." }, { status: 400 })
+    }
+    if (typeof estado !== "string" || !allowedStates.includes(estado.toLowerCase())) {
+      return NextResponse.json({ error: "El estado del pedido es inválido." }, { status: 400 })
+    }
+    if (!/^\d{1,2}$/.test(vendedor)) {
+      return NextResponse.json({ error: "El número de vendedor debe tener uno o dos dígitos." }, { status: 400 })
+    }
+    if (!Array.isArray(detalles) || detalles.length === 0 || detalles.length > 250) {
+      return NextResponse.json({ error: "El pedido debe incluir entre 1 y 250 productos." }, { status: 400 })
     }
 
-    await sql`DELETE FROM detalle_pedido WHERE id_pedido = ${orderId}`
+    const employeeId = id_empleado == null || id_empleado === "" ? null : Number(id_empleado)
+    if (employeeId !== null && (!Number.isSafeInteger(employeeId) || employeeId < 0)) {
+      return NextResponse.json({ error: "El número de empleado asignado no es válido." }, { status: 400 })
+    }
+    const editorId = id_empleado_editor == null || id_empleado_editor === "" ? null : Number(id_empleado_editor)
+    if (editorId !== null && (!Number.isSafeInteger(editorId) || editorId <= 0)) {
+      return NextResponse.json({ error: "El número de empleado editor no es válido." }, { status: 400 })
+    }
 
-    for (const item of detalles) {
-      if (!item.id_produto) {
-        console.error("WARNING - id_produto is null/undefined for item:", item)
+    const isValidDate = (value: unknown) =>
+      value == null || value === "" || (typeof value === "string" && value.length <= 40 && !Number.isNaN(Date.parse(value)))
+    if (!isValidDate(fecha_retiro) || !isValidDate(fecha_envio)) {
+      return NextResponse.json({ error: "La fecha del pedido no es válida." }, { status: 400 })
+    }
+    if (tipo_pedido === "envio" && (!calleValue || !numeroCalleValue)) {
+      return NextResponse.json({ error: "Para los pedidos con envío, la calle y el número son obligatorios." }, { status: 400 })
+    }
+
+    const normalizedDetails = detalles.map((item: any) => {
+      const productId = Number(item.id_produto)
+      const quantity = Number(item.quantidade)
+      const price = item.preco == null || item.preco === "pendiente" ? null : Number(item.preco)
+      const subtotal = item.subtotal == null ? null : Number(item.subtotal)
+      const weight = item.peso_real == null ? null : Number(item.peso_real)
+      const unit = item.unidade_venda || "unidad"
+
+      if (!Number.isSafeInteger(productId) || productId <= 0 || !Number.isFinite(quantity) || quantity <= 0) {
+        throw new Error("Cada producto debe tener un identificador y una cantidad válidos.")
       }
+      if (price !== null && (!Number.isFinite(price) || price < 0)) throw new Error("El precio de un producto no es válido.")
+      if (subtotal !== null && (!Number.isFinite(subtotal) || subtotal < 0)) throw new Error("El subtotal de un producto no es válido.")
+      if (weight !== null && (!Number.isFinite(weight) || weight < 0)) throw new Error("El peso de un producto no es válido.")
+      if (!["kg", "unidad", "porcion"].includes(unit)) throw new Error("La unidad de venta no es válida.")
 
-      const vendidoPorUnidad = item.unidade_venda === "unidad"
+      return { productId, quantity, price, subtotal, weight, unit, observations: String(item.observacoes || "").slice(0, 2000) }
+    })
 
-      const precioValue = item.preco == null || item.preco === "pendiente" ? null : item.preco
-      const subtotalValue = item.subtotal == null ? null : item.subtotal
-
-      await sql`
-        INSERT INTO detalle_pedido (
-          id_pedido,
-          id_producto,
-          cantidad,
-          precio,
-          subtotal,
-          observaciones,
-          unidad_venta,
-          peso_real,
-          vendido_por_unidad
-        ) VALUES (
-          ${orderId},
-          ${item.id_produto || null},
-          ${item.quantidade || null},
-          ${precioValue},
-          ${subtotalValue},
-          ${item.observacoes || ""},
-          ${item.unidade_venda || "unidad"},
-          ${item.peso_real || null},
-          ${vendidoPorUnidad}
-        )
-      `
+    const deliveryCost = Number(costo_envio ?? 0)
+    if (!Number.isFinite(deliveryCost) || deliveryCost < 0 || deliveryCost > 100000000) {
+      return NextResponse.json({ error: "El costo de envío no es válido." }, { status: 400 })
+    }
+    const calculatedTotal = normalizedDetails.reduce((sum, item) => sum + (item.subtotal ?? 0), 0) + (tipo_pedido === "envio" ? deliveryCost : 0)
+    if (!Number.isFinite(calculatedTotal) || calculatedTotal > 1000000000 || (total != null && !Number.isFinite(Number(total)))) {
+      return NextResponse.json({ error: "El total del pedido no es válido." }, { status: 400 })
     }
 
+    const sql = neon(process.env.DATABASE_URL!)
+    const existingOrders = await sql`SELECT id_cliente FROM pedidos WHERE id_pedido = ${orderId} LIMIT 1`
+    if (existingOrders.length === 0) return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 })
+
+    if (employeeId !== null && employeeId > 0) {
+      const employee = await sql`SELECT id_empleado FROM empleados WHERE id_empleado = ${employeeId} LIMIT 1`
+      if (employee.length === 0) return NextResponse.json({ error: "El empleado asignado no existe." }, { status: 400 })
+    }
+    if (editorId !== null) {
+      const editor = await sql`SELECT id_empleado FROM empleados WHERE id_empleado = ${editorId} LIMIT 1`
+      if (editor.length === 0) return NextResponse.json({ error: "El empleado editor no existe." }, { status: 400 })
+    }
+
+    let customerId = existingOrders[0].id_cliente as number | null
+    if (customerId) {
+      const duplicatePhone = await sql`SELECT id FROM clientes WHERE telefono = ${telefono} AND id <> ${customerId} LIMIT 1`
+      if (duplicatePhone.length > 0) {
+        return NextResponse.json({ error: "Ese teléfono ya pertenece a otro cliente. Verifica el cliente antes de guardar." }, { status: 409 })
+      }
+    } else {
+      const matchingCustomer = await sql`SELECT id FROM clientes WHERE telefono = ${telefono} LIMIT 1`
+      if (matchingCustomer.length > 0) {
+        customerId = matchingCustomer[0].id
+      } else {
+        const fullAddress = [calleValue, numeroCalleValue, pisoValue, departamentoValue].filter(Boolean).join(" ")
+        const newCustomer = await sql`
+          INSERT INTO clientes (nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento)
+          VALUES (${nombre}, ${apellido || null}, ${telefono}, ${fullAddress}, ${calleValue || null}, ${numeroCalleValue || null}, ${pisoValue || null}, ${departamentoValue || null})
+          RETURNING id
+        `
+        customerId = newCustomer[0].id
+      }
+    }
+
+    const fullAddress = [calleValue, numeroCalleValue, pisoValue, departamentoValue].filter(Boolean).join(" ")
+    const completedAt = estado.toLowerCase() === "completado" ? new Date().toISOString() : null
+    const transactionQueries = [
+      sql`
+        UPDATE clientes SET
+          nombre = ${nombre}, apellido = ${apellido || null}, telefono = ${telefono},
+          direccion = CASE WHEN ${tipo_pedido} = 'envio' THEN ${fullAddress} ELSE direccion END,
+          calle = CASE WHEN ${tipo_pedido} = 'envio' THEN ${calleValue || null} ELSE calle END,
+          numero_calle = CASE WHEN ${tipo_pedido} = 'envio' THEN ${numeroCalleValue || null} ELSE numero_calle END,
+          piso = CASE WHEN ${tipo_pedido} = 'envio' THEN ${pisoValue || null} ELSE piso END,
+          departamento = CASE WHEN ${tipo_pedido} = 'envio' THEN ${departamentoValue || null} ELSE departamento END,
+          fecha_actualizacion = NOW()
+        WHERE id = ${customerId}
+      `,
+      sql`
+        UPDATE pedidos SET
+          id_cliente = ${customerId}, nombre_cliente = ${nombre}, apellido_cliente = ${apellido || null},
+          telefono_cliente = ${telefono}, id_empleado = ${employeeId}, vendedor_numero = ${vendedor},
+          tipo_pedido = ${tipo_pedido}, fecha_retiro = ${tipo_pedido === "retiro" ? fecha_retiro || null : null},
+          fecha_envio = ${tipo_pedido === "envio" ? fecha_envio || null : null}, estado = ${estado},
+          hora_completado = ${completedAt}, metodo_pago = ${metodo_pago || "efectivo"},
+          observaciones = ${String(observacoes || "").slice(0, 5000)}, total = ${calculatedTotal},
+          id_empleado_editor = ${editorId}, nombre_empleado_editor = ${nombre_empleado_editor || null},
+          costo_envio = ${tipo_pedido === "envio" ? deliveryCost : 0}, tomado_por_telefono = ${Boolean(tomado_por_telefono)}
+        WHERE id_pedido = ${orderId}
+      `,
+      sql`DELETE FROM detalle_pedido WHERE id_pedido = ${orderId}`,
+      ...normalizedDetails.map((item) => sql`
+        INSERT INTO detalle_pedido (
+          id_pedido, id_producto, cantidad, precio, subtotal, observaciones, unidad_venta, peso_real, vendido_por_unidad
+        ) VALUES (
+          ${orderId}, ${item.productId}, ${item.quantity}, ${item.price}, ${item.subtotal}, ${item.observations},
+          ${item.unit}, ${item.weight}, ${item.unit === "unidad"}
+        )
+      `),
+    ]
+
+    await sql.transaction(transactionQueries)
     const result = await getPedidoWithDetails(orderId)
 
     return NextResponse.json({
@@ -201,10 +270,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       details: result?.details,
     })
   } catch (error) {
-    console.error(`Error updating order:`, error)
+    console.error("Error updating order:", error)
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Error al actualizar el pedido" },
-      { status: 500 },
+      { status: error instanceof Error && error.message.includes("válid") ? 400 : 500 },
     )
   }
 }

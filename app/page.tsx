@@ -29,7 +29,8 @@ export default function HomePage() {
     setShowAdmin(true)
   }
 
-  const handleEditOrder = async (orderId: number, employeeId: number) => {
+  const handleEditOrder = async (orderId: number, employeeId?: number) => {
+    if (employeeId === undefined) return
     setShowAdmin(false)
 
     try {

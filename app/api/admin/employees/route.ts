@@ -13,10 +13,21 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  try {
-    const { nombre, pin, rol } = await request.json()
+  let pinFromRequest: string | undefined
 
-    if (!nombre || !pin) {
+  try {
+    const body: unknown = await request.json()
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Datos de empleado inválidos" }, { status: 400 })
+    }
+
+    const payload = body as Record<string, unknown>
+    const nombre = payload.nombre
+    const pin = payload.pin
+    const rol = payload.rol
+    pinFromRequest = typeof pin === "string" ? pin : undefined
+
+    if (typeof nombre !== "string" || !nombre.trim() || typeof pin !== "string" || !pin) {
       return NextResponse.json({ error: "Nombre y PIN son requeridos" }, { status: 400 })
     }
 
@@ -24,14 +35,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "PIN debe ser de 3 dígitos" }, { status: 400 })
     }
 
-    const employee = await createEmployee(nombre, pin, rol || "tomador_pedidos")
+    const employee = await createEmployee(nombre.trim(), pin, typeof rol === "string" ? rol : "tomador_pedidos")
     return NextResponse.json(employee)
   } catch (error) {
     console.error("Error creating employee:", error)
     const errorMessage = error instanceof Error ? error.message : "Unknown error creating employee"
-    const pinFromRequest = request.body.pin // Declare pin variable from request body
     if (errorMessage.includes('duplicate key value violates unique constraint "empleados_pin_key"')) {
-      return NextResponse.json({ error: `El PIN ${pinFromRequest} ya está en uso por otro empleado` }, { status: 400 })
+      return NextResponse.json({ error: `El PIN ${pinFromRequest ?? ""} ya está en uso por otro empleado` }, { status: 400 })
     }
     return NextResponse.json({ error: `Error creating employee: ${errorMessage}` }, { status: 500 })
   }
