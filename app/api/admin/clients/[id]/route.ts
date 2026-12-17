@@ -87,7 +87,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       const ordersCount = await db`
         SELECT COUNT(*) as count 
         FROM pedidos 
-        WHERE telefono_cliente = ${telefono}
+        WHERE id_cliente = ${clientId} OR telefono_cliente = ${telefono}
       `
       console.log("[v0] Orders count:", ordersCount[0].count)
 

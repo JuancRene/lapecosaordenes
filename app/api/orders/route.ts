@@ -47,6 +47,8 @@ export async function GET() {
 
     const transformedOrders = orders.map((order) => ({
       id_pedido: order.id_pedido,
+      id_cliente: order.id_cliente,
+      id_empleado: order.id_empleado,
       nombre_cliente: order.nombre_cliente,
       apellido_cliente: order.apellido_cliente,
       telefono_cliente: order.telefono_cliente,
@@ -324,6 +326,7 @@ export async function POST(request: Request) {
     const orderResult = await sql`
       INSERT INTO pedidos (
         id_pedido,
+        id_cliente,
         nombre_cliente,
         apellido_cliente,
         telefono_cliente,
@@ -341,6 +344,7 @@ export async function POST(request: Request) {
         tomado_por_telefono
       ) VALUES (
         ${nextOrderId},
+        ${clienteId},
         ${customer.nombre},
         ${customer.apellido || null},
         ${customer.telefono},
