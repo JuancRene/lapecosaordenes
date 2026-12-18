@@ -125,25 +125,56 @@ describe("PUT /api/orders/[id] — edición de pedidos", () => {
     expect(transactionMock).not.toHaveBeenCalled()
   })
 
-  it("bloquea el cambio de teléfono si pertenece a otro cliente", async () => {
+  function mockWithPhoneOwner(phoneOwnerId: number | null) {
+    const calls: Array<{ query: string; values: unknown[] }> = []
     neonMock.mockImplementation(() => {
       const sql = Object.assign(
-        vi.fn((strings: TemplateStringsArray) => {
+        vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
           const query = strings.join(" ")
+          calls.push({ query, values })
           if (query.includes("FROM pedidos")) return Promise.resolve([{ id_cliente: 4, id_empleado: null, vendedor_numero: null }])
-          if (query.includes("SELECT id FROM clientes WHERE telefono")) return Promise.resolve([{ id: 9 }])
+          if (query.includes("SELECT id FROM clientes WHERE telefono")) {
+            return Promise.resolve(phoneOwnerId === null ? [] : [{ id: phoneOwnerId }])
+          }
           return Promise.resolve([])
         }),
         { transaction: transactionMock },
       )
       return sql
     })
+    return calls
+  }
+
+  it("pasa el pedido al cliente existente si el teléfono ya pertenece a otro cliente", async () => {
+    const calls = mockWithPhoneOwner(9)
 
     const response = await PUT(makeRequest(validOrder), { params: Promise.resolve({ id: "21" }) })
     const payload = await response.json()
 
-    expect(response.status).toBe(409)
-    expect(payload.error).toContain("Ese teléfono ya pertenece")
-    expect(transactionMock).not.toHaveBeenCalled()
+    expect(response.status).toBe(200)
+    expect(payload.success).toBe(true)
+    expect(payload.cliente_reasignado).toBe(true)
+    expect(transactionMock).toHaveBeenCalledTimes(1)
+
+    // El pedido queda asociado al cliente 9 (dueño del teléfono)
+    const updatePedido = calls.find((c) => c.query.includes("UPDATE pedidos"))
+    expect(updatePedido?.values[0]).toBe(9)
+    // No se modifica ningún cliente: ni el anterior (4) ni el existente (9)
+    expect(calls.some((c) => c.query.includes("UPDATE clientes"))).toBe(false)
+  })
+
+  it("si el teléfono no es de otro cliente, actualiza el cliente del pedido como antes", async () => {
+    const calls = mockWithPhoneOwner(null)
+
+    const response = await PUT(makeRequest(validOrder), { params: Promise.resolve({ id: "21" }) })
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.cliente_reasignado).toBe(false)
+
+    const updateCliente = calls.find((c) => c.query.includes("UPDATE clientes"))
+    expect(updateCliente).toBeDefined()
+    expect(updateCliente?.values).toContain(4)
+    expect(calls.find((c) => c.query.includes("UPDATE pedidos"))?.values[0]).toBe(4)
   })
 })
