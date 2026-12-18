@@ -65,7 +65,7 @@ const isMorningShift = (order: {
   tipo_pedido?: string
 }): boolean => {
   // Usar fecha_retiro y sincronizar con el rango del API (5:00 - 13:59)
-  const fecha = order.fecha_retiro
+  const fecha = order.fecha_retiro || order.fecha_envio
   if (!fecha) return false
   const hour = getHourFromDate(fecha)
   console.log(
@@ -80,7 +80,7 @@ const isAfternoonShift = (order: {
   tipo_pedido?: string
 }): boolean => {
   // Usar fecha_retiro y sincronizar con el rango del API (17:00 - 21:59)
-  const fecha = order.fecha_retiro
+  const fecha = order.fecha_retiro || order.fecha_envio
   if (!fecha) return false
   const hour = getHourFromDate(fecha)
   console.log(
@@ -1109,8 +1109,8 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   }
 
   const generateOrderPrintContent = (order: Order) => {
-    const deliveryDate = formatDate(order.fecha_retiro)
-    const deliveryTime = formatTime(order.fecha_retiro)
+    const deliveryDate = formatDate(order.fecha_retiro || order.fecha_envio || "")
+    const deliveryTime = formatTime(order.fecha_retiro || order.fecha_envio || "")
 
     const filteredItems = order.items.filter((item) => {
       // Verificar si el item tiene información del producto
@@ -2763,7 +2763,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
                                   </span>
                                 </div>
                                 <div className="text-sm text-muted-foreground">
-                                  <span className="font-medium">Hora:</span> {formatTime(order.fecha_retiro)}
+                                  <span className="font-medium">Hora:</span> {formatTime(order.fecha_retiro || order.fecha_envio || "")}
                                   {order.telefono_cliente && (
                                     <>
                                       {" | "}

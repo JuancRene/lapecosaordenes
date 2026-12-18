@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useToast } from "@/hooks/use-toast"
 import { Eye, Trash2, Package, ChevronLeftIcon, Truck, Printer } from "lucide-react"
 import { printTicket } from "@/lib/print-utils"
+import { getDeliveryDateValue, getDeliveryShift } from "@/lib/delivery-date"
 
 interface OrderItem {
   id: number
@@ -504,26 +505,8 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
     }
 
     if (shiftFilter !== "todos") {
-      filtered = filtered.filter((order) => {
-        const timeStr = order.fecha_retiro
-        if (!timeStr) {
-          return false
-        } else {
-          const timeDate = new Date(timeStr)
-          const hour = timeDate.getHours()
-          const minute = timeDate.getMinutes()
-          const totalMinutes = hour * 60 + minute
-
-          // Morning: 8:30 - 13:30 (510 - 810 minutes)
-          // Afternoon: 17:30 - 21:00 (1050 - 1260 minutes)
-          const isMorning = totalMinutes >= 510 && totalMinutes < 810
-          const isAfternoon = totalMinutes >= 1050 && totalMinutes < 1260
-
-          if (shiftFilter === "mañana") return isMorning
-          else if (shiftFilter === "tarde") return isAfternoon
-          else return false
-        }
-      })
+      // Morning: 8:30 - 13:30, Afternoon: 17:30 - 21:00 (hora local guardada, sin conversión)
+      filtered = filtered.filter((order) => getDeliveryShift(getDeliveryDateValue(order)) === shiftFilter)
     }
 
     return filtered

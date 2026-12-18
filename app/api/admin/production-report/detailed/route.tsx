@@ -21,10 +21,11 @@ export async function GET(request: NextRequest) {
       console.log("[v0] Applying shift filter:", shift)
 
       const filteredOrders = orders.filter((order) => {
-        const fecha = order.fecha_retiro
+        // Retiro usa fecha_retiro; envío usa fecha_envio
+        const fecha = order.fecha_retiro || order.fecha_envio
 
         if (!fecha) {
-          console.log(`[v0] Order ${order.id_pedido} has no fecha_retiro, excluding it`)
+          console.log(`[v0] Order ${order.id_pedido} has no fecha_retiro/fecha_envio, excluding it`)
           return false
         }
 
