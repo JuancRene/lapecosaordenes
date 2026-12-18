@@ -906,7 +906,11 @@ export function EditOrderClient({
       sessionStorage.removeItem("employeeId")
       sessionStorage.removeItem("employeeName")
 
-      alert("Pedido actualizado exitosamente")
+      alert(
+        result?.cliente_reasignado
+          ? "Pedido actualizado exitosamente. Ese teléfono ya estaba cargado en otro cliente, así que el pedido quedó asociado a ese cliente (sus datos no se modificaron)."
+          : "Pedido actualizado exitosamente",
+      )
       router.back()
     } catch (error) {
       console.error("[v0] Error guardando pedido:", error)
