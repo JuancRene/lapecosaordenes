@@ -52,7 +52,7 @@ describe("PUT /api/orders/[id] — edición de pedidos", () => {
       const sql = Object.assign(
         vi.fn((strings: TemplateStringsArray) => {
           const query = strings.join(" ")
-          if (query.includes("SELECT id_cliente FROM pedidos")) return Promise.resolve([{ id_cliente: 4 }])
+          if (query.includes("FROM pedidos")) return Promise.resolve([{ id_cliente: 4, id_empleado: null, vendedor_numero: null }])
           if (query.includes("SELECT id FROM clientes WHERE telefono")) return Promise.resolve([])
           return Promise.resolve([])
         }),
@@ -92,12 +92,45 @@ describe("PUT /api/orders/[id] — edición de pedidos", () => {
     expect(getPedidoWithDetailsMock).toHaveBeenCalledWith(21)
   })
 
+  it.each(["0", "12", "007"])("acepta el número de vendedor %s", async (vendedor_numero) => {
+    const response = await PUT(makeRequest({ ...validOrder, vendedor_numero }), { params: Promise.resolve({ id: "21" }) })
+
+    expect(response.status).toBe(200)
+    expect(transactionMock).toHaveBeenCalledOnce()
+  })
+
+  it.each(["abc", "-1", "1.5", "12a"])("rechaza el número de vendedor inválido %s", async (vendedor_numero) => {
+    const response = await PUT(makeRequest({ ...validOrder, vendedor_numero }), { params: Promise.resolve({ id: "21" }) })
+    const payload = await response.json()
+
+    expect(response.status).toBe(400)
+    expect(payload.error).toContain("número de vendedor")
+    expect(transactionMock).not.toHaveBeenCalled()
+  })
+
+  it("permite que el empleado con ID 0 edite el pedido", async () => {
+    const response = await PUT(
+      makeRequest({ ...validOrder, id_empleado_editor: 0, nombre_empleado_editor: "FACUNDO" }),
+      { params: Promise.resolve({ id: "21" }) },
+    )
+
+    expect(response.status).toBe(200)
+    expect(transactionMock).toHaveBeenCalledOnce()
+  })
+
+  it("rechaza un ID de empleado editor negativo", async () => {
+    const response = await PUT(makeRequest({ ...validOrder, id_empleado_editor: -1 }), { params: Promise.resolve({ id: "21" }) })
+
+    expect(response.status).toBe(400)
+    expect(transactionMock).not.toHaveBeenCalled()
+  })
+
   it("bloquea el cambio de teléfono si pertenece a otro cliente", async () => {
     neonMock.mockImplementation(() => {
       const sql = Object.assign(
         vi.fn((strings: TemplateStringsArray) => {
           const query = strings.join(" ")
-          if (query.includes("SELECT id_cliente FROM pedidos")) return Promise.resolve([{ id_cliente: 4 }])
+          if (query.includes("FROM pedidos")) return Promise.resolve([{ id_cliente: 4, id_empleado: null, vendedor_numero: null }])
           if (query.includes("SELECT id FROM clientes WHERE telefono")) return Promise.resolve([{ id: 9 }])
           return Promise.resolve([])
         }),
