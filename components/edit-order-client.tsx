@@ -817,11 +817,6 @@ export function EditOrderClient({
       return
     }
 
-    if (!/^\d{1,2}$/.test(orderData.vendedor_numero || "")) {
-      alert("Debe completar un número de vendedor de uno o dos dígitos")
-      return
-    }
-
     // Check for address fields based on order type
     if (orderData.tipo_pedido === "envio" && (!orderData.calle || !orderData.numero_calle)) {
       console.log("[v0] Save failed: Missing address for delivery")
@@ -874,8 +869,6 @@ export function EditOrderClient({
         tomado_por_telefono: orderData.tomado_por_telefono || false,
         // </CHANGE>
         estado: orderData.estado,
-        id_empleado: orderData.id_empregado,
-        vendedor_numero: orderData.vendedor_numero,
         total: total === null ? orderData.total : total,
         costo_envio: orderData.tipo_pedido === "envio" ? deliveryCost : 0,
         detalles,
@@ -1058,51 +1051,24 @@ export function EditOrderClient({
                 </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-3">
-                <div>
-                  <Label htmlFor="empleado-asignado" className="text-sm font-medium">Número de empleado</Label>
-                  <Input
-                    id="empleado-asignado"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={orderData?.id_empregado ?? ""}
-                    onChange={(event) => updateOrderField("id_empregado", event.target.value ? Number(event.target.value) : null)}
-                    placeholder="Sin asignar"
-                    className="mt-1 h-10 text-sm border-primary"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="numero-vendedor" className="text-sm font-medium">Número de vendedor *</Label>
-                  <Input
-                    id="numero-vendedor"
-                    inputMode="numeric"
-                    maxLength={2}
-                    value={orderData?.vendedor_numero || ""}
-                    onChange={(event) => updateOrderField("vendedor_numero", event.target.value.replace(/\D/g, "").slice(0, 2))}
-                    placeholder="00"
-                    className="mt-1 h-10 text-sm border-primary"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="estado-pedido" className="text-sm font-medium">Estado del pedido *</Label>
-                  <select
-                    id="estado-pedido"
-                    value={orderData?.estado || "pendiente"}
-                    onChange={(event) => updateOrderField("estado", event.target.value)}
-                    className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    <option value="pendiente">Pendiente</option>
-                    <option value="en cocina">En cocina</option>
-                    <option value="para retirar">Para retirar</option>
-                    <option value="para enviar">Para enviar</option>
-                    <option value="completado">Completado</option>
-                    <option value="cancelado">Cancelado</option>
-                    <option value="Activo">Activo</option>
-                    <option value="Completado">Completado (registro actual)</option>
-                    <option value="Cancelado">Cancelado (registro actual)</option>
-                  </select>
-                </div>
+              <div className="max-w-sm">
+                <Label htmlFor="estado-pedido" className="text-sm font-medium">Estado del pedido *</Label>
+                <select
+                  id="estado-pedido"
+                  value={orderData?.estado || "pendiente"}
+                  onChange={(event) => updateOrderField("estado", event.target.value)}
+                  className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="pendiente">Pendiente</option>
+                  <option value="en cocina">En cocina</option>
+                  <option value="para retirar">Para retirar</option>
+                  <option value="para enviar">Para enviar</option>
+                  <option value="completado">Completado</option>
+                  <option value="cancelado">Cancelado</option>
+                  <option value="Activo">Activo</option>
+                  <option value="Completado">Completado (registro actual)</option>
+                  <option value="Cancelado">Cancelado (registro actual)</option>
+                </select>
               </div>
 
               <div className="flex items-center gap-2 p-3 bg-muted/30 rounded-lg">
