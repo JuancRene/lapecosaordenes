@@ -109,6 +109,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       observacoes,
       total,
       detalles,
+      vendedor_numero,
       id_empleado_editor,
       nombre_empleado_editor,
       costo_envio,
@@ -122,6 +123,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const numeroCalleValue = typeof numero_calle === "string" ? numero_calle.trim() : ""
     const pisoValue = typeof piso === "string" ? piso.trim() : ""
     const departamentoValue = typeof departamento === "string" ? departamento.trim() : ""
+    const sellerNumberInput = vendedor_numero == null ? null : String(vendedor_numero).trim()
     const allowedStates = ["pendiente", "en cocina", "para retirar", "para enviar", "completado", "cancelado", "activo"]
 
     if (!nombre || nombre.length > 100 || !telefono || telefono.length > 40) {
@@ -132,6 +134,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
     if (typeof estado !== "string" || !allowedStates.includes(estado.toLowerCase())) {
       return NextResponse.json({ error: "El estado del pedido es inválido." }, { status: 400 })
+    }
+    if (sellerNumberInput !== null && (!/^\\d+$/.test(sellerNumberInput) || !Number.isSafeInteger(Number(sellerNumberInput)))) {
+      return NextResponse.json({ error: "El número de vendedor debe ser un entero igual o mayor a 0." }, { status: 400 })
     }
     if (!Array.isArray(detalles) || detalles.length === 0 || detalles.length > 250) {
       return NextResponse.json({ error: "El pedido debe incluir entre 1 y 250 productos." }, { status: 400 })
@@ -184,7 +189,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (existingOrders.length === 0) return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 })
 
     const employeeId = existingOrders[0].id_empleado == null ? null : Number(existingOrders[0].id_empleado)
-    const vendedor = existingOrders[0].vendedor_numero ?? null
+    const vendedor = sellerNumberInput ?? existingOrders[0].vendedor_numero ?? null
     if (employeeId !== null && (!Number.isSafeInteger(employeeId) || employeeId < 0)) {
       return NextResponse.json({ error: "El empleado asignado al pedido no es válido." }, { status: 400 })
     }
