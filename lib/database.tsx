@@ -885,6 +885,7 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
         p.id_empleado_editor,
         p.tipo_pedido,
         p.fecha_retiro,
+        p.fecha_envio,
         p.hora_creacion,
         p.estado,
         p.observaciones,
@@ -908,10 +909,10 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
       LEFT JOIN clientes c ON p.id_cliente = c.id
       LEFT JOIN detalle_pedido dp ON p.id_pedido = dp.id_pedido
       LEFT JOIN productos pr ON dp.id_producto = pr.id_producto
-      WHERE DATE(COALESCE(p.fecha_retiro, p.hora_creacion)) = ${date}
+      WHERE DATE(COALESCE(p.fecha_retiro, p.fecha_envio, p.hora_creacion)) = ${date}
         AND p.estado NOT IN ('cancelado', 'Cancelado', 'completado', 'Completado')
       GROUP BY p.id_pedido, p.nombre_cliente, p.apellido_cliente, p.telefono_cliente, c.id, c.nombre, c.apellido, c.telefono
-      ORDER BY COALESCE(p.fecha_retiro, p.hora_creacion) DESC
+      ORDER BY COALESCE(p.fecha_retiro, p.fecha_envio, p.hora_creacion) DESC
     `
 
     console.log("[v0] Query returned rows:", result.length)
@@ -948,6 +949,7 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
         id_empleado_editor: row.id_empleado_editor,
         tipo_pedido: row.tipo_pedido,
         fecha_retiro: row.fecha_retiro,
+        fecha_envio: row.fecha_envio,
         hora_creacion: row.hora_creacion,
         estado: row.estado,
         observaciones: row.observaciones,

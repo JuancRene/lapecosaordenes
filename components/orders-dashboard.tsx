@@ -24,6 +24,7 @@ import {
   Trash2,
 } from "lucide-react"
 import type { Empleado, Pedido } from "@/lib/database"
+import { getDeliveryDateValue, getDeliveryDay, getDeliveryShift } from "@/lib/delivery-date"
 import { useToast } from "@/hooks/use-toast"
 import { OrderDetailsDialog } from "@/components/order-details-dialog"
 import { formatPrice } from "@/lib/utils"
@@ -332,37 +333,13 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
 
     if (dateFilter) {
       filtered = filtered.filter((order) => {
-        const deliveryDate = order.fecha_retiro
-        if (!deliveryDate) return false
-
-        const orderDate = new Date(deliveryDate)
-        const filterDate = new Date(dateFilter + "T00:00:00")
-
-        return (
-          orderDate.getFullYear() === filterDate.getFullYear() &&
-          orderDate.getMonth() === filterDate.getMonth() &&
-          orderDate.getDate() === filterDate.getDate()
-        )
+        // Retiro usa fecha_retiro; envío usa fecha_envio
+        return getDeliveryDay(getDeliveryDateValue(order)) === dateFilter
       })
     }
 
     if (shiftFilter !== "todos") {
-      filtered = filtered.filter((order) => {
-        const timeStr = order.fecha_retiro
-        if (!timeStr) return false
-
-        const timeDate = new Date(timeStr)
-        const hour = timeDate.getHours()
-        const minute = timeDate.getMinutes()
-        const totalMinutes = hour * 60 + minute
-
-        const isMorning = totalMinutes >= 510 && totalMinutes <= 810
-        const isAfternoon = totalMinutes >= 1050 && totalMinutes <= 1260
-
-        if (shiftFilter === "mañana") return isMorning
-        if (shiftFilter === "tarde") return isAfternoon
-        return false
-      })
+      filtered = filtered.filter((order) => getDeliveryShift(getDeliveryDateValue(order)) === shiftFilter)
     }
 
     if (searchTerm.trim()) {
@@ -402,8 +379,9 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
 
     // Por defecto o si es "fecha_retiro"
     const getDeliveryDate = (order: Pedido) => {
-      if (order.fecha_retiro) {
-        return new Date(order.fecha_retiro).getTime()
+      const deliveryValue = getDeliveryDateValue(order)
+      if (deliveryValue) {
+        return new Date(deliveryValue).getTime()
       }
       if (order.fecha) {
         return new Date(order.fecha).getTime()
@@ -557,10 +535,10 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                 <TableCell>
                   <div className="text-sm">
                     {order.tipo_pedido === "retiro" || order.tipo_pedido === "envio" ? (
-                      order.fecha_retiro ? (
+                      getDeliveryDateValue(order) ? (
                         <>
-                          <div className="font-medium text-primary">{formatTime(order.fecha_retiro)}</div>
-                          <div className="text-muted-foreground">{formatDate(order.fecha_retiro)}</div>
+                          <div className="font-medium text-primary">{formatTime(getDeliveryDateValue(order)!)}</div>
+                          <div className="text-muted-foreground">{formatDate(getDeliveryDateValue(order)!)}</div>
                         </>
                       ) : (
                         <span className="text-muted-foreground">-</span>

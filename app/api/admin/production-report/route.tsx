@@ -31,12 +31,12 @@ export async function GET(request: NextRequest) {
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
-        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+        WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
           AND pr.activo = true
           AND dp.id_producto != 999
-          AND EXTRACT(HOUR FROM p.fecha_retiro) >= 5 
-          AND EXTRACT(HOUR FROM p.fecha_retiro) < 14
+          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) >= 5 
+          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) < 14
         GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
       `
@@ -56,12 +56,12 @@ export async function GET(request: NextRequest) {
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
-        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+        WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
           AND pr.activo = true
           AND dp.id_producto != 999
-          AND EXTRACT(HOUR FROM p.fecha_retiro) >= 17 
-          AND EXTRACT(HOUR FROM p.fecha_retiro) < 22
+          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) >= 17 
+          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) < 22
         GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
       `
@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
-        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+        WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
           AND pr.activo = true
           AND dp.id_producto != 999
@@ -97,25 +97,25 @@ export async function GET(request: NextRequest) {
       ordersCountResult = await db`
         SELECT COUNT(*) as total_orders
         FROM pedidos p
-        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+        WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
-          AND EXTRACT(HOUR FROM p.fecha_retiro) >= 5 
-          AND EXTRACT(HOUR FROM p.fecha_retiro) < 14
+          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) >= 5 
+          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) < 14
       `
     } else if (shift === "afternoon") {
       ordersCountResult = await db`
         SELECT COUNT(*) as total_orders
         FROM pedidos p
-        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+        WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
-          AND EXTRACT(HOUR FROM p.fecha_retiro) >= 17 
-          AND EXTRACT(HOUR FROM p.fecha_retiro) < 22
+          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) >= 17 
+          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) < 22
       `
     } else {
       ordersCountResult = await db`
         SELECT COUNT(*) as total_orders
         FROM pedidos p
-        WHERE TO_CHAR(p.fecha_retiro, 'YYYY-MM-DD') = ${date}
+        WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
       `
     }
