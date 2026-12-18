@@ -125,6 +125,35 @@ describe("PUT /api/orders/[id] — edición de pedidos", () => {
     expect(transactionMock).not.toHaveBeenCalled()
   })
 
+  it("permite guardar un pedido sin nombre de cliente", async () => {
+    const response = await PUT(makeRequest({ ...validOrder, nombre_cliente: "" }), { params: Promise.resolve({ id: "21" }) })
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.success).toBe(true)
+    expect(transactionMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("permite guardar si no viene el campo nombre", async () => {
+    const { nombre_cliente: _omitido, ...sinNombre } = validOrder
+    const response = await PUT(makeRequest(sinNombre), { params: Promise.resolve({ id: "21" }) })
+
+    expect(response.status).toBe(200)
+  })
+
+  it("sigue exigiendo el teléfono", async () => {
+    const response = await PUT(makeRequest({ ...validOrder, telefono_cliente: "  " }), { params: Promise.resolve({ id: "21" }) })
+
+    expect(response.status).toBe(400)
+    expect(transactionMock).not.toHaveBeenCalled()
+  })
+
+  it("rechaza un nombre demasiado largo", async () => {
+    const response = await PUT(makeRequest({ ...validOrder, nombre_cliente: "a".repeat(101) }), { params: Promise.resolve({ id: "21" }) })
+
+    expect(response.status).toBe(400)
+  })
+
   function mockWithPhoneOwner(phoneOwnerId: number | null) {
     const calls: Array<{ query: string; values: unknown[] }> = []
     neonMock.mockImplementation(() => {

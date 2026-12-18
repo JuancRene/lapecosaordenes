@@ -126,8 +126,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const sellerNumberInput = vendedor_numero == null ? null : String(vendedor_numero).trim()
     const allowedStates = ["pendiente", "en cocina", "para retirar", "para enviar", "completado", "cancelado", "activo"]
 
-    if (!nombre || nombre.length > 100 || !telefono || telefono.length > 40) {
-      return NextResponse.json({ error: "El nombre y el teléfono del cliente son obligatorios y deben ser válidos." }, { status: 400 })
+    // El nombre es opcional; el teléfono sigue siendo obligatorio.
+    if (nombre.length > 100 || !telefono || telefono.length > 40) {
+      return NextResponse.json({ error: "El teléfono del cliente es obligatorio y el nombre (si se completa) debe ser válido." }, { status: 400 })
     }
     if (tipo_pedido !== "retiro" && tipo_pedido !== "envio") {
       return NextResponse.json({ error: "El tipo de pedido es inválido." }, { status: 400 })

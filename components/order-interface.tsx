@@ -1075,10 +1075,6 @@ export default function OrderInterface({
       errors.sellerNumber = "Número de vendedor requerido"
     }
 
-    if (!customer?.nombre?.trim()) {
-      errors.nombre = "Nombre requerido"
-    }
-
     if (!customer?.apellido?.trim()) {
       errors.apellido = "Apellido requerido"
     }
@@ -1295,11 +1291,11 @@ export default function OrderInterface({
       return
     }
 
-    // Validation for customer name and phone
-    if (!customer || !customer.nombre?.trim() || !customer.telefono?.trim()) {
+    // Validation for customer phone (el nombre es opcional)
+    if (!customer || !customer.telefono?.trim()) {
       toast({
         title: "Datos del cliente incompletos",
-        description: "Por favor, complete el nombre y el teléfono del cliente.",
+        description: "Por favor, complete el teléfono del cliente.",
         variant: "destructive",
       })
       setIsProcessingOrder(false)
@@ -2310,7 +2306,7 @@ id_producto: item.produto.id_produto,
                               // Format as "Apellido, Nombre"
                               const nombre = customer.nombre
                               const apellido = customer.apellido
-                              const displayName = apellido ? `${apellido}, ${nombre}` : nombre
+                              const displayName = [apellido, nombre].filter(Boolean).join(", ")
 
                               return (
                                 <div
@@ -2359,7 +2355,7 @@ id_producto: item.produto.id_produto,
 
                           <div>
                             <Label htmlFor="nombre" className="text-sm font-medium">
-                              Nombre *
+                              Nombre
                             </Label>
                             <Input
                               id="nombre"
@@ -3521,7 +3517,7 @@ id_producto: item.produto.id_produto,
 
                           const nombre = customer.nombre
                           const apellido = customer.apellido
-                          const displayName = apellido ? `${apellido}, ${nombre}` : nombre
+                          const displayName = [apellido, nombre].filter(Boolean).join(", ")
 
                           return (
                             <div
@@ -3570,7 +3566,7 @@ id_producto: item.produto.id_produto,
 
                       <div>
                         <Label htmlFor="nombre" className="text-sm font-medium">
-                          Nombre *
+                          Nombre
                         </Label>
                         <Input
                           id="nombre"
