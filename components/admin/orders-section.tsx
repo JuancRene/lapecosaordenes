@@ -339,7 +339,10 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
         return
       }
 
-      const verifiedEmployeeId = Number(editPin)
+      const verifiedEmployeeId = Number(verifiedEmployee.id)
+      if (!Number.isSafeInteger(verifiedEmployeeId) || verifiedEmployeeId < 0) {
+        throw new Error("No se pudo identificar al empleado verificado")
+      }
 
       setShowPinDialog(false)
       setEditPin("")
