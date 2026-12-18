@@ -127,4 +127,23 @@ describe("POST /api/orders — asignación de ID de pedido", () => {
     expect(response.status).toBe(200)
     expect(payload.orderId).toBe(101)
   })
+  it("permite crear un pedido sin nombre: guarda vacío y no pisa el nombre de un cliente existente", async () => {
+    const { nombre: _omitido, ...sinNombre } = pickupOrder("2026-12-23T08:30").customer
+    const response = await POST(makeRequest({ ...pickupOrder("2026-12-23T08:30"), customer: sinNombre }))
+
+    expect(response.status).toBe(200)
+    const insertCliente = calls().find((c) => c.query.includes("INSERT INTO clientes"))
+    expect(insertCliente?.values[0]).toBe("")
+    expect(insertCliente?.query).toContain("COALESCE(NULLIF(EXCLUDED.nombre, ''), clientes.nombre)")
+    const insertPedido = calls().find((c) => c.query.includes("INSERT INTO pedidos"))
+    expect(insertPedido?.values).toContain("")
+  })
+
+  it("recorta los espacios del nombre", async () => {
+    const order = pickupOrder("2026-12-23T08:30")
+    await POST(makeRequest({ ...order, customer: { ...order.customer, nombre: "  Ana  " } }))
+
+    const insertCliente = calls().find((c) => c.query.includes("INSERT INTO clientes"))
+    expect(insertCliente?.values[0]).toBe("Ana")
+  })
 })

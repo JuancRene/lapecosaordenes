@@ -811,9 +811,9 @@ export function EditOrderClient({
       return
     }
 
-    if (!orderData.nome_cliente.trim() || !orderData.apellido_cliente?.trim() || !orderData.telefone_cliente.trim()) {
-      console.log("[v0] Save failed: Missing customer name or phone")
-      alert("Debe completar nombre, apellido y teléfono del cliente")
+    if (!orderData.apellido_cliente?.trim() || !orderData.telefone_cliente.trim()) {
+      console.log("[v0] Save failed: Missing customer surname or phone")
+      alert("Debe completar apellido y teléfono del cliente")
       return
     }
 
@@ -1045,7 +1045,7 @@ export function EditOrderClient({
                 </div>
                 <div>
                   <Label htmlFor="nombre" className="text-sm font-medium">
-                    Nombre*
+                    Nombre
                   </Label>
                   <Input
                     id="nombre"

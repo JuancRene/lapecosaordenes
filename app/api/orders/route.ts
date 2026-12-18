@@ -117,6 +117,9 @@ export async function POST(request: Request) {
     console.log("[v0] API POST - costo_envio received:", costo_envio)
     console.log("[v0] API POST - customer.tipoEntrega:", customer.tipoEntrega)
 
+    // El nombre es opcional: si no viene se guarda vacío (sin pisar el nombre de un cliente existente).
+    const nombreCliente = typeof customer.nombre === "string" ? customer.nombre.trim() : ""
+
     const calleValue = customer.calle || ""
     const numeroValue = customer.numero_calle || customer.direccion || ""
     const pisoValue = customer.piso || ""
@@ -149,7 +152,7 @@ export async function POST(request: Request) {
     const clienteResult = await sql`
       INSERT INTO clientes (nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento)
       VALUES (
-        ${customer.nombre}, 
+        ${nombreCliente}, 
         ${customer.apellido || null},
         ${customer.telefono}, 
         ${direccionCompleta},
@@ -160,7 +163,7 @@ export async function POST(request: Request) {
       )
       ON CONFLICT (telefono)
       DO UPDATE SET 
-        nombre = EXCLUDED.nombre,
+        nombre = COALESCE(NULLIF(EXCLUDED.nombre, ''), clientes.nombre),
         apellido = EXCLUDED.apellido,
         direccion = EXCLUDED.direccion,
         calle = EXCLUDED.calle,
@@ -354,7 +357,7 @@ export async function POST(request: Request) {
       ) VALUES (
         ${nextOrderId},
         ${clienteId},
-        ${customer.nombre},
+        ${nombreCliente},
         ${customer.apellido || null},
         ${customer.telefono},
         ${customer.tipoEntrega}, 
