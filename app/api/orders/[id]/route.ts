@@ -135,7 +135,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (typeof estado !== "string" || !allowedStates.includes(estado.toLowerCase())) {
       return NextResponse.json({ error: "El estado del pedido es inválido." }, { status: 400 })
     }
-    if (sellerNumberInput !== null && (!/^\\d+$/.test(sellerNumberInput) || !Number.isSafeInteger(Number(sellerNumberInput)))) {
+    if (sellerNumberInput !== null && (!/^\d+$/.test(sellerNumberInput) || !Number.isSafeInteger(Number(sellerNumberInput)))) {
       return NextResponse.json({ error: "El número de vendedor debe ser un entero igual o mayor a 0." }, { status: 400 })
     }
     if (!Array.isArray(detalles) || detalles.length === 0 || detalles.length > 250) {
@@ -143,7 +143,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const editorId = id_empleado_editor == null || id_empleado_editor === "" ? null : Number(id_empleado_editor)
-    if (editorId !== null && (!Number.isSafeInteger(editorId) || editorId <= 0)) {
+    if (editorId !== null && (!Number.isSafeInteger(editorId) || editorId < 0)) {
       return NextResponse.json({ error: "El número de empleado editor no es válido." }, { status: 400 })
     }
 
@@ -198,7 +198,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       const employee = await sql`SELECT id_empleado FROM empleados WHERE id_empleado = ${employeeId} LIMIT 1`
       if (employee.length === 0) return NextResponse.json({ error: "El empleado asignado no existe." }, { status: 400 })
     }
-    if (editorId !== null) {
+    if (editorId !== null && editorId > 0) {
       const editor = await sql`SELECT id_empleado FROM empleados WHERE id_empleado = ${editorId} LIMIT 1`
       if (editor.length === 0) return NextResponse.json({ error: "El empleado editor no existe." }, { status: 400 })
     }
