@@ -270,16 +270,25 @@ export async function POST(request: Request) {
 
     let nextOrderId = 1
 
-    if (isSpecialDate(fechaRetiro)) {
-      const shift = getShiftFromTime(fechaRetiro)
-      const fechaRetiroDate = new Date(fechaRetiro!)
-      const dateKey = `${fechaRetiroDate.getFullYear()}-${String(fechaRetiroDate.getMonth() + 1).padStart(2, "0")}-${String(fechaRetiroDate.getDate()).padStart(2, "0")}`
+    // La fecha que define el rango de IDs es la del pedido: la de envío para los envíos
+    // y la de retiro para el resto. Antes se usaba siempre fecha_retiro, que en los envíos
+    // es null, y esos pedidos quedaban fuera del rango y de la búsqueda de IDs ocupados.
+    const orderDate = String(selectedDate)
 
-      const idRange = getIdRangeForSpecialDate(fechaRetiro!, shift)
+    if (isSpecialDate(orderDate)) {
+      const shift = getShiftFromTime(orderDate)
+      const orderDateValue = new Date(orderDate)
+      const dateKey = `${orderDateValue.getFullYear()}-${String(orderDateValue.getMonth() + 1).padStart(2, "0")}-${String(orderDateValue.getDate()).padStart(2, "0")}`
 
+      const idRange = getIdRangeForSpecialDate(orderDate, shift)
+
+      // Un ID está ocupado si algún pedido de ese día (de retiro o de envío) ya lo usa.
       const existingOrders = await sql`
-        SELECT id_pedido FROM pedidos 
-        WHERE DATE(fecha_retiro AT TIME ZONE 'America/Argentina/Buenos_Aires') = ${dateKey}::date
+        SELECT id_pedido FROM pedidos
+        WHERE (
+          DATE(fecha_retiro AT TIME ZONE 'America/Argentina/Buenos_Aires') = ${dateKey}::date
+          OR DATE(fecha_envio AT TIME ZONE 'America/Argentina/Buenos_Aires') = ${dateKey}::date
+        )
         AND id_pedido BETWEEN ${idRange.min} AND ${idRange.max}
         ORDER BY id_pedido ASC
       `
