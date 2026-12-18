@@ -279,7 +279,7 @@ export function EditOrderClient({
             // </CHANGE>
             estado: order.estado,
             total: Number.parseFloat(order.total) || 0,
-            vendedor_numero: String(order.vendedor_numero || ""),
+            vendedor_numero: String(order.vendedor_numero ?? ""),
             custo_envio: costoEnvio,
             id_empregado: order.id_empleado == null ? null : Number(order.id_empleado),
             id_empregado_editor: order.id_empleado_editor == null ? null : Number(order.id_empleado_editor),
@@ -817,6 +817,12 @@ export function EditOrderClient({
       return
     }
 
+    const sellerNumber = String(orderData.vendedor_numero ?? "").trim()
+    if (!/^\d+$/.test(sellerNumber) || !Number.isSafeInteger(Number(sellerNumber))) {
+      alert("El número de vendedor debe ser un entero igual o mayor a 0.")
+      return
+    }
+
     // Check for address fields based on order type
     if (orderData.tipo_pedido === "envio" && (!orderData.calle || !orderData.numero_calle)) {
       console.log("[v0] Save failed: Missing address for delivery")
@@ -869,6 +875,7 @@ export function EditOrderClient({
         tomado_por_telefono: orderData.tomado_por_telefono || false,
         // </CHANGE>
         estado: orderData.estado,
+        vendedor_numero: String(orderData.vendedor_numero ?? ""),
         total: total === null ? orderData.total : total,
         costo_envio: orderData.tipo_pedido === "envio" ? deliveryCost : 0,
         detalles,
@@ -1051,24 +1058,40 @@ export function EditOrderClient({
                 </div>
               </div>
 
-              <div className="max-w-sm">
-                <Label htmlFor="estado-pedido" className="text-sm font-medium">Estado del pedido *</Label>
-                <select
-                  id="estado-pedido"
-                  value={orderData?.estado || "pendiente"}
-                  onChange={(event) => updateOrderField("estado", event.target.value)}
-                  className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                >
-                  <option value="pendiente">Pendiente</option>
-                  <option value="en cocina">En cocina</option>
-                  <option value="para retirar">Para retirar</option>
-                  <option value="para enviar">Para enviar</option>
-                  <option value="completado">Completado</option>
-                  <option value="cancelado">Cancelado</option>
-                  <option value="Activo">Activo</option>
-                  <option value="Completado">Completado (registro actual)</option>
-                  <option value="Cancelado">Cancelado (registro actual)</option>
-                </select>
+              <div className="grid gap-4 md:grid-cols-3">
+                <div>
+                  <Label htmlFor="numero-vendedor" className="text-sm font-medium">Número de vendedor *</Label>
+                  <Input
+                    id="numero-vendedor"
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
+                    value={orderData?.vendedor_numero ?? ""}
+                    onChange={(event) => updateOrderField("vendedor_numero", event.target.value)}
+                    placeholder="N.º"
+                    className="mt-1 h-10 text-sm border-primary"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="estado-pedido" className="text-sm font-medium">Estado del pedido *</Label>
+                  <select
+                    id="estado-pedido"
+                    value={orderData?.estado || "pendiente"}
+                    onChange={(event) => updateOrderField("estado", event.target.value)}
+                    className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="pendiente">Pendiente</option>
+                    <option value="en cocina">En cocina</option>
+                    <option value="para retirar">Para retirar</option>
+                    <option value="para enviar">Para enviar</option>
+                    <option value="completado">Completado</option>
+                    <option value="cancelado">Cancelado</option>
+                    <option value="Activo">Activo</option>
+                    <option value="Completado">Completado (registro actual)</option>
+                    <option value="Cancelado">Cancelado (registro actual)</option>
+                  </select>
+                </div>
               </div>
 
               <div className="flex items-center gap-2 p-3 bg-muted/30 rounded-lg">
