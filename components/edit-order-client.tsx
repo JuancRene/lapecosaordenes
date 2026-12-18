@@ -780,7 +780,7 @@ export function EditOrderClient({
     const currentEmployeeId =
       typeof employeeId === "string"
         ? Number.parseInt(employeeId)
-        : employeeId || Number.parseInt(sessionStorage.getItem("employeeId") || "NaN")
+        : employeeId ?? Number.parseInt(sessionStorage.getItem("employeeId") || "NaN")
     const currentEmployeeName = employeeName || sessionStorage.getItem("employeeName") || ""
 
     console.log(
@@ -796,7 +796,7 @@ export function EditOrderClient({
     console.log("[v0] Items count:", items.length)
     console.log("[v0] State employeeId:", employeeId, "State employeeName:", employeeName)
 
-    if (!orderData || !Number.isSafeInteger(currentEmployeeId) || currentEmployeeId <= 0) {
+    if (!orderData || !Number.isSafeInteger(currentEmployeeId) || currentEmployeeId < 0) {
       console.error("[v0] Save failed: Missing orderData or valid employeeId")
       console.error("[v0] orderData exists:", !!orderData)
       console.error("[v0] currentEmployeeId:", currentEmployeeId)
@@ -953,7 +953,14 @@ export function EditOrderClient({
     )
   }
 
-  if (!employeeId && !sessionStorage.getItem("employeeId")) {
+  const storedEmployeeId = Number(sessionStorage.getItem("employeeId"))
+  const hasStoredEmployeeId =
+    sessionStorage.getItem("employeeId") !== null && Number.isSafeInteger(storedEmployeeId) && storedEmployeeId >= 0
+
+  if (
+    (employeeId === null || !Number.isSafeInteger(employeeId) || employeeId < 0) &&
+    !hasStoredEmployeeId
+  ) {
     return (
       <div className="flex min-h-screen items-center justify-center flex-col gap-4">
         <p className="text-xl text-red-600">Error: No se pudo identificar al empleado</p>
