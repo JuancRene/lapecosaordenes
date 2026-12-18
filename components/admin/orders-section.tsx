@@ -331,9 +331,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
 
       const employees = await response.json()
 
-      const verifiedEmployee = employees.find((emp: any) => {
-        return emp.pin === editPin
-      })
+      const verifiedEmployee = employees.find((emp: any) => String(emp.pin) === editPin)
 
       if (!verifiedEmployee) {
         setEditPinError("PIN incorrecto")
@@ -341,11 +339,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
         return
       }
 
-      const verifiedEmployeeId = Number(verifiedEmployee.id)
-      if (!Number.isSafeInteger(verifiedEmployeeId) || verifiedEmployeeId <= 0) {
-        setEditPinError("No se pudo identificar al empleado asociado a ese PIN")
-        return
-      }
+      const verifiedEmployeeId = Number(editPin)
 
       setShowPinDialog(false)
       setEditPin("")

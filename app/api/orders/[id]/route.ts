@@ -109,8 +109,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       observacoes,
       total,
       detalles,
-      id_empleado,
-      vendedor_numero,
       id_empleado_editor,
       nombre_empleado_editor,
       costo_envio,
@@ -120,7 +118,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const nombre = typeof nombre_cliente === "string" ? nombre_cliente.trim() : ""
     const apellido = typeof apellido_cliente === "string" ? apellido_cliente.trim() : ""
     const telefono = typeof telefono_cliente === "string" ? telefono_cliente.trim() : ""
-    const vendedor = String(vendedor_numero ?? "").trim()
     const calleValue = typeof calle === "string" ? calle.trim() : ""
     const numeroCalleValue = typeof numero_calle === "string" ? numero_calle.trim() : ""
     const pisoValue = typeof piso === "string" ? piso.trim() : ""
@@ -136,17 +133,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (typeof estado !== "string" || !allowedStates.includes(estado.toLowerCase())) {
       return NextResponse.json({ error: "El estado del pedido es inválido." }, { status: 400 })
     }
-    if (!/^\d{1,2}$/.test(vendedor)) {
-      return NextResponse.json({ error: "El número de vendedor debe tener uno o dos dígitos." }, { status: 400 })
-    }
     if (!Array.isArray(detalles) || detalles.length === 0 || detalles.length > 250) {
       return NextResponse.json({ error: "El pedido debe incluir entre 1 y 250 productos." }, { status: 400 })
     }
 
-    const employeeId = id_empleado == null || id_empleado === "" ? null : Number(id_empleado)
-    if (employeeId !== null && (!Number.isSafeInteger(employeeId) || employeeId < 0)) {
-      return NextResponse.json({ error: "El número de empleado asignado no es válido." }, { status: 400 })
-    }
     const editorId = id_empleado_editor == null || id_empleado_editor === "" ? null : Number(id_empleado_editor)
     if (editorId !== null && (!Number.isSafeInteger(editorId) || editorId <= 0)) {
       return NextResponse.json({ error: "El número de empleado editor no es válido." }, { status: 400 })
@@ -190,8 +180,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const sql = neon(process.env.DATABASE_URL!)
-    const existingOrders = await sql`SELECT id_cliente FROM pedidos WHERE id_pedido = ${orderId} LIMIT 1`
+    const existingOrders = await sql`SELECT id_cliente, id_empleado, vendedor_numero FROM pedidos WHERE id_pedido = ${orderId} LIMIT 1`
     if (existingOrders.length === 0) return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 })
+
+    const employeeId = existingOrders[0].id_empleado == null ? null : Number(existingOrders[0].id_empleado)
+    const vendedor = existingOrders[0].vendedor_numero ?? null
+    if (employeeId !== null && (!Number.isSafeInteger(employeeId) || employeeId < 0)) {
+      return NextResponse.json({ error: "El empleado asignado al pedido no es válido." }, { status: 400 })
+    }
 
     if (employeeId !== null && employeeId > 0) {
       const employee = await sql`SELECT id_empleado FROM empleados WHERE id_empleado = ${employeeId} LIMIT 1`
