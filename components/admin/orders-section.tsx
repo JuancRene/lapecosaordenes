@@ -341,13 +341,19 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
         return
       }
 
+      const verifiedEmployeeId = Number(verifiedEmployee.id)
+      if (!Number.isSafeInteger(verifiedEmployeeId) || verifiedEmployeeId <= 0) {
+        setEditPinError("No se pudo identificar al empleado asociado a ese PIN")
+        return
+      }
+
       setShowPinDialog(false)
       setEditPin("")
       setEditPinError("")
 
       if (orderToEdit) {
         const encodedEmployeeName = encodeURIComponent(verifiedEmployee.nombre)
-        window.location.href = `/edit-order/${orderToEdit.id_pedido}?employeeId=${verifiedEmployee.id}&employeeName=${encodedEmployeeName}`
+        window.location.href = `/edit-order/${orderToEdit.id_pedido}?employeeId=${verifiedEmployeeId}&employeeName=${encodedEmployeeName}`
       }
 
       toast({

@@ -796,12 +796,12 @@ export function EditOrderClient({
     console.log("[v0] Items count:", items.length)
     console.log("[v0] State employeeId:", employeeId, "State employeeName:", employeeName)
 
-    if (!orderData || isNaN(currentEmployeeId)) {
+    if (!orderData || !Number.isSafeInteger(currentEmployeeId) || currentEmployeeId <= 0) {
       console.error("[v0] Save failed: Missing orderData or valid employeeId")
       console.error("[v0] orderData exists:", !!orderData)
       console.error("[v0] currentEmployeeId:", currentEmployeeId)
       console.error("[v0] sessionStorage employeeId:", sessionStorage.getItem("employeeId"))
-      alert("Datos incompletos. No se pudo identificar al empleado.")
+      alert("No se pudo identificar al empleado desde el PIN. Volvé a abrir el pedido e ingresá el PIN nuevamente.")
       return
     }
 
