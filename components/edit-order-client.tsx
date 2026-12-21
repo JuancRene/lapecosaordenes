@@ -971,18 +971,16 @@ export function EditOrderClient({
 
   return (
     <div className="flex flex-col h-screen bg-background">
-      <div className="border-b bg-card p-4 flex-shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="outline" size="icon" onClick={() => router.back()}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div>
-              <h1 className="text-2xl font-bold">Editar Pedido #{orderId}</h1>
-              <p className="text-sm text-muted-foreground">
-                Editor: {employeeName || sessionStorage.getItem("employeeName") || "No identificado"}
-              </p>
-            </div>
+      <div className="border-b bg-card px-4 py-3 flex-shrink-0">
+        <div className="mx-auto flex w-full max-w-5xl items-center gap-3">
+          <Button variant="outline" size="icon" onClick={() => router.back()} aria-label="Volver">
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div>
+            <h1 className="text-xl font-bold">Editar Pedido #{orderId}</h1>
+            <p className="text-sm text-muted-foreground">
+              Editor: {employeeName || sessionStorage.getItem("employeeName") || "No identificado"}
+            </p>
           </div>
         </div>
       </div>
@@ -997,36 +995,14 @@ export function EditOrderClient({
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="cliente" className="flex-1 overflow-y-auto p-6 mt-0">
-          <Card className="max-w-5xl mx-auto">
-            <CardHeader>
-              <CardTitle>Información del Cliente y Pedido</CardTitle>
+        <TabsContent value="cliente" className="flex-1 overflow-y-auto p-4 mt-0">
+          <Card className="mx-auto w-full max-w-4xl">
+            <CardHeader className="pb-3">
+              <CardTitle>Datos del Cliente</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label className="text-sm font-medium">Tipo de Entrega *</Label>
-                <div className="flex gap-2 mt-2">
-                  <Button
-                    type="button"
-                    variant={orderData?.tipo_pedido === "retiro" ? "default" : "outline"}
-                    onClick={() => handleTipoPedidoChange("retiro")}
-                    className="flex-1 h-12 text-base font-semibold"
-                  >
-                    🏪 Retiro
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={orderData?.tipo_pedido === "envio" ? "default" : "outline"}
-                    onClick={() => handleTipoPedidoChange("envio")}
-                    className="flex-1 h-12 text-base font-semibold"
-                  >
-                    🚚 Envío
-                  </Button>
-                </div>
-              </div>
-
+            <CardContent className="flex flex-col gap-4">
               {/* Cambiando orden de campos en edición: Apellido primero, luego Nombre */}
-              <div className="grid gap-4 md:grid-cols-3">
+              <div className="grid gap-3 md:grid-cols-3">
                 <div>
                   <Label htmlFor="apellido" className="text-sm font-medium">
                     Apellido*
@@ -1065,7 +1041,7 @@ export function EditOrderClient({
                 </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-3">
+              <div className="grid gap-3 md:grid-cols-2">
                 <div>
                   <Label htmlFor="numero-vendedor" className="text-sm font-medium">Número de vendedor *</Label>
                   <Input
@@ -1101,17 +1077,53 @@ export function EditOrderClient({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 p-3 bg-muted/30 rounded-lg">
-                <input
-                  type="checkbox"
-                  id="tomado-por-telefono"
-                  checked={orderData?.tomado_por_telefono || false}
-                  onChange={(e) => updateOrderField("tomado_por_telefono", e.target.checked)}
-                  className="w-5 h-5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
-                />
-                <Label htmlFor="tomado-por-telefono" className="text-sm font-medium cursor-pointer">
-                  📞 Tomado por teléfono
-                </Label>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <Label className="text-sm font-medium">¿Pedido tomado por teléfono? *</Label>
+                  <div className="mt-2 flex gap-2" role="group" aria-label="¿Pedido tomado por teléfono?">
+                    <Button
+                      type="button"
+                      variant={orderData?.tomado_por_telefono ? "default" : "outline"}
+                      aria-pressed={orderData?.tomado_por_telefono === true}
+                      onClick={() => updateOrderField("tomado_por_telefono", true)}
+                      className="h-9 w-24 text-sm"
+                    >
+                      Sí
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={!orderData?.tomado_por_telefono ? "default" : "outline"}
+                      aria-pressed={orderData?.tomado_por_telefono === false}
+                      onClick={() => updateOrderField("tomado_por_telefono", false)}
+                      className="h-9 w-24 text-sm"
+                    >
+                      No
+                    </Button>
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium">Tipo de Entrega *</Label>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      variant={orderData?.tipo_pedido === "retiro" ? "default" : "outline"}
+                      aria-pressed={orderData?.tipo_pedido === "retiro"}
+                      onClick={() => handleTipoPedidoChange("retiro")}
+                      className="h-9 text-sm"
+                    >
+                      Retiro
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={orderData?.tipo_pedido === "envio" ? "default" : "outline"}
+                      aria-pressed={orderData?.tipo_pedido === "envio"}
+                      onClick={() => handleTipoPedidoChange("envio")}
+                      className="h-9 text-sm"
+                    >
+                      Envío
+                    </Button>
+                  </div>
+                </div>
               </div>
               {/* </CHANGE> */}
 
