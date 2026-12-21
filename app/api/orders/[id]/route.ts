@@ -114,6 +114,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       nombre_empleado_editor,
       costo_envio,
       tomado_por_telefono,
+      id_cliente,
     } = body
 
     const nombre = typeof nombre_cliente === "string" ? nombre_cliente.trim() : ""
@@ -185,6 +186,15 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: "El total del pedido no es válido." }, { status: 400 })
     }
 
+    let requestedCustomerId: number | null = null
+    if (id_cliente !== undefined && id_cliente !== null && id_cliente !== "") {
+      const parsedCustomerId = typeof id_cliente === "number" ? id_cliente : Number(String(id_cliente).trim())
+      if (!Number.isSafeInteger(parsedCustomerId) || parsedCustomerId <= 0) {
+        return NextResponse.json({ error: "El cliente seleccionado no es válido." }, { status: 400 })
+      }
+      requestedCustomerId = parsedCustomerId
+    }
+
     const sql = neon(process.env.DATABASE_URL!)
     const existingOrders = await sql`SELECT id_cliente, id_empleado, vendedor_numero FROM pedidos WHERE id_pedido = ${orderId} LIMIT 1`
     if (existingOrders.length === 0) return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 })
@@ -205,11 +215,31 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const placeholderPhone = telefono === "0"
-    let customerId = placeholderPhone ? null : (existingOrders[0].id_cliente as number | null)
-    // A placeholder phone is not a customer identifier. Detach this order from any legacy shared placeholder
-    // customer instead of changing the customer record and thereby changing unrelated orders.
+    const storedCustomerId = Number(existingOrders[0].id_cliente)
+    const currentCustomerId =
+      existingOrders[0].id_cliente == null || !Number.isSafeInteger(storedCustomerId) || storedCustomerId <= 0
+        ? null
+        : storedCustomerId
+    let customerId: number | null = currentCustomerId
+    // Un id_cliente distinto mueve el pedido a ese cliente. El UPDATE de clientes, si hace falta,
+    // usa solo ese id: no se reescribe la ficha anterior ni se inserta un duplicado.
+    // Editar al cliente ya vinculado, sin elegir otro, mantiene el comportamiento anterior.
     let reassignedCustomerId: number | null = null
-    if (placeholderPhone) {
+    let switchedToExistingCustomer = false
+    let preserveCustomerRecords = false
+    if (requestedCustomerId !== null && requestedCustomerId !== currentCustomerId) {
+      const selectedCustomer = await sql`SELECT id FROM clientes WHERE id = ${requestedCustomerId} LIMIT 1`
+      if (selectedCustomer.length === 0) {
+        return NextResponse.json({ error: "El cliente seleccionado no existe." }, { status: 400 })
+      }
+      customerId = Number(selectedCustomer[0].id)
+      switchedToExistingCustomer = true
+      const phoneOwner = await sql`SELECT id FROM clientes WHERE telefono = ${telefono} AND id <> ${customerId} LIMIT 1`
+      // El teléfono es de un tercero: no se reescribe ninguna ficha. El pedido queda en el cliente elegido.
+      if (phoneOwner.length > 0) preserveCustomerRecords = true
+    } else if (placeholderPhone) {
+      // A placeholder phone is not a customer identifier. Detach this order from any legacy shared placeholder
+      // customer instead of changing the customer record and thereby changing unrelated orders.
       customerId = null
     } else if (customerId) {
       const duplicatePhone = await sql`SELECT id FROM clientes WHERE telefono = ${telefono} AND id <> ${customerId} LIMIT 1`
@@ -235,8 +265,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const fullAddress = [calleValue, numeroCalleValue, pisoValue, departamentoValue].filter(Boolean).join(" ")
     const completedAt = estado.toLowerCase() === "completado" ? new Date().toISOString() : null
     const transactionQueries = [
-      // Al pasar el pedido a otro cliente existente no se pisan los datos de ese cliente.
-      ...(placeholderPhone || reassignedCustomerId !== null
+      // El cliente anterior no entra en este UPDATE: customerId ya es el elegido o el que ya estaba vinculado.
+      ...(placeholderPhone || reassignedCustomerId !== null || preserveCustomerRecords
         ? []
         : [
             sql`
@@ -281,6 +311,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       success: true,
       message: `Pedido ${orderId} actualizado exitosamente`,
       cliente_reasignado: reassignedCustomerId !== null,
+      cliente_cambiado: switchedToExistingCustomer,
       order: result?.order,
       details: result?.details,
     })

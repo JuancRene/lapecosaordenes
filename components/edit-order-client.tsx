@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ProductDialog } from "@/components/ui/product-dialog"
+import { CustomerSearch, type CustomerSearchResult } from "@/components/customer-search"
 import { ArrowLeft, Trash2, Search, ShoppingCart, Edit2, ChevronUp, ChevronDown } from "lucide-react"
 import type { Produto } from "@/lib/database"
 import { formatPrice } from "@/lib/utils"
@@ -77,6 +78,39 @@ const formatLocalDate = (date: Date): string => {
   return `${year}-${month}-${day}T${hours}:${minutes}`
 }
 
+function addressFromCustomer(customer: CustomerSearchResult) {
+  const calle = customer.calle?.trim() || ""
+  const numero = customer.numero_calle?.trim() || ""
+  const piso = customer.piso?.trim() || ""
+  const departamento = customer.departamento?.trim() || ""
+  if (calle) return { calle, numero_calle: numero, piso, departamento }
+
+  const direccion = customer.direccion?.trim() || ""
+  const match = direccion.match(/^(.*\D)\s+(\d+)\s*$/)
+  if (match) {
+    return { calle: match[1].trim(), numero_calle: numero || match[2], piso, departamento }
+  }
+  return { calle: direccion, numero_calle: numero, piso, departamento }
+}
+
+function SelectedCustomerNotice({ orderData }: { orderData: OrderData }) {
+  const displayName = [orderData.apellido_cliente, orderData.nome_cliente].filter(Boolean).join(", ")
+  const address = [orderData.calle, orderData.numero_calle, orderData.piso_cliente, orderData.departamento_cliente]
+    .filter(Boolean)
+    .join(" ")
+
+  return (
+    <div className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm" role="status">
+      <p className="font-semibold">Cliente seleccionado: {displayName || "Sin nombre"}</p>
+      <p className="text-muted-foreground">{orderData.telefone_cliente}</p>
+      {address ? <p className="text-muted-foreground">{address}</p> : null}
+      <p className="mt-1">
+        Al guardar, el pedido queda asociado a este cliente. Los datos del cliente anterior no se modifican.
+      </p>
+    </div>
+  )
+}
+
 export function EditOrderClient({
   orderId,
   employeeId: initialEmployeeId,
@@ -99,6 +133,7 @@ export function EditOrderClient({
   const [showProductDialog, setShowProductDialog] = useState(false)
   const [editingItemIndex, setEditingItemIndex] = useState<number | null>(null)
   const [activeTab, setActiveTab] = useState("cliente")
+  const [initialCustomerId, setInitialCustomerId] = useState<number | null>(null)
 
   console.log(
     "[v0] EditOrderClient props received: initialEmployeeId=",
@@ -261,9 +296,18 @@ export function EditOrderClient({
           console.log("[v0] Final calleValue:", calleValue)
           console.log("[v0] Final numeroCalleValue:", numeroCalleValue)
 
+          const loadedCustomerId = Number(order.id_cliente)
+          const normalizedCustomerId =
+            order.id_cliente == null ||
+            order.id_cliente === "" ||
+            !Number.isSafeInteger(loadedCustomerId) ||
+            loadedCustomerId <= 0
+              ? undefined
+              : loadedCustomerId
+
           const orderData = {
             id_pedido: order.id_pedido,
-            id_cliente: order.id_cliente,
+            id_cliente: normalizedCustomerId,
             nome_cliente: order.nombre_cliente || "",
             apellido_cliente: order.apellido_cliente || "", // Added
             telefone_cliente: order.telefono_cliente || "",
@@ -286,6 +330,7 @@ export function EditOrderClient({
           }
 
           console.log("[v0] Loaded order data:", orderData)
+          setInitialCustomerId(normalizedCustomerId ?? null)
           setOrderData(orderData)
 
           // Load products
@@ -387,6 +432,25 @@ export function EditOrderClient({
   const updateOrderField = (field: keyof OrderData, value: any) => {
     if (!orderData) return
     setOrderData({ ...orderData, [field]: value })
+  }
+
+  const handleSelectCustomer = (customer: CustomerSearchResult) => {
+    const address = addressFromCustomer(customer)
+    setOrderData((current) =>
+      current
+        ? {
+            ...current,
+            id_cliente: customer.id,
+            nome_cliente: customer.nombre || "",
+            apellido_cliente: customer.apellido || "",
+            telefone_cliente: customer.telefono || "",
+            calle: address.calle,
+            numero_calle: address.numero_calle,
+            piso_cliente: address.piso,
+            departamento_cliente: address.departamento,
+          }
+        : current,
+    )
   }
 
   const adjustPickupDate = (part: "day" | "month" | "year", amount: number) => {
@@ -873,6 +937,7 @@ export function EditOrderClient({
       })
 
       const updateData = {
+        id_cliente: orderData.id_cliente ?? null,
         nombre_cliente: orderData.nome_cliente,
         apellido_cliente: orderData.apellido_cliente || null, // Added
         telefono_cliente: orderData.telefone_cliente,
@@ -924,9 +989,11 @@ export function EditOrderClient({
       sessionStorage.removeItem("employeeName")
 
       alert(
-        result?.cliente_reasignado
-          ? "Pedido actualizado exitosamente. Ese teléfono ya estaba cargado en otro cliente, así que el pedido quedó asociado a ese cliente (sus datos no se modificaron)."
-          : "Pedido actualizado exitosamente",
+        result?.cliente_cambiado
+          ? "Pedido actualizado. Quedó asociado al cliente elegido. Los datos del cliente anterior no se modificaron."
+          : result?.cliente_reasignado
+            ? "Pedido actualizado exitosamente. Ese teléfono ya estaba cargado en otro cliente, así que el pedido quedó asociado a ese cliente (sus datos no se modificaron)."
+            : "Pedido actualizado exitosamente",
       )
       router.back()
     } catch (error) {
@@ -1036,6 +1103,10 @@ export function EditOrderClient({
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-5 px-5 pb-6">
+              <CustomerSearch onSelect={handleSelectCustomer} />
+              {orderData.id_cliente != null && orderData.id_cliente !== initialCustomerId && (
+                <SelectedCustomerNotice orderData={orderData} />
+              )}
               {/* Cambiando orden de campos en edición: Apellido primero, luego Nombre */}
               <div className="grid gap-3 md:grid-cols-3">
                 <div>

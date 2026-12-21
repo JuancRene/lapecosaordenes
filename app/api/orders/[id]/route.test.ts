@@ -216,10 +216,139 @@ describe("PUT /api/orders/[id] — edición de pedidos", () => {
 
     expect(response.status).toBe(200)
     expect(payload.cliente_reasignado).toBe(false)
+    expect(payload.cliente_cambiado).toBe(false)
 
     const updateCliente = calls.find((c) => c.query.includes("UPDATE clientes"))
     expect(updateCliente).toBeDefined()
     expect(updateCliente?.values).toContain(4)
     expect(calls.find((c) => c.query.includes("UPDATE pedidos"))?.values[0]).toBe(4)
+  })
+
+  function mockCustomerSwitch(options: { selectedExists?: boolean; phoneOwnerId?: number | null } = {}) {
+    const calls: Array<{ query: string; values: unknown[] }> = []
+    neonMock.mockImplementation(() => {
+      const sql = Object.assign(
+        vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
+          const query = strings.join(" ")
+          calls.push({ query, values })
+          if (query.includes("FROM pedidos")) return Promise.resolve([{ id_cliente: 4, id_empleado: null, vendedor_numero: null }])
+          if (query.includes("WHERE telefono")) {
+            return Promise.resolve(options.phoneOwnerId == null ? [] : [{ id: options.phoneOwnerId }])
+          }
+          if (query.includes("SELECT id FROM clientes WHERE id")) {
+            return Promise.resolve(options.selectedExists === false ? [] : [{ id: values[0] }])
+          }
+          return Promise.resolve([])
+        }),
+        { transaction: transactionMock },
+      )
+      return sql
+    })
+    return calls
+  }
+
+  it("rechaza un id_cliente inválido antes de consultar la base", async () => {
+    const response = await PUT(makeRequest({ ...validOrder, id_cliente: "abc" }), { params: Promise.resolve({ id: "21" }) })
+    const payload = await response.json()
+
+    expect(response.status).toBe(400)
+    expect(payload.error).toContain("cliente seleccionado")
+    expect(neonMock).not.toHaveBeenCalled()
+    expect(transactionMock).not.toHaveBeenCalled()
+  })
+
+  it("rechaza un cliente elegido que no existe y no abre la transacción", async () => {
+    mockCustomerSwitch({ selectedExists: false })
+
+    const response = await PUT(makeRequest({ ...validOrder, id_cliente: 99 }), { params: Promise.resolve({ id: "21" }) })
+    const payload = await response.json()
+
+    expect(response.status).toBe(400)
+    expect(payload.error).toContain("no existe")
+    expect(transactionMock).not.toHaveBeenCalled()
+  })
+
+  it("al elegir otro cliente re-vincula el pedido y no toca la ficha anterior ni duplica", async () => {
+    const calls = mockCustomerSwitch()
+
+    const response = await PUT(
+      makeRequest({
+        ...validOrder,
+        id_cliente: 9,
+        nombre_cliente: "Luis",
+        apellido_cliente: "Gómez",
+        telefono_cliente: "4440000",
+      }),
+      { params: Promise.resolve({ id: "21" }) },
+    )
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.cliente_cambiado).toBe(true)
+    expect(payload.cliente_reasignado).toBe(false)
+
+    const updateCliente = calls.find((call) => call.query.includes("UPDATE clientes"))
+    expect(updateCliente?.values.at(-1)).toBe(9)
+    expect(updateCliente?.values).not.toContain(4)
+    expect(calls.find((call) => call.query.includes("UPDATE pedidos"))?.values[0]).toBe(9)
+    expect(calls.some((call) => call.query.includes("INSERT INTO clientes"))).toBe(false)
+  })
+
+  it("si el teléfono del cliente elegido es de un tercero, no reescribe ninguna ficha", async () => {
+    const calls = mockCustomerSwitch({ phoneOwnerId: 12 })
+
+    const response = await PUT(makeRequest({ ...validOrder, id_cliente: 9 }), { params: Promise.resolve({ id: "21" }) })
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.cliente_cambiado).toBe(true)
+    expect(payload.cliente_reasignado).toBe(false)
+    expect(calls.some((call) => call.query.includes("UPDATE clientes"))).toBe(false)
+    expect(calls.some((call) => call.query.includes("INSERT INTO clientes"))).toBe(false)
+    expect(calls.find((call) => call.query.includes("UPDATE pedidos"))?.values[0]).toBe(9)
+  })
+
+  it("si se envía el mismo id_cliente, sigue actualizando a ese cliente", async () => {
+    const calls = mockCustomerSwitch()
+
+    const response = await PUT(makeRequest({ ...validOrder, id_cliente: 4 }), { params: Promise.resolve({ id: "21" }) })
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.cliente_cambiado).toBe(false)
+    expect(payload.cliente_reasignado).toBe(false)
+    expect(calls.find((call) => call.query.includes("UPDATE clientes"))?.values).toContain(4)
+    expect(calls.find((call) => call.query.includes("UPDATE pedidos"))?.values[0]).toBe(4)
+    expect(calls.some((call) => call.query.includes("SELECT id FROM clientes WHERE id"))).toBe(false)
+  })
+
+  it("mantiene el aislamiento del teléfono 0 aunque se envíe el id_cliente actual", async () => {
+    const calls = mockCustomerSwitch({ phoneOwnerId: 9 })
+
+    const response = await PUT(
+      makeRequest({ ...validOrder, id_cliente: 4, telefono_cliente: "0" }),
+      { params: Promise.resolve({ id: "21" }) },
+    )
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.cliente_cambiado).toBe(false)
+    expect(payload.cliente_reasignado).toBe(false)
+    expect(calls.some((call) => call.query.includes("WHERE telefono"))).toBe(false)
+    expect(calls.some((call) => call.query.includes("UPDATE clientes"))).toBe(false)
+    expect(calls.find((call) => call.query.includes("UPDATE pedidos"))?.values[0]).toBeNull()
+  })
+
+  it("si no cambia el cliente y el teléfono es de otro, reasigna sin pisar fichas", async () => {
+    const calls = mockCustomerSwitch({ phoneOwnerId: 9 })
+
+    const response = await PUT(makeRequest({ ...validOrder, id_cliente: 4 }), { params: Promise.resolve({ id: "21" }) })
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.cliente_cambiado).toBe(false)
+    expect(payload.cliente_reasignado).toBe(true)
+    expect(calls.some((call) => call.query.includes("UPDATE clientes"))).toBe(false)
+    expect(calls.find((call) => call.query.includes("UPDATE pedidos"))?.values[0]).toBe(9)
   })
 })
