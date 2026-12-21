@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { getDeliveryDay, getDeliveryShift, matchesProductionShift } from "./delivery-date"
-import { pickOrderId, pickOrderIdOrOverflow, serviceDateError, ticketRangeFor } from "./order-ids"
+import { isPlaceholderPhone, phoneLabel, pickOrderId, pickOrderIdOrOverflow, serviceDateError, ticketRangeFor } from "./order-ids"
 import { roundMoney, sumRounded } from "./order-money"
 import { isCompletedStatus, normalizeOrderStatus } from "./order-status"
 
@@ -37,6 +37,31 @@ describe("números de pedido", () => {
     expect(serviceDateError("2026-12-23T10:00", "retiro")).toBeNull()
     expect(serviceDateError("", "envio")).toMatch(/obligatoria/)
     expect(serviceDateError("2026-12-22T10:00", "retiro")).toMatch(/23, 24, 30 o 31/)
+  })
+})
+
+describe("teléfono vacío o de solo ceros", () => {
+  it("trata vacío y cualquier secuencia de ceros como sin teléfono", () => {
+    expect(isPlaceholderPhone("")).toBe(true)
+    expect(isPlaceholderPhone("   ")).toBe(true)
+    expect(isPlaceholderPhone("0")).toBe(true)
+    expect(isPlaceholderPhone("00")).toBe(true)
+    expect(isPlaceholderPhone("000")).toBe(true)
+    expect(isPlaceholderPhone("0000")).toBe(true)
+    expect(isPlaceholderPhone("0-0")).toBe(true)
+    expect(isPlaceholderPhone("0 0")).toBe(true)
+    expect(isPlaceholderPhone("---")).toBe(true)
+  })
+
+  it("no trata un teléfono real como placeholder", () => {
+    expect(isPlaceholderPhone("12")).toBe(false)
+    expect(isPlaceholderPhone("5551234")).toBe(false)
+    expect(isPlaceholderPhone("0001234")).toBe(false)
+    expect(isPlaceholderPhone("3415550199")).toBe(false)
+    expect(phoneLabel("")).toBe("Sin teléfono")
+    expect(phoneLabel(null)).toBe("Sin teléfono")
+    expect(phoneLabel("000")).toBe("Sin teléfono")
+    expect(phoneLabel("3415550199")).toBe("3415550199")
   })
 })
 

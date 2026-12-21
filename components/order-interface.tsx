@@ -20,6 +20,8 @@ import { ProductDialog } from "@/components/ui/product-dialog"
 import { OrderSuccessDialog } from "@/components/order-success-dialog" // Import OrderSuccessDialog
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog" // Import Dialog components
 import { BarcodeScannerInterface } from "@/components/barcode-scanner-interface" // Import BarcodeScannerInterface
+import { MissingPhoneDialog } from "@/components/missing-phone-dialog"
+import { isPlaceholderPhone } from "@/lib/order-ids"
 
 interface OrderInterfaceProps {
   employee: Empleado
@@ -163,7 +165,9 @@ export default function OrderInterface({
   // Define showConfirmation and isCreatingOrder here
   const [isCreatingOrder, setIsCreatingOrder] = useState(false)
   const [isSaving, setIsSaving] = useState(false) // Added for save indicator
+  const [showMissingPhoneDialog, setShowMissingPhoneDialog] = useState(false)
   const savingRef = useRef(false)
+  const allowMissingPhoneRef = useRef(false)
   const [isRefreshing, setIsRefreshing] = useState(false) // Added for manual refresh
 
   // Define customerData and resetCustomerData here
@@ -1081,11 +1085,10 @@ export default function OrderInterface({
       errors.apellido = "Apellido requerido"
     }
 
-    if (!customer?.telefono?.trim()) {
-      errors.telefono = "Teléfono requerido"
-    } else {
+    const telefonoIngresado = customer?.telefono ?? ""
+    if (telefonoIngresado.trim() && !isPlaceholderPhone(telefonoIngresado)) {
       const phoneRegex = /^[0-9+\-\s()]+$/
-      if (!phoneRegex.test(customer.telefono.trim())) {
+      if (!phoneRegex.test(telefonoIngresado.trim())) {
         errors.telefono = "Formato de teléfono inválido"
       }
     }
@@ -1136,22 +1139,24 @@ export default function OrderInterface({
 
     setValidationErrors({})
 
-    try {
-      fetch("/api/customers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          nombre: `${customer.nombre} ${customer.apellido}`.trim(),
-          telefono: customer.telefono,
-          direccion: customer.direccion,
-          numero_calle: customer.numero_calle || "", // Enviar numero_calle separado
-          piso: customer.piso,
-          departamento: customer.departamento,
-          calle: customer.calle,
-        }),
-      })
-    } catch (error) {
-      console.error("Error saving customer:", error)
+    if (!isPlaceholderPhone(customer.telefono || "")) {
+      try {
+        fetch("/api/customers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nombre: `${customer.nombre} ${customer.apellido}`.trim(),
+            telefono: customer.telefono,
+            direccion: customer.direccion,
+            numero_calle: customer.numero_calle || "", // Enviar numero_calle separado
+            piso: customer.piso,
+            departamento: customer.departamento,
+            calle: customer.calle,
+          }),
+        })
+      } catch (error) {
+        console.error("Error saving customer:", error)
+      }
     }
 
     setShowCustomerForm(false)
@@ -1293,17 +1298,7 @@ export default function OrderInterface({
       return
     }
 
-    // Validation for customer phone (el nombre es opcional)
-    if (!customer || !customer.telefono?.trim()) {
-      toast({
-        title: "Datos del cliente incompletos",
-        description: "Por favor, complete el teléfono del cliente.",
-        variant: "destructive",
-      })
-      setIsProcessingOrder(false)
-      setIsCreatingOrder(false)
-      return
-    }
+    const telefonoPedido = isPlaceholderPhone(customer?.telefono ?? "") ? "" : (customer?.telefono ?? "").trim()
 
     if (cart.length === 0) {
       toast({
@@ -1402,7 +1397,7 @@ export default function OrderInterface({
         const updateData = {
           nombre_cliente: customer.nombre,
           apellido_cliente: customer.apellido,
-          telefono_cliente: customer.telefono,
+          telefono_cliente: telefonoPedido,
           direccion_cliente: customer.direccion || "",
           numero_calle_cliente: customer.numero_calle || "", // Enviar numero_calle en modo PUT
           calle_cliente: customer.calle || "", // Add calle to updateData
@@ -1445,7 +1440,7 @@ cantidad: item.cantidad,
           customer: {
             nombre: customer.nombre,
             apellido: customer.apellido,
-            telefono: customer.telefono,
+            telefono: telefonoPedido,
             direccion: customer.numero_calle || "", // Usar numero_calle para el número
             calle: customer.calle || "",
             piso: customer.piso || "",
@@ -1888,7 +1883,20 @@ cantidad: item.cantidad,
     }
   }
 
+  const focusPhoneInput = () => {
+    setShowCustomerForm(true)
+    window.setTimeout(() => {
+      const field = document.getElementById("telefono")
+      if (field instanceof HTMLInputElement) {
+        field.focus()
+        field.select()
+      }
+    }, 120)
+  }
+
   const handleSaveOrder = async () => {
+    const allowMissingPhone = allowMissingPhoneRef.current
+    allowMissingPhoneRef.current = false
     if (savingRef.current) return
     savingRef.current = true
     setIsSaving(true)
@@ -1964,6 +1972,14 @@ cantidad: item.cantidad,
       cancelSave()
       return
     }
+
+    const sinTelefono = isPlaceholderPhone(customer?.telefono ?? "")
+    if (sinTelefono && !allowMissingPhone) {
+      cancelSave()
+      setShowMissingPhoneDialog(true)
+      return
+    }
+    const telefonoPedido = sinTelefono ? "" : (customer?.telefono ?? "").trim()
 
     console.log("[v0] Cart before mapping to orderItems:", cart)
     cart.forEach((item, index) => {
@@ -2056,7 +2072,7 @@ cantidad: item.cantidad,
       const updateData = {
         nombre_cliente: customer.nombre,
         apellido_cliente: customer.apellido,
-        telefono_cliente: customer.telefono,
+        telefono_cliente: telefonoPedido,
         direccion_cliente: customer.direccion || "",
         numero_calle_cliente: customer.numero_calle || "", // Enviar numero_calle en modo PUT
         calle_cliente: customer.calle || "", // Add calle to updateData
@@ -2099,7 +2115,7 @@ id_producto: item.produto.id_produto,
         customer: {
           nombre: customer.nombre,
           apellido: customer.apellido,
-          telefono: customer.telefono,
+          telefono: telefonoPedido,
           direccion: customer.numero_calle || "", // Usar numero_calle para el número
           calle: customer.calle || "",
           piso: customer.piso || "",
@@ -2194,6 +2210,18 @@ id_producto: item.produto.id_produto,
   // </CHANGE>
 
   // Render logic for different views
+  const missingPhoneDialog = (
+    <MissingPhoneDialog
+      open={showMissingPhoneDialog}
+      onOpenChange={setShowMissingPhoneDialog}
+      onBack={focusPhoneInput}
+      onConfirm={() => {
+        allowMissingPhoneRef.current = true
+        void handleSaveOrder()
+      }}
+    />
+  )
+
   const scannerDialog = (
     <Dialog open={isScannerModalOpen} onOpenChange={setIsScannerModalOpen}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -2398,7 +2426,7 @@ id_producto: item.produto.id_produto,
 
                           <div>
                             <Label htmlFor="telefono" className="text-sm font-medium">
-                              Teléfono *
+                              Teléfono
                             </Label>
                             <Input
                               id="telefono"
@@ -3488,6 +3516,7 @@ id_producto: item.produto.id_produto,
           </div>
         </div>
         {scannerDialog}
+        {missingPhoneDialog}
       </>
     )
   }
@@ -3609,7 +3638,7 @@ id_producto: item.produto.id_produto,
 
                       <div>
                         <Label htmlFor="telefono" className="text-sm font-medium">
-                          Teléfono *
+                          Teléfono
                         </Label>
                         <Input
                           id="telefono"
@@ -4732,6 +4761,7 @@ id_producto: item.produto.id_produto,
         onConfirm={handleProductDialogConfirm}
       />
 
+      {missingPhoneDialog}
       <OrderSuccessDialog
         open={showSuccessDialog && lastOrderId !== null}
         onOpenChange={setShowSuccessDialog}

@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator"
 import { ArrowLeft, Save, Package, AlertTriangle } from "lucide-react"
 import type { Pedido, DetallePedido } from "@/lib/database"
 import { useToast } from "@/hooks/use-toast"
+import { phoneLabel } from "@/lib/order-ids"
 
 export default function OrderEditPage() {
   const params = useParams()
@@ -223,7 +224,7 @@ export default function OrderEditPage() {
                   <span className="font-medium">Cliente:</span> {order.nombre_cliente}
                 </p>
                 <p>
-                  <span className="font-medium">Teléfono:</span> {order.telefono_cliente}
+                  <span className="font-medium">Teléfono:</span> {phoneLabel(order.telefono_cliente)}
                 </p>
                 {order.direccion_cliente && (
                   <p>

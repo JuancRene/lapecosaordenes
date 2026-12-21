@@ -16,6 +16,7 @@ import { User, Phone, MapPin, Package, Calendar, Truck, PhoneCall } from "lucide
 import type { Pedido, DetallePedido } from "@/lib/database"
 import { useToast } from "@/hooks/use-toast"
 import { formatArgentinaDateTime } from "@/lib/date-utils"
+import { phoneLabel } from "@/lib/order-ids"
 
 interface OrderDetailsDialogProps {
   open: boolean
@@ -173,7 +174,7 @@ export function OrderDetailsDialog({ open, onOpenChange, order, onStatusUpdate }
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="h-4 w-4 text-muted-foreground" />
-                <span>{order.telefono_cliente}</span>
+                <span>{phoneLabel(order.telefono_cliente)}</span>
               </div>
               {order.tipo_pedido === "envio" && (order.cliente_direccion || order.cliente_calle) && (
                 <div className="flex items-start gap-2">

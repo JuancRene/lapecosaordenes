@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { serviceDateError } from "@/lib/order-ids"
+import { isPlaceholderPhone, phoneLabel, serviceDateError } from "@/lib/order-ids"
+import { MissingPhoneDialog } from "@/components/missing-phone-dialog"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -105,7 +106,7 @@ function SelectedCustomerNotice({ orderData }: { orderData: OrderData }) {
   return (
     <div className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm" role="status">
       <p className="font-semibold">Cliente seleccionado: {displayName || "Sin nombre"}</p>
-      <p className="text-muted-foreground">{orderData.telefone_cliente}</p>
+      <p className="text-muted-foreground">{phoneLabel(orderData.telefone_cliente)}</p>
       {address ? <p className="text-muted-foreground">{address}</p> : null}
       <p className="mt-1">
         Al guardar, el pedido queda asociado a este cliente. Los datos del cliente anterior no se modifican.
@@ -137,6 +138,8 @@ export function EditOrderClient({
   const [showProductDialog, setShowProductDialog] = useState(false)
   const [editingItemIndex, setEditingItemIndex] = useState<number | null>(null)
   const [activeTab, setActiveTab] = useState("cliente")
+  const [showMissingPhoneDialog, setShowMissingPhoneDialog] = useState(false)
+  const allowMissingPhoneRef = useRef(false)
   const [initialCustomerId, setInitialCustomerId] = useState<number | null>(null)
 
   console.log(
@@ -233,8 +236,8 @@ export function EditOrderClient({
               console.log("[v0] Order nombre_cliente:", order.nombre_cliente)
               console.log("[v0] Order apellido_cliente:", order.apellido_cliente)
 
-              // Si el teléfono es "0" o vacío, buscar por nombre + apellido
-              if (!order.telefono_cliente || order.telefono_cliente === "0") {
+              // Sin teléfono (vacío o solo ceros): buscar por nombre + apellido, no por la ficha compartida.
+              if (isPlaceholderPhone(order.telefono_cliente || "")) {
                 const fullName = `${order.nombre_cliente || ""} ${order.apellido_cliente || ""}`.trim()
                 if (fullName) {
                   const customerRes = await fetch(`/api/customers/search?q=${encodeURIComponent(fullName)}&type=name`)
@@ -863,7 +866,20 @@ export function EditOrderClient({
     return itemsTotal + envio
   }
 
+  const focusPhoneInput = () => {
+    setActiveTab("cliente")
+    window.setTimeout(() => {
+      const field = document.getElementById("telefono")
+      if (field instanceof HTMLInputElement) {
+        field.focus()
+        field.select()
+      }
+    }, 120)
+  }
+
   const handleSave = async () => {
+    const allowMissingPhone = allowMissingPhoneRef.current
+    allowMissingPhoneRef.current = false
     if (savingRef.current) return
     savingRef.current = true
     setSaving(true)
@@ -905,13 +921,22 @@ export function EditOrderClient({
       return
     }
 
-    if (!orderData.apellido_cliente?.trim() || !orderData.telefone_cliente.trim()) {
-      console.log("[v0] Save failed: Missing customer surname or phone")
-      alert("Debe completar apellido y teléfono del cliente")
+    if (!orderData.apellido_cliente?.trim()) {
+      console.log("[v0] Save failed: Missing customer surname")
+      alert("Debe completar el apellido del cliente")
       savingRef.current = false
       setSaving(false)
       return
     }
+
+    const sinTelefono = isPlaceholderPhone(orderData.telefone_cliente || "")
+    if (sinTelefono && !allowMissingPhone) {
+      savingRef.current = false
+      setSaving(false)
+      setShowMissingPhoneDialog(true)
+      return
+    }
+    const telefonoPedido = sinTelefono ? "" : orderData.telefone_cliente.trim()
 
     const sellerNumber = String(orderData.vendedor_numero ?? "").trim()
     if (!/^\d+$/.test(sellerNumber) || !Number.isSafeInteger(Number(sellerNumber))) {
@@ -964,7 +989,7 @@ export function EditOrderClient({
         id_cliente: orderData.id_cliente ?? null,
         nombre_cliente: orderData.nome_cliente,
         apellido_cliente: orderData.apellido_cliente || null, // Added
-        telefono_cliente: orderData.telefone_cliente,
+        telefono_cliente: telefonoPedido,
         // Use separate calle and numero_calle for address
         direccion_cliente:
           orderData.tipo_pedido === "envio" ? `${orderData.calle} ${orderData.numero_calle}`.trim() : null,
@@ -1161,7 +1186,7 @@ export function EditOrderClient({
                 </div>
                 <div>
                   <Label htmlFor="telefono" className="text-sm font-medium">
-                    Teléfono*
+                    Teléfono
                   </Label>
                   <Input
                     id="telefono"
@@ -2334,6 +2359,15 @@ export function EditOrderClient({
               : "unidad"
         }
         onConfirm={handleProductDialogConfirm}
+      />
+      <MissingPhoneDialog
+        open={showMissingPhoneDialog}
+        onOpenChange={setShowMissingPhoneDialog}
+        onBack={focusPhoneInput}
+        onConfirm={() => {
+          allowMissingPhoneRef.current = true
+          void handleSave()
+        }}
       />
     </div>
   )

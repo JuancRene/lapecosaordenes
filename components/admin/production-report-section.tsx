@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowLeft, BarChart3, Calendar, Printer, Package, Users, RefreshCw, FileText } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { getDeliveryDay, getDeliveryShift } from "@/lib/delivery-date"
+import { phoneLabel } from "@/lib/order-ids"
 import {
   Dialog,
   DialogContent,
@@ -1089,7 +1090,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
           <span class="label">Hora de Entrega:</span> ${deliveryTime}
         </div>
         <div class="info-row">
-          <span class="label">Teléfono:</span> ${order.telefono_cliente || "-"}
+          <span class="label">Teléfono:</span> ${phoneLabel(order.telefono_cliente)}
         </div>
         <div class="info-row">
           <span class="label">Dirección:</span> ${direccion || "-"}
@@ -2712,12 +2713,8 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
                                 </div>
                                 <div className="text-sm text-muted-foreground">
                                   <span className="font-medium">Hora:</span> {formatTime(order.fecha_retiro || order.fecha_envio || "")}
-                                  {order.telefono_cliente && (
-                                    <>
-                                      {" | "}
-                                      <span className="font-medium">Tel:</span> {order.telefono_cliente}
-                                    </>
-                                  )}
+                                  {" | "}
+                                  <span className="font-medium">Tel:</span> {phoneLabel(order.telefono_cliente)}
                                 </div>
                                 <div className="text-sm">
                                   <span className="font-medium">Productos:</span>{" "}

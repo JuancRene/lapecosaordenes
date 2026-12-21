@@ -161,12 +161,11 @@ export async function POST(request: Request) {
       direccion_completa: direccionCompleta,
     })
 
-    // "0" no identifica a un cliente: el pedido guarda el nombre y no se fusiona con otras fichas.
-    const telefono = String(customer.telefono ?? "").trim()
-    if (!telefono) {
-      return NextResponse.json({ error: "El teléfono del cliente es obligatorio." }, { status: 400 })
-    }
-    const linkCustomer = !isPlaceholderPhone(telefono)
+    // Vacío o solo ceros no identifica a un cliente: el pedido queda suelto, sin ficha.
+    const rawTelefono = customer?.telefono == null ? "" : String(customer.telefono).trim()
+    const sinTelefono = isPlaceholderPhone(rawTelefono)
+    const telefono = sinTelefono ? "" : rawTelefono
+    const linkCustomer = !sinTelefono
     if (linkCustomer && phoneDigits(telefono).length < MIN_NEW_PHONE_DIGITS) {
       const existingPhone = await sql`SELECT id FROM clientes WHERE telefono = ${telefono} LIMIT 1`
       if (existingPhone.length === 0) {

@@ -142,12 +142,25 @@ describe("PUT /api/orders/[id] — edición de pedidos", () => {
     expect(response.status).toBe(200)
   })
 
-  it("sigue exigiendo el teléfono", async () => {
-    const response = await PUT(makeRequest({ ...validOrder, telefono_cliente: "  " }), { params: Promise.resolve({ id: "21" }) })
+  it.each(["", "   ", "0", "000", "00", "0-0", "0000"])(
+    "desvincula el pedido y no toca la ficha cuando el teléfono es %j",
+    async (telefono_cliente) => {
+      const calls = mockWithPhoneOwner(9)
 
-    expect(response.status).toBe(400)
-    expect(transactionMock).not.toHaveBeenCalled()
-  })
+      const response = await PUT(makeRequest({ ...validOrder, telefono_cliente }), { params: Promise.resolve({ id: "21" }) })
+      const payload = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(payload.cliente_reasignado).toBe(false)
+      expect(calls.some((call) => call.query.includes("SELECT id FROM clientes WHERE telefono"))).toBe(false)
+      expect(calls.some((call) => call.query.includes("UPDATE clientes"))).toBe(false)
+      expect(calls.some((call) => call.query.includes("INSERT INTO clientes"))).toBe(false)
+      const updatePedido = calls.find((call) => call.query.includes("UPDATE pedidos"))
+      expect(updatePedido?.values[0]).toBeNull()
+      expect(updatePedido?.values[3]).toBe("")
+      expect(updatePedido?.values).not.toContain(telefono_cliente.trim() || "___")
+    },
+  )
 
   it("rechaza un nombre demasiado largo", async () => {
     const response = await PUT(makeRequest({ ...validOrder, nombre_cliente: "a".repeat(101) }), { params: Promise.resolve({ id: "21" }) })
@@ -431,5 +444,124 @@ describe("PUT /api/orders/[id] — edición de pedidos", () => {
     expect(response.status).toBe(409)
     expect(payload.error).toContain("Recargá")
     expect(transactionMock).not.toHaveBeenCalled()
+  })
+
+  it("rechaza un teléfono nuevo de menos de 6 dígitos que no existe", async () => {
+    mockWithPhoneOwner(null)
+
+    const response = await PUT(makeRequest({ ...validOrder, telefono_cliente: "12" }), { params: Promise.resolve({ id: "21" }) })
+    const payload = await response.json()
+
+    expect(response.status).toBe(400)
+    expect(payload.error).toContain("6 dígitos")
+    expect(transactionMock).not.toHaveBeenCalled()
+  })
+
+  function mockCustomerPhone(options: {
+    currentCustomerId?: number
+    currentPhone?: string | null
+    phoneOwnerId?: number | null
+    shared?: boolean
+    newCustomerId?: number
+  }) {
+    const calls: Array<{ query: string; values: unknown[] }> = []
+    neonMock.mockImplementation(() => {
+      const sql = Object.assign(
+        vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
+          const query = strings.join(" ")
+          calls.push({ query, values })
+          if (query.includes("pedidos otros")) {
+            return Promise.resolve(options.shared ? [{ shared: 1 }] : [])
+          }
+          if (query.includes("FROM pedidos")) {
+            return Promise.resolve([
+              {
+                id_cliente: options.currentCustomerId ?? 239,
+                id_empleado: null,
+                vendedor_numero: null,
+                estado: "pendiente",
+              },
+            ])
+          }
+          if (query.includes("SELECT telefono FROM clientes")) {
+            return Promise.resolve(options.currentPhone === undefined ? [] : [{ telefono: options.currentPhone }])
+          }
+          if (query.includes("SELECT id FROM clientes WHERE telefono")) {
+            return Promise.resolve(options.phoneOwnerId == null ? [] : [{ id: options.phoneOwnerId }])
+          }
+          if (query.includes("INSERT INTO clientes")) {
+            return Promise.resolve([{ id: options.newCustomerId ?? 880 }])
+          }
+          return Promise.resolve([])
+        }),
+        { transaction: transactionMock },
+      )
+      return sql
+    })
+    return calls
+  }
+
+  it("desde una ficha compartida, un teléfono real nuevo crea otra ficha y no toca la anterior", async () => {
+    const calls = mockCustomerPhone({
+      currentCustomerId: 239,
+      currentPhone: "0",
+      phoneOwnerId: null,
+      shared: true,
+      newCustomerId: 880,
+    })
+
+    const response = await PUT(
+      makeRequest({
+        ...validOrder,
+        id_cliente: 239,
+        nombre_cliente: "Rosa",
+        apellido_cliente: "López",
+        telefono_cliente: "3415550199",
+        calle: "San Martín",
+        numero_calle: "120",
+      }),
+      { params: Promise.resolve({ id: "21" }) },
+    )
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.success).toBe(true)
+    expect(payload.cliente_reasignado).toBe(false)
+    expect(calls.some((call) => call.query.includes("UPDATE clientes"))).toBe(false)
+    const insertCliente = calls.find((call) => call.query.includes("INSERT INTO clientes"))
+    expect(insertCliente?.values).toEqual(expect.arrayContaining(["Rosa", "López", "3415550199", "San Martín", "120"]))
+    expect(insertCliente?.values).not.toContain(239)
+    const updatePedido = calls.find((call) => call.query.includes("UPDATE pedidos"))
+    expect(updatePedido?.values[0]).toBe(880)
+    expect(updatePedido?.values).toContain("3415550199")
+    expect(updatePedido?.values).not.toContain(239)
+    expect(calls.some((call) => call.query.includes("pedidos otros"))).toBe(true)
+    expect(transactionMock).toHaveBeenCalledOnce()
+    expect(transactionMock.mock.calls[0][0]).toHaveLength(1)
+  })
+
+  it("si la ficha no es compartida, un teléfono real nuevo actualiza esa única ficha", async () => {
+    const calls = mockCustomerPhone({
+      currentCustomerId: 4,
+      currentPhone: "1111111",
+      phoneOwnerId: null,
+      shared: false,
+    })
+
+    const response = await PUT(
+      makeRequest({ ...validOrder, id_cliente: 4, telefono_cliente: "3415550199" }),
+      { params: Promise.resolve({ id: "21" }) },
+    )
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.cliente_reasignado).toBe(false)
+    expect(calls.some((call) => call.query.includes("INSERT INTO clientes"))).toBe(false)
+    const updateCliente = calls.find((call) => call.query.includes("UPDATE clientes"))
+    expect(updateCliente?.values).toContain(4)
+    expect(updateCliente?.values).toContain("3415550199")
+    expect(updateCliente?.query).toContain("otros.id_pedido <>")
+    expect(calls.find((call) => call.query.includes("UPDATE pedidos"))?.values[0]).toBe(4)
+    expect(transactionMock.mock.calls[0][0]).toHaveLength(2)
   })
 })

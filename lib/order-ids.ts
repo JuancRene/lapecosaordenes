@@ -111,8 +111,16 @@ export function pickOrderIdOrOverflow(
   return null
 }
 
+/** Vacío, o solo ceros, espacios y guiones: no identifica a un cliente. */
 export function isPlaceholderPhone(phone: string): boolean {
-  return phone.trim() === "0"
+  const digits = String(phone ?? "").replace(/\D/g, "")
+  return digits.length === 0 || /^0+$/.test(digits)
+}
+
+/** Texto para mostrar un teléfono vacío, nulo o de solo ceros. */
+export function phoneLabel(phone: string | null | undefined): string {
+  if (typeof phone !== "string" || isPlaceholderPhone(phone)) return "Sin teléfono"
+  return phone.trim()
 }
 
 export function phoneDigits(phone: string): string {
