@@ -139,6 +139,21 @@ describe("POST /api/orders — asignación de ID de pedido", () => {
     expect(insertPedido?.values).toContain("")
   })
 
+  it("no comparte el registro de cliente cuando el teléfono es el placeholder 0", async () => {
+    const order = pickupOrder("2026-12-23T08:30")
+    const response = await POST(
+      makeRequest({ ...order, customer: { ...order.customer, telefono: "0", nombre: "Clotilde", apellido: "Fernández" } }),
+    )
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(calls().some((call) => call.query.includes("INSERT INTO clientes"))).toBe(false)
+    const insertPedido = calls().find((call) => call.query.includes("INSERT INTO pedidos"))
+    expect(insertPedido?.values[1]).toBeNull()
+    expect(insertPedido?.values).toContain("Clotilde")
+    expect(insertPedido?.values).toContain("Fernández")
+  })
+
   it("recorta los espacios del nombre", async () => {
     const order = pickupOrder("2026-12-23T08:30")
     await POST(makeRequest({ ...order, customer: { ...order.customer, nombre: "  Ana  " } }))

@@ -148,33 +148,36 @@ export async function POST(request: Request) {
       direccion_completa: direccionCompleta,
     })
 
-    // Actualizar o crear cliente con los campos correctamente mapeados y obtener su id
-    const clienteResult = await sql`
-      INSERT INTO clientes (nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento)
-      VALUES (
-        ${nombreCliente}, 
-        ${customer.apellido || null},
-        ${customer.telefono}, 
-        ${direccionCompleta},
-        ${calleValue},
-        ${numeroValue},
-        ${pisoValue || null},
-        ${deptoValue || null}
-      )
-      ON CONFLICT (telefono)
-      DO UPDATE SET 
-        nombre = COALESCE(NULLIF(EXCLUDED.nombre, ''), clientes.nombre),
-        apellido = EXCLUDED.apellido,
-        direccion = EXCLUDED.direccion,
-        calle = EXCLUDED.calle,
-        numero_calle = EXCLUDED.numero_calle,
-        piso = EXCLUDED.piso,
-        departamento = EXCLUDED.departamento,
-        fecha_actualizacion = CURRENT_TIMESTAMP
-      RETURNING id
-    `
-
-    const clienteId = clienteResult[0].id
+    // "0" is used as a placeholder, so it must not merge unrelated customers into one record.
+    // The order itself keeps the customer name and phone; a real phone can still link to a customer.
+    let clienteId: number | null = null
+    if (String(customer.telefono || "").trim() !== "0") {
+      const clienteResult = await sql`
+        INSERT INTO clientes (nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento)
+        VALUES (
+          ${nombreCliente},
+          ${customer.apellido || null},
+          ${customer.telefono},
+          ${direccionCompleta},
+          ${calleValue},
+          ${numeroValue},
+          ${pisoValue || null},
+          ${deptoValue || null}
+        )
+        ON CONFLICT (telefono)
+        DO UPDATE SET
+          nombre = COALESCE(NULLIF(EXCLUDED.nombre, ''), clientes.nombre),
+          apellido = EXCLUDED.apellido,
+          direccion = EXCLUDED.direccion,
+          calle = EXCLUDED.calle,
+          numero_calle = EXCLUDED.numero_calle,
+          piso = EXCLUDED.piso,
+          departamento = EXCLUDED.departamento,
+          fecha_actualizacion = CURRENT_TIMESTAMP
+        RETURNING id
+      `
+      clienteId = clienteResult[0].id
+    }
 
     const total = cart.reduce((sum: number, item: any) => {
       if (item.produto.tipo_precio === "peso") {

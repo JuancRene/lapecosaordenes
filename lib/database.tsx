@@ -386,9 +386,9 @@ export async function getPedidosWithDetails(): Promise<any[]> {
       SELECT 
         p.id_pedido,
         p.id_cliente,
-        COALESCE(c.nombre, p.nombre_cliente) as nombre_cliente,
-        COALESCE(c.apellido, p.apellido_cliente) as apellido_cliente,
-        COALESCE(c.telefono, p.telefono_cliente) as telefono_cliente,
+        p.nombre_cliente as nombre_cliente,
+        p.apellido_cliente as apellido_cliente,
+        p.telefono_cliente as telefono_cliente,
         p.tipo_pedido,
         p.estado,
         p.total,
@@ -796,9 +796,9 @@ export async function getPedidoWithDetails(idPedido: number): Promise<{ order: a
     const orderResult = await db`
       SELECT 
         p.*,
-        COALESCE(c.nombre, p.nombre_cliente) as nombre_cliente,
-        COALESCE(c.apellido, p.apellido_cliente) as apellido_cliente,
-        COALESCE(c.telefono, p.telefono_cliente) as telefono_cliente,
+        p.nombre_cliente as nombre_cliente,
+        p.apellido_cliente as apellido_cliente,
+        p.telefono_cliente as telefono_cliente,
         e1.nombre as empleado_nombre,
         e2.nombre as empleado_editor_nombre,
         c.direccion as cliente_direccion,
@@ -878,9 +878,9 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
     const result = await db`
       SELECT 
         p.id_pedido,
-        COALESCE(c.nombre, p.nombre_cliente) as nombre_cliente,
-        COALESCE(c.apellido, p.apellido_cliente) as apellido_cliente,
-        COALESCE(c.telefono, p.telefono_cliente) as telefono_cliente,
+        p.nombre_cliente as nombre_cliente,
+        p.apellido_cliente as apellido_cliente,
+        p.telefono_cliente as telefono_cliente,
         p.id_empleado,
         p.id_empleado_editor,
         p.tipo_pedido,
