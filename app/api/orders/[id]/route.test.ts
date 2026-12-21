@@ -397,6 +397,19 @@ describe("PUT /api/orders/[id] — edición de pedidos", () => {
     expect(updatePedido?.values).not.toContain("tarjeta")
   })
 
+  it("registra la edición en auditoria_pedidos dentro de la misma sentencia", async () => {
+    const calls = mockWithPhoneOwner(null)
+    const response = await PUT(makeRequest(validOrder), { params: Promise.resolve({ id: "21" }) })
+
+    expect(response.status).toBe(200)
+    const updatePedido = calls.find((call) => call.query.includes("UPDATE pedidos"))
+    expect(updatePedido?.query).toContain("INSERT INTO auditoria_pedidos")
+    expect(updatePedido?.query).toContain("'editado'")
+    expect(updatePedido?.query).toContain("eliminado_en IS NULL")
+    expect(transactionMock).toHaveBeenCalledOnce()
+    expect(transactionMock.mock.calls[0][0].length).toBe(2)
+  })
+
   it("pide recargar si otro ya guardó el pedido", async () => {
     neonMock.mockImplementation(() => {
       const sql = Object.assign(

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const { sqlMock, state } = vi.hoisted(() => ({
   sqlMock: vi.fn(),
-  state: { occupiedIds: [] as number[], idHeldByOtherOrder: false },
+  state: { occupiedIds: [] as number[], idHeldByOtherOrder: false, overflow: false },
 }))
 
 vi.mock("@neondatabase/serverless", () => ({ neon: () => sqlMock }))
@@ -66,12 +66,18 @@ function makeRequest(body: unknown) {
 
 describe("POST /api/orders — asignación de ID de pedido", () => {
   beforeEach(() => {
+    process.env.DATABASE_URL = "postgres://test.invalid/db"
     state.occupiedIds = []
     state.idHeldByOtherOrder = false
+    state.overflow = false
     sqlMock.mockImplementation((strings: TemplateStringsArray) => {
       const query = strings.join("?")
       if (query.includes("SELECT id FROM clientes WHERE telefono")) return Promise.resolve([])
-      if (query.includes("INSERT INTO pedidos")) return Promise.resolve([{ id_pedido: state.idHeldByOtherOrder ? null : 1 }])
+      if (query.includes("INSERT INTO pedidos")) {
+        if (state.overflow) return Promise.resolve([{ id_pedido: 801, overflow: true }])
+        if (state.idHeldByOtherOrder) return Promise.resolve([{ id_pedido: null }])
+        return Promise.resolve([{ id_pedido: 1, overflow: false }])
+      }
       return Promise.resolve([])
     })
     Object.assign(sqlMock, {
@@ -93,6 +99,9 @@ describe("POST /api/orders — asignación de ID de pedido", () => {
     expect(allocation?.values).toEqual(expect.arrayContaining([1, 50]))
     expect(allocation?.query).toContain("NOT EXISTS")
     expect(allocation?.query).not.toContain("DELETE FROM pedidos")
+    expect(allocation?.query).not.toContain("eliminado_en IS NULL")
+    expect(allocation?.values).toEqual(expect.arrayContaining([801]))
+    expect(allocation?.query).toContain("auditoria_pedidos")
     expect(calls().some((c) => c.query.includes("pg_advisory_xact_lock"))).toBe(true)
   })
 
@@ -106,6 +115,23 @@ describe("POST /api/orders — asignación de ID de pedido", () => {
     expect(payload.error).toContain("No hay números libres")
     expect(calls().some((c) => c.query.includes("DELETE FROM pedidos"))).toBe(false)
     expect(calls().some((c) => c.query.includes("NOT EXISTS"))).toBe(true)
+  })
+
+  it("si el rango principal está lleno asigna el primer extra desde 801", async () => {
+    state.overflow = true
+
+    const response = await POST(makeRequest(pickupOrder("2026-12-24T09:00")))
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.orderId).toBe(801)
+    expect(payload.overflow).toBe(true)
+    expect(payload.message).toContain("número extra #801")
+    const allocation = calls().find((c) => c.query.includes("generate_series"))
+    expect(allocation?.values).toEqual(expect.arrayContaining([101, 250, 801]))
+    expect(allocation?.query).not.toContain("DELETE FROM")
+    expect(allocation?.query).not.toContain("eliminado_en IS NULL")
+    expect(allocation?.query).toContain("'creado'")
   })
 
   it("al asignar el número mira todos los pedidos, de retiro o de envío", async () => {

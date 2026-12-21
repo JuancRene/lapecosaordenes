@@ -4,6 +4,7 @@ import { neon } from "@neondatabase/serverless"
 import { serviceDateError } from "@/lib/order-ids"
 import { roundMoney, sqlNumber } from "@/lib/order-money"
 import { normalizeOrderStatus } from "@/lib/order-status"
+import { describeOrderEdit, ensureOrderSafetySchema } from "@/lib/order-safety"
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -47,11 +48,14 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       return NextResponse.json({ error: "Se requiere PIN de administrador para eliminar pedidos" }, { status: 403 })
     }
 
-    await deletePedido(orderId)
+    const removed = await deletePedido(orderId)
+    if (!removed) {
+      return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 })
+    }
 
     return NextResponse.json({
       success: true,
-      message: `Pedido ${orderId} eliminado correctamente`,
+      message: `Pedido ${orderId} enviado a la papelera`,
     })
   } catch (error) {
     console.error(`Error deleting order:`, error)
@@ -200,9 +204,22 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       requestedCustomerId = parsedCustomerId
     }
 
+    await ensureOrderSafetySchema()
     const sql = neon(process.env.DATABASE_URL!)
-    const existingOrders = await sql`SELECT id_cliente, id_empleado, vendedor_numero, estado, xmin::text AS version FROM pedidos WHERE id_pedido = ${orderId} LIMIT 1`
+    const existingOrders = await sql`
+      SELECT id_cliente, id_empleado, vendedor_numero, estado, total, nombre_cliente, apellido_cliente,
+             telefono_cliente, tipo_pedido, eliminado_en, xmin::text AS version
+      FROM pedidos
+      WHERE id_pedido = ${orderId}
+      LIMIT 1
+    `
     if (existingOrders.length === 0) return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 })
+    if (existingOrders[0].eliminado_en) {
+      return NextResponse.json(
+        { error: "El pedido está en la papelera. Restauralo para volver a editarlo." },
+        { status: 409 },
+      )
+    }
 
     const employeeId = existingOrders[0].id_empleado == null ? null : Number(existingOrders[0].id_empleado)
     const vendedor = sellerNumberInput ?? existingOrders[0].vendedor_numero ?? null
@@ -290,6 +307,49 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const detailNotes = normalizedDetails.map((item) => item.observations)
     const detailUnits = normalizedDetails.map((item) => item.unit)
     const detailWeights = normalizedDetails.map((item) => sqlNumber(item.weight))
+    const previousDetails = await sql`
+      SELECT id_producto, cantidad, subtotal
+      FROM detalle_pedido
+      WHERE id_pedido = ${orderId}
+    `
+    const storedTotal = existingOrders[0].total == null ? null : Number(existingOrders[0].total)
+    const nextTotal = hasPendingTotal ? storedTotal : calculatedTotal
+    const editResumen = describeOrderEdit(
+      {
+        nombre_cliente: existingOrders[0].nombre_cliente,
+        apellido_cliente: existingOrders[0].apellido_cliente,
+        telefono_cliente: existingOrders[0].telefono_cliente,
+        total: storedTotal,
+        estado: storedEstado,
+        productos: previousDetails.length,
+      },
+      {
+        nombre_cliente: nombre,
+        apellido_cliente: apellido,
+        telefono_cliente: telefono,
+        total: nextTotal,
+        estado: estadoActual,
+        productos: normalizedDetails.length,
+      },
+    )
+    const beforeJson = JSON.stringify({
+      nombre_cliente: existingOrders[0].nombre_cliente ?? null,
+      apellido_cliente: existingOrders[0].apellido_cliente ?? null,
+      telefono_cliente: existingOrders[0].telefono_cliente ?? null,
+      estado: storedEstado || null,
+      total: storedTotal,
+      tipo_pedido: existingOrders[0].tipo_pedido ?? null,
+      productos: previousDetails.length,
+    })
+    const afterJson = JSON.stringify({
+      nombre_cliente: nombre,
+      apellido_cliente: apellido,
+      telefono_cliente: telefono,
+      estado: estadoActual,
+      total: nextTotal,
+      tipo_pedido,
+      productos: normalizedDetails.length,
+    })
 
     const transactionQueries = [
       // La ficha solo se toca si este pedido es el único que la usa. Así un cambio de nombre,
@@ -336,6 +396,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
             costo_envio = ${tipo_pedido === "envio" ? deliveryCost : 0},
             tomado_por_telefono = ${Boolean(tomado_por_telefono)}
           WHERE id_pedido = ${orderId}
+            AND eliminado_en IS NULL
             AND (${enforceVersion} = false OR xmin::text = ${version})
           RETURNING id_pedido
         ),
@@ -357,8 +418,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
             ${detailNotes}::text[], ${detailUnits}::text[], ${detailWeights}::text[]
           ) AS d(product_id, cantidad, precio, subtotal, observaciones, unidad, peso)
           RETURNING id_detalle
+        ),
+        audited AS (
+          INSERT INTO auditoria_pedidos (id_pedido, accion, datos_antes, datos_despues, resumen)
+          SELECT u.id_pedido, 'editado', ${beforeJson}::jsonb, ${afterJson}::jsonb, ${editResumen}
+          FROM updated u
+          RETURNING id
         )
-        SELECT (SELECT id_pedido FROM updated) AS updated_id, (SELECT count(*) FROM inserted) AS inserted_count
+        SELECT (SELECT id_pedido FROM updated) AS updated_id,
+               (SELECT count(*) FROM inserted) AS inserted_count,
+               (SELECT count(*) FROM audited) AS audit_count
       `,
     ]
 

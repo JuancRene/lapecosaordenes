@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { getDatabase } from "@/lib/database"
 import { AFTERNOON_RANGE, MORNING_RANGE } from "@/lib/delivery-date"
+import { ensureOrderSafetySchema } from "@/lib/order-safety"
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,6 +13,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Date parameter is required" }, { status: 400 })
     }
 
+    await ensureOrderSafetySchema()
     const db = getDatabase()
 
     let productionResult
@@ -38,6 +40,7 @@ export async function GET(request: NextRequest) {
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND LOWER(p.estado) <> 'cancelado'
+          AND p.eliminado_en IS NULL
           AND dp.id_producto != 999
           AND (EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) * 60
                + EXTRACT(MINUTE FROM COALESCE(p.fecha_retiro, p.fecha_envio)))
@@ -67,6 +70,7 @@ export async function GET(request: NextRequest) {
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND LOWER(p.estado) <> 'cancelado'
+          AND p.eliminado_en IS NULL
           AND dp.id_producto != 999
           AND (EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) * 60
                + EXTRACT(MINUTE FROM COALESCE(p.fecha_retiro, p.fecha_envio)))
@@ -97,6 +101,7 @@ export async function GET(request: NextRequest) {
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND LOWER(p.estado) <> 'cancelado'
+          AND p.eliminado_en IS NULL
           AND dp.id_producto != 999
         GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
@@ -111,6 +116,7 @@ export async function GET(request: NextRequest) {
         FROM pedidos p
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND LOWER(p.estado) <> 'cancelado'
+          AND p.eliminado_en IS NULL
           AND (EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) * 60
                + EXTRACT(MINUTE FROM COALESCE(p.fecha_retiro, p.fecha_envio)))
               BETWEEN ${MORNING_RANGE[0]} AND ${MORNING_RANGE[1]}
@@ -121,6 +127,7 @@ export async function GET(request: NextRequest) {
         FROM pedidos p
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND LOWER(p.estado) <> 'cancelado'
+          AND p.eliminado_en IS NULL
           AND (EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) * 60
                + EXTRACT(MINUTE FROM COALESCE(p.fecha_retiro, p.fecha_envio)))
               BETWEEN ${AFTERNOON_RANGE[0]} AND ${AFTERNOON_RANGE[1]}
@@ -131,6 +138,7 @@ export async function GET(request: NextRequest) {
         FROM pedidos p
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
           AND LOWER(p.estado) <> 'cancelado'
+          AND p.eliminado_en IS NULL
       `
     }
 
