@@ -285,26 +285,25 @@ export async function updateProduct(
   console.log("[v0] updateProduct called with:", { id_produto, nome, categoria, precio, newId })
 
   if (newId && newId !== id_produto) {
-    await db`
-      INSERT INTO productos (id_producto, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad)
-      SELECT ${newId}, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad
-      FROM productos
-      WHERE id_producto = ${id_produto}
-    `
-
-    await db`
-      UPDATE productos 
-      SET nombre = ${nome}, categoria = ${categoria}, precio_unitario = ${precio}, tipo_precio = ${tipo_precio}, imagen = ${imagen}, permite_venta_por_unidad = ${permite_venta_por_unidad || false}
-      WHERE id_producto = ${newId}
-    `
-
-    await db`
-      UPDATE detalle_pedido
-      SET id_producto = ${newId}
-      WHERE id_producto = ${id_produto}
-    `
-
-    await db`DELETE FROM productos WHERE id_producto = ${id_produto}`
+    await db.transaction([
+      db`
+        INSERT INTO productos (id_producto, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad)
+        SELECT ${newId}, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad
+        FROM productos
+        WHERE id_producto = ${id_produto}
+      `,
+      db`
+        UPDATE productos
+        SET nombre = ${nome}, categoria = ${categoria}, precio_unitario = ${precio}, tipo_precio = ${tipo_precio}, imagen = ${imagen}, permite_venta_por_unidad = ${permite_venta_por_unidad || false}
+        WHERE id_producto = ${newId}
+      `,
+      db`
+        UPDATE detalle_pedido
+        SET id_producto = ${newId}
+        WHERE id_producto = ${id_produto}
+      `,
+      db`DELETE FROM productos WHERE id_producto = ${id_produto}`,
+    ])
 
     const result = await db`
       SELECT id_producto as id_produto, nombre as nome, categoria, precio_unitario as precio, tipo_precio, imagen, permite_venta_por_unidad
@@ -431,9 +430,10 @@ export async function getPedidoById(id_pedido: number): Promise<Pedido | null> {
   const db = getDatabase()
   const result = await db`
   SELECT p.*,
-  COALESCE(c.nombre, p.nombre_cliente) as nombre_cliente,
-  COALESCE(c.apellido, p.apellido_cliente) as apellido_cliente,
-  COALESCE(c.telefono, p.telefono_cliente) as telefono_cliente,
+  p.xmin::text as version,
+  p.nombre_cliente as nombre_cliente,
+  p.apellido_cliente as apellido_cliente,
+  p.telefono_cliente as telefono_cliente,
   e.nombre as empleado_nombre,
   e_editor.nombre as empleado_editor_nombre,
   c.calle as cliente_calle,
@@ -467,7 +467,7 @@ export async function getDetallePedido(id_pedido: number): Promise<DetallePedido
 export async function updatePedidoEstado(id_pedido: number, estado: string): Promise<void> {
   const db = getDatabase()
 
-  const hora_completado = estado === "completado" ? new Date().toISOString() : null
+  const hora_completado = estado?.toLowerCase() === "completado" ? new Date().toISOString() : null
 
   try {
     const result = await db`
@@ -492,19 +492,33 @@ export async function updateDetallePrecio(id_detalle: number, precio: number): P
 
 export async function calculatePedidoTotal(id_pedido: number): Promise<void> {
   const db = getDatabase()
-  await db`
-    UPDATE pedidos 
+    await db`
+    UPDATE pedidos
     SET total = (
-      SELECT COALESCE(SUM(subtotal), 0) 
-      FROM detalle_pedido 
+      SELECT COALESCE(SUM(subtotal), 0)
+      FROM detalle_pedido
       WHERE id_pedido = ${id_pedido} AND subtotal IS NOT NULL
-    )
+    ) + CASE
+      WHEN EXISTS (
+        SELECT 1 FROM detalle_pedido
+        WHERE id_pedido = ${id_pedido} AND id_producto = 999
+      ) THEN 0
+      ELSE COALESCE(costo_envio, 0)
+    END
     WHERE id_pedido = ${id_pedido}
   `
 }
 
-export async function searchCustomersByPhone(phone: string): Promise<Cliente[]> {
+export async function searchCustomersByPhone(phone: string, exact = false): Promise<Cliente[]> {
   const db = getDatabase()
+  if (exact) {
+    return await db`
+      SELECT * FROM clientes
+      WHERE telefono = ${phone}
+      ORDER BY fecha_actualizacion DESC
+      LIMIT 10
+    `
+  }
   return await db`
     SELECT * FROM clientes 
     WHERE telefono LIKE ${`%${phone}%`} 
@@ -565,13 +579,13 @@ export async function createOrUpdateCustomer(customerData: {
   if (existing) {
     const result = await db`
       UPDATE clientes 
-      SET nombre = ${customerData.nombre}, 
-          apellido = ${customerData.apellido || null},
-          direccion = ${customerData.direccion || ""}, 
-          calle = ${customerData.calle || null},
-          numero_calle = ${customerData.numero_calle || null},
-          piso = ${customerData.piso || null},
-          departamento = ${customerData.departamento || null},
+      SET nombre = COALESCE(NULLIF(${customerData.nombre}, ''), clientes.nombre),
+          apellido = COALESCE(NULLIF(${customerData.apellido || ""}, ''), clientes.apellido),
+          direccion = COALESCE(NULLIF(${customerData.direccion || ""}, ''), clientes.direccion),
+          calle = COALESCE(NULLIF(${customerData.calle || ""}, ''), clientes.calle),
+          numero_calle = COALESCE(NULLIF(${customerData.numero_calle || ""}, ''), clientes.numero_calle),
+          piso = COALESCE(NULLIF(${customerData.piso || ""}, ''), clientes.piso),
+          departamento = COALESCE(NULLIF(${customerData.departamento || ""}, ''), clientes.departamento),
           fecha_actualizacion = CURRENT_TIMESTAMP
       WHERE telefono = ${customerData.telefono}
       RETURNING *
@@ -796,6 +810,7 @@ export async function getPedidoWithDetails(idPedido: number): Promise<{ order: a
     const orderResult = await db`
       SELECT 
         p.*,
+        p.xmin::text as version,
         p.nombre_cliente as nombre_cliente,
         p.apellido_cliente as apellido_cliente,
         p.telefono_cliente as telefono_cliente,
@@ -861,12 +876,10 @@ export async function getPedidoWithDetails(idPedido: number): Promise<{ order: a
 
 export async function deletePedido(id_pedido: number): Promise<void> {
   const db = getDatabase()
-
-  // First delete order details
-  await db`DELETE FROM detalle_pedido WHERE id_pedido = ${id_pedido}`
-
-  // Then delete the order
-  const result = await db`DELETE FROM pedidos WHERE id_pedido = ${id_pedido}`
+  await db.transaction([
+    db`DELETE FROM detalle_pedido WHERE id_pedido = ${id_pedido}`,
+    db`DELETE FROM pedidos WHERE id_pedido = ${id_pedido}`,
+  ])
 }
 
 export async function getPedidosByDate(date: string): Promise<any[]> {
@@ -909,8 +922,8 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
       LEFT JOIN clientes c ON p.id_cliente = c.id
       LEFT JOIN detalle_pedido dp ON p.id_pedido = dp.id_pedido
       LEFT JOIN productos pr ON dp.id_producto = pr.id_producto
-      WHERE DATE(COALESCE(p.fecha_retiro, p.fecha_envio, p.hora_creacion)) = ${date}
-        AND p.estado NOT IN ('cancelado', 'Cancelado', 'completado', 'Completado')
+      WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
+        AND LOWER(p.estado) <> 'cancelado'
       GROUP BY p.id_pedido, p.nombre_cliente, p.apellido_cliente, p.telefono_cliente, c.id, c.nombre, c.apellido, c.telefono
       ORDER BY COALESCE(p.fecha_retiro, p.fecha_envio, p.hora_creacion) DESC
     `

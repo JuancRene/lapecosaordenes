@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { updateCustomer, deleteCustomer } from "@/lib/database"
+import { updateCustomer, deleteCustomer, sql as getSql } from "@/lib/database"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -25,7 +25,21 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    await deleteCustomer(Number((await params).id))
+    const customerId = Number((await params).id)
+    const db = getSql()
+    const orders = await db`
+      SELECT COUNT(*)::int AS count
+      FROM pedidos
+      WHERE id_cliente = ${customerId}
+         OR telefono_cliente = (SELECT telefono FROM clientes WHERE id = ${customerId})
+    `
+    if (Number(orders[0]?.count || 0) > 0) {
+      return NextResponse.json(
+        { error: "No se puede eliminar el cliente porque tiene pedidos asociados" },
+        { status: 400 },
+      )
+    }
+    await deleteCustomer(customerId)
     return NextResponse.json(
       { success: true },
       {

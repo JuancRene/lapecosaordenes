@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { serviceDateError } from "@/lib/order-ids"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -49,6 +50,7 @@ interface OrderData {
   tomado_por_telefono?: boolean
   // </CHANGE>
   estado: string
+  version?: string
   total: number
   vendedor_numero: string
   custo_envio?: number
@@ -119,6 +121,7 @@ export function EditOrderClient({
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
   const [orderData, setOrderData] = useState<OrderData | null>(null)
   const [items, setItems] = useState<OrderItem[]>([])
   const [products, setProducts] = useState<Produto[]>([])
@@ -189,20 +192,19 @@ export function EditOrderClient({
         if (orderJson.order && orderJson.details) {
           const order = orderJson.order
 
-          let costoEnvio = Number.parseFloat(order.costo_envio) || 0
-
-          // If costo_envio is 0 or null, fetch from product id 999
-          if (costoEnvio === 0 || order.costo_envio == null) {
+          const parsedCost =
+            order.costo_envio == null || order.costo_envio === "" ? null : Number(order.costo_envio)
+          let costoEnvio = Number.isFinite(parsedCost) ? Number(parsedCost) : 0
+          if (order.tipo_pedido === "envio" && parsedCost == null) {
             try {
-              const productsRes = await fetch("/api/products")
-              const productsJson = await productsRes.json()
-              const deliveryProduct = productsJson.find((p: any) => p.id_produto === 999)
-              if (deliveryProduct && deliveryProduct.precio_unitario) {
-                costoEnvio = Number.parseFloat(deliveryProduct.precio_unitario)
-                console.log("[v0] Loaded delivery cost from product 999:", costoEnvio)
-              }
+              const settingsRes = await fetch("/api/admin/settings")
+              const settings = await settingsRes.json()
+              const deliverySetting = Array.isArray(settings)
+                ? settings.find((setting: { clave?: string; valor?: string }) => setting.clave === "costo_envio")
+                : null
+              if (deliverySetting?.valor != null) costoEnvio = Number(deliverySetting.valor) || 0
             } catch (err) {
-              console.error("[v0] Error loading delivery product:", err)
+              console.error("[v0] Error loading delivery cost:", err)
             }
           }
 
@@ -214,11 +216,11 @@ export function EditOrderClient({
           let pisoCliente = order.piso_cliente || order.piso || ""
           let departamentoCliente = order.departamento_cliente || order.departamento || ""
 
-          if (order.calle) {
-            calleValue = order.calle
+          if (order.calle || order.cliente_calle) {
+            calleValue = order.calle || order.cliente_calle
           }
-          if (order.numero_calle) {
-            numeroCalleValue = order.numero_calle
+          if (order.numero_calle || order.cliente_numero_calle) {
+            numeroCalleValue = order.numero_calle || order.cliente_numero_calle
           }
 
           if (!calleValue || !numeroCalleValue) {
@@ -233,38 +235,18 @@ export function EditOrderClient({
               // Si el teléfono es "0" o vacío, buscar por nombre + apellido
               if (!order.telefono_cliente || order.telefono_cliente === "0") {
                 const fullName = `${order.nombre_cliente || ""} ${order.apellido_cliente || ""}`.trim()
-                console.log("[v0] Searching by name:", fullName)
-
                 if (fullName) {
                   const customerRes = await fetch(`/api/customers/search?q=${encodeURIComponent(fullName)}&type=name`)
                   customerJson = await customerRes.json()
-                  console.log("[v0] Search by name response:", customerJson)
-
-                  if (customerJson && customerJson.length > 0) {
-                    console.log("[v0] Found customer by name:", customerJson[0])
-                  } else {
-                    console.log("[v0] No customer found by name, trying by first name only...")
-                    // Si no encuentra por nombre completo, intentar solo con el nombre
-                    if (order.nombre_cliente) {
-                      const nameOnlyRes = await fetch(
-                        `/api/customers/search?q=${encodeURIComponent(order.nombre_cliente)}&type=name`,
-                      )
-                      customerJson = await nameOnlyRes.json()
-                      console.log("[v0] Search by first name only response:", customerJson)
-                    }
-                  }
                 }
               } else {
-                // Buscar por teléfono
-                console.log("[v0] Searching by phone:", order.telefono_cliente)
                 const customerRes = await fetch(
-                  `/api/customers/search?q=${encodeURIComponent(order.telefono_cliente)}&type=phone`,
+                  `/api/customers/search?q=${encodeURIComponent(order.telefono_cliente)}&type=phone&exact=1`,
                 )
                 customerJson = await customerRes.json()
-                console.log("[v0] Search by phone response:", customerJson)
               }
 
-              if (customerJson && customerJson.length > 0) {
+              if (Array.isArray(customerJson) && customerJson.length === 1) {
                 const customer = customerJson[0]
                 console.log("[v0] Selected customer:", customer)
 
@@ -322,6 +304,7 @@ export function EditOrderClient({
             tomado_por_telefono: order.tomado_por_telefono || false,
             // </CHANGE>
             estado: order.estado,
+            version: order.version == null ? "" : String(order.version),
             total: Number.parseFloat(order.total) || 0,
             vendedor_numero: String(order.vendedor_numero ?? ""),
             custo_envio: costoEnvio,
@@ -344,19 +327,26 @@ export function EditOrderClient({
           const loadedItems: OrderItem[] = orderJson.details
             .filter((d: any) => d.id_producto !== 999) // Exclude delivery cost item
             .map((d: any) => {
-              const product = productsMap.get(d.id_producto)
+              const product = productsMap.get(d.id_producto) ?? {
+                id_produto: d.id_producto,
+                nome: d.producto_nombre || `Producto ${d.id_producto}`,
+                precio_unitario: String(d.precio ?? d.precio_unitario ?? 0),
+                tipo_precio: d.tipo_precio || d.producto_tipo_precio || "unidad",
+                categoria: d.categoria || "",
+                activo: false,
+                fecha_creacion: d.fecha_creacion || "",
+                permite_venta_por_unidad: d.permite_venta_por_unidad,
+              }
               console.log("[v0] Processing detail:", d, "Product:", product)
 
-              if (!product) {
-                console.warn("[v0] Product not found for id:", d.id_producto)
-                return null
-              }
-
               const cantidad = d.cantidad != null ? Number.parseFloat(d.cantidad) : undefined
-              const precio = d.precio && d.precio !== "pendiente" ? Number.parseFloat(d.precio) : undefined
+              const precio =
+                d.precio != null && d.precio !== "" && d.precio !== "pendiente" && d.precio !== "Pendiente"
+                  ? Number.parseFloat(d.precio)
+                  : undefined
 
-              const vendidoPorUnidad = d.vendido_por_unidad === true
-              const pesoReal = d.peso_real ? Number.parseFloat(d.peso_real) : undefined
+              const vendidoPorUnidad = d.vendido_por_unidad === true || d.unidad_venta === "unidad"
+              const pesoReal = d.peso_real != null && d.peso_real !== "" ? Number.parseFloat(d.peso_real) : undefined
               const tipoPrecio = product.tipo_precio || "unidad"
 
               // SIMPLE RULE: If `unidad_venta` is "unidad", NEVER show as pending.
@@ -386,12 +376,16 @@ export function EditOrderClient({
                 saleUnit = "unidad"
               }
 
-              // Calculate subtotal based on saleUnit and product type
-              let subtotal: number | null | undefined = undefined
-
-              if (isPricePending || !precio) {
+              const storedSubtotal = d.subtotal != null && d.subtotal !== "" ? Number(d.subtotal) : null
+              const isWeight = tipoPrecio === "peso" || tipoPrecio === "kilo"
+              let subtotal: number | null = null
+              if (vendidoPorUnidad && isWeight && pesoReal == null) {
                 subtotal = null
-              } else if (cantidad != null && !isNaN(cantidad) && !isNaN(precio)) {
+              } else if (storedSubtotal != null && Number.isFinite(storedSubtotal)) {
+                subtotal = storedSubtotal
+              } else if (vendidoPorUnidad && isWeight && pesoReal != null && precio != null) {
+                subtotal = pesoReal * precio
+              } else if (precio != null && cantidad != null && !Number.isNaN(cantidad) && !Number.isNaN(precio)) {
                 subtotal = cantidad * precio
               }
 
@@ -486,13 +480,19 @@ export function EditOrderClient({
       updates.numero_calle = ""
       updates.piso_cliente = ""
       updates.departamento_cliente = ""
-    } else {
-      updates.data_retirada = ""
-      // Keep existing delivery cost or set default
-      if (!orderData.custo_envio || orderData.custo_envio === 0) {
-        updates.custo_envio = 500 // Default delivery cost
-        setDeliveryCost(500)
-      }
+      updates.metodo_pagamento = undefined
+    } else if (deliveryCost === 0 && (orderData.custo_envio == null || orderData.custo_envio === 0) && orderData.tipo_pedido !== "envio") {
+      void fetch("/api/admin/settings")
+        .then((response) => response.json())
+        .then((settings) => {
+          const deliverySetting = Array.isArray(settings)
+            ? settings.find((setting: { clave?: string; valor?: string }) => setting.clave === "costo_envio")
+            : null
+          const nextCost = deliverySetting?.valor != null ? Number(deliverySetting.valor) || 0 : deliveryCost
+          setDeliveryCost(nextCost)
+          setOrderData((current) => (current ? { ...current, custo_envio: nextCost } : current))
+        })
+        .catch((error) => console.error("[v0] Error loading default delivery cost:", error))
     }
 
     setOrderData({ ...orderData, ...updates })
@@ -655,7 +655,10 @@ export function EditOrderClient({
   const editItemFromCart = (index: number) => {
     const item = items[index]
     console.log("[v0] Editing item from cart:", item)
-    setSelectedProduct(item.produto)
+    setSelectedProduct({
+      ...item.produto,
+      precio_unitario: item.precio != null ? String(item.precio) : item.produto.precio_unitario,
+    })
     setEditingItemIndex(index)
     setShowProductDialog(true)
   }
@@ -824,10 +827,9 @@ export function EditOrderClient({
       if (item.subtotal == null) return true
 
       // If it's a kg product without peso_real (not yet weighed)
-      if (item.saleUnit === "kg" && item.produto.tipo_precio === "peso" && !item.peso_real) return true
+      if (item.saleUnit === "kg" && item.produto.tipo_precio === "peso" && item.peso_real == null) return true
 
-      // If it's a weight-based product sold by unit without being weighed
-      if (item.saleUnit === "unidad" && item.produto.tipo_precio === "peso" && !item.peso_real) return true
+      if (item.saleUnit === "unidad" && item.produto.tipo_precio === "peso" && item.peso_real == null) return true
 
       return false
     })
@@ -845,7 +847,10 @@ export function EditOrderClient({
         return sum + weight * price
       }
 
-      // For unit/porcion sales
+      if (item.saleUnit === "unidad" && (item.produto.tipo_precio === "peso" || item.produto.tipo_precio === "kilo")) {
+        if (item.peso_real == null) return sum
+        return sum + item.peso_real * (item.precio || 0)
+      }
       const quantity = item.quantidade || item.cantidad || 0
       const price = item.precio || 0
       return sum + quantity * price
@@ -858,6 +863,9 @@ export function EditOrderClient({
   }
 
   const handleSave = async () => {
+    if (savingRef.current) return
+    savingRef.current = true
+    setSaving(true)
     const currentEmployeeId =
       typeof employeeId === "string"
         ? Number.parseInt(employeeId)
@@ -878,6 +886,8 @@ export function EditOrderClient({
     console.log("[v0] State employeeId:", employeeId, "State employeeName:", employeeName)
 
     if (!orderData || !Number.isSafeInteger(currentEmployeeId) || currentEmployeeId < 0) {
+      savingRef.current = false
+      setSaving(false)
       console.error("[v0] Save failed: Missing orderData or valid employeeId")
       console.error("[v0] orderData exists:", !!orderData)
       console.error("[v0] currentEmployeeId:", currentEmployeeId)
@@ -889,18 +899,31 @@ export function EditOrderClient({
     if (items.length === 0) {
       console.log("[v0] Save failed: No items")
       alert("Debe agregar al menos un producto")
+      savingRef.current = false
+      setSaving(false)
       return
     }
 
     if (!orderData.apellido_cliente?.trim() || !orderData.telefone_cliente.trim()) {
       console.log("[v0] Save failed: Missing customer surname or phone")
       alert("Debe completar apellido y teléfono del cliente")
+      savingRef.current = false
+      setSaving(false)
       return
     }
 
     const sellerNumber = String(orderData.vendedor_numero ?? "").trim()
     if (!/^\d+$/.test(sellerNumber) || !Number.isSafeInteger(Number(sellerNumber))) {
       alert("El número de vendedor debe ser un entero igual o mayor a 0.")
+      savingRef.current = false
+      setSaving(false)
+      return
+    }
+    const dateError = serviceDateError(orderData.data_retirada, orderData.tipo_pedido === "envio" ? "envio" : "retiro")
+    if (dateError) {
+      alert(dateError)
+      savingRef.current = false
+      setSaving(false)
       return
     }
 
@@ -908,10 +931,10 @@ export function EditOrderClient({
     if (orderData.tipo_pedido === "envio" && (!orderData.calle || !orderData.numero_calle)) {
       console.log("[v0] Save failed: Missing address for delivery")
       alert("Debe completar la calle y número para envío")
+      savingRef.current = false
+      setSaving(false)
       return
     }
-
-    setSaving(true)
 
     try {
       const total = calculateTotal()
@@ -928,7 +951,7 @@ export function EditOrderClient({
           subtotal: item.subtotal,
           unidade_venda: item.saleUnit,
           observacoes: item.observaciones || "",
-          peso_real: item.peso_real || null,
+          peso_real: item.peso_real == null ? null : item.peso_real,
           vendido_por_unidad: item.vendido_por_unidad || false,
         }
 
@@ -951,12 +974,10 @@ export function EditOrderClient({
         tipo_pedido: orderData.tipo_pedido,
         fecha_retiro: orderData.tipo_pedido === "retiro" ? orderData.data_retirada : null,
         fecha_envio: orderData.tipo_pedido === "envio" ? orderData.data_retirada : null,
-        metodo_pago: orderData.metodo_pagamento,
+        metodo_pago: orderData.tipo_pedido === "envio" ? orderData.metodo_pagamento || "efectivo" : null,
         observacoes: orderData.observacoes,
-        // persist tomado_por_telefono to order
         tomado_por_telefono: orderData.tomado_por_telefono || false,
-        // </CHANGE>
-        estado: orderData.estado,
+        version: orderData.version || null,
         vendedor_numero: String(orderData.vendedor_numero ?? ""),
         total: total === null ? orderData.total : total,
         costo_envio: orderData.tipo_pedido === "envio" ? deliveryCost : 0,
@@ -1000,6 +1021,7 @@ export function EditOrderClient({
       console.error("[v0] Error guardando pedido:", error)
       alert(`Error al guardar el pedido: ${error instanceof Error ? error.message : "Error desconocido"}`)
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
@@ -2010,25 +2032,7 @@ export function EditOrderClient({
                       Más datos del pedido
                     </summary>
                     <div className="mt-4 flex flex-col gap-4">
-                      <div>
-                        <Label htmlFor="estado-pedido" className="text-sm font-medium">Estado del pedido *</Label>
-                        <select
-                          id="estado-pedido"
-                          value={orderData?.estado || "pendiente"}
-                          onChange={(event) => updateOrderField("estado", event.target.value)}
-                          className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                        >
-                          <option value="pendiente">Pendiente</option>
-                          <option value="en cocina">En cocina</option>
-                          <option value="para retirar">Para retirar</option>
-                          <option value="para enviar">Para enviar</option>
-                          <option value="completado">Completado</option>
-                          <option value="cancelado">Cancelado</option>
-                          <option value="Activo">Activo</option>
-                          <option value="Completado">Completado (registro actual)</option>
-                          <option value="Cancelado">Cancelado (registro actual)</option>
-                        </select>
-                      </div>
+                      {orderData.tipo_pedido === "envio" && (
                       <div>
                         <Label className="text-sm font-medium">Método de Pago *</Label>
                         <div className="mt-2 flex gap-2">
@@ -2050,6 +2054,7 @@ export function EditOrderClient({
                           </Button>
                         </div>
                       </div>
+                      )}
                       <div>
                         <Label className="text-sm font-medium">Observaciones</Label>
                         <Textarea

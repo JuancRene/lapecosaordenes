@@ -7,57 +7,49 @@ export async function POST(request: NextRequest) {
     const { date, adminPin } = body
 
     if (!adminPin) {
-      return NextResponse.json(
-        { error: "Se requiere PIN de administrador" },
-        { status: 403 }
-      )
+      return NextResponse.json({ error: "Se requiere PIN de administrador" }, { status: 403 })
     }
 
-    if (!date) {
-      return NextResponse.json(
-        { error: "Se requiere una fecha" },
-        { status: 400 }
-      )
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) {
+      return NextResponse.json({ error: "Se requiere una fecha" }, { status: 400 })
     }
 
     const sql = neon(process.env.DATABASE_URL!)
-
-    // Get orders for the specified date
-    const orders = await sql`
-      SELECT id_pedido 
-      FROM pedidos 
-      WHERE DATE(fecha) = DATE(${date})
-      OR DATE(hora_creacion) = DATE(${date})
+    const deleted = await sql`
+      WITH doomed AS (
+        SELECT id_pedido
+        FROM pedidos
+        WHERE LOWER(estado) = 'completado'
+          AND TO_CHAR(COALESCE(fecha_retiro, fecha_envio), 'YYYY-MM-DD') = ${date}
+      ),
+      removed_details AS (
+        DELETE FROM detalle_pedido
+        WHERE id_pedido IN (SELECT id_pedido FROM doomed)
+        RETURNING id_detalle
+      ),
+      removed_orders AS (
+        DELETE FROM pedidos
+        WHERE id_pedido IN (SELECT id_pedido FROM doomed)
+        RETURNING id_pedido
+      )
+      SELECT COUNT(*)::int AS count FROM removed_orders
     `
 
-    if (orders.length === 0) {
-      return NextResponse.json({ count: 0, message: "No hay pedidos para eliminar en esa fecha" })
+    const count = Number(deleted[0]?.count || 0)
+    if (count === 0) {
+      return NextResponse.json({ count: 0, message: "No hay pedidos completados para eliminar en esa fecha" })
     }
-
-    const orderIds = orders.map((o: any) => o.id_pedido)
-
-    // Delete order details first
-    await sql`
-      DELETE FROM detalle_pedido 
-      WHERE id_pedido = ANY(${orderIds})
-    `
-
-    // Delete orders
-    await sql`
-      DELETE FROM pedidos 
-      WHERE id_pedido = ANY(${orderIds})
-    `
 
     return NextResponse.json({
       success: true,
-      count: orders.length,
-      message: `${orders.length} pedido(s) eliminado(s)`,
+      count,
+      message: `${count} pedido(s) eliminado(s)`,
     })
   } catch (error) {
     console.error("Error in bulk delete:", error)
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Error al eliminar pedidos" },
-      { status: 500 }
+      { status: 500 },
     )
   }
 }

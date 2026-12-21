@@ -1,6 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { deletePedido, updatePedidoEstado, getPedidoWithDetails } from "@/lib/database"
 import { neon } from "@neondatabase/serverless"
+import { serviceDateError } from "@/lib/order-ids"
+import { roundMoney, sqlNumber } from "@/lib/order-money"
+import { normalizeOrderStatus } from "@/lib/order-status"
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -68,7 +71,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
 
     const body = await request.json()
-    const { estado } = body
+    const estado = normalizeOrderStatus(body?.estado)
+    if (!estado) {
+      return NextResponse.json({ error: "El estado del pedido es inválido." }, { status: 400 })
+    }
 
     await updatePedidoEstado(orderId, estado)
 
@@ -134,7 +140,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (tipo_pedido !== "retiro" && tipo_pedido !== "envio") {
       return NextResponse.json({ error: "El tipo de pedido es inválido." }, { status: 400 })
     }
-    if (typeof estado !== "string" || !allowedStates.includes(estado.toLowerCase())) {
+    if (typeof estado === "string" && estado.trim() && !allowedStates.includes(estado.toLowerCase())) {
       return NextResponse.json({ error: "El estado del pedido es inválido." }, { status: 400 })
     }
     if (sellerNumberInput !== null && (!/^\d+$/.test(sellerNumberInput) || !Number.isSafeInteger(Number(sellerNumberInput)))) {
@@ -149,11 +155,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: "El número de empleado editor no es válido." }, { status: 400 })
     }
 
-    const isValidDate = (value: unknown) =>
-      value == null || value === "" || (typeof value === "string" && value.length <= 40 && !Number.isNaN(Date.parse(value)))
-    if (!isValidDate(fecha_retiro) || !isValidDate(fecha_envio)) {
-      return NextResponse.json({ error: "La fecha del pedido no es válida." }, { status: 400 })
-    }
+    const activeDate = tipo_pedido === "envio" ? fecha_envio : fecha_retiro
+    const dateError = serviceDateError(activeDate, tipo_pedido === "envio" ? "envio" : "retiro")
+    if (dateError) return NextResponse.json({ error: dateError }, { status: 400 })
     if (tipo_pedido === "envio" && (!calleValue || !numeroCalleValue)) {
       return NextResponse.json({ error: "Para los pedidos con envío, la calle y el número son obligatorios." }, { status: 400 })
     }
@@ -162,7 +166,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       const productId = Number(item.id_produto)
       const quantity = Number(item.quantidade)
       const price = item.preco == null || item.preco === "pendiente" ? null : Number(item.preco)
-      const subtotal = item.subtotal == null ? null : Number(item.subtotal)
+      const subtotal = item.subtotal == null ? null : roundMoney(Number(item.subtotal))
       const weight = item.peso_real == null ? null : Number(item.peso_real)
       const unit = item.unidade_venda || "unidad"
 
@@ -181,7 +185,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (!Number.isFinite(deliveryCost) || deliveryCost < 0 || deliveryCost > 100000000) {
       return NextResponse.json({ error: "El costo de envío no es válido." }, { status: 400 })
     }
-    const calculatedTotal = normalizedDetails.reduce((sum, item) => sum + (item.subtotal ?? 0), 0) + (tipo_pedido === "envio" ? deliveryCost : 0)
+    const hasPendingTotal = normalizedDetails.some((item) => item.subtotal == null)
+    const calculatedTotal = normalizedDetails.reduce((sum, item) => sum + (item.subtotal ?? 0), 0) + (tipo_pedido === "envio" ? roundMoney(deliveryCost) : 0)
     if (!Number.isFinite(calculatedTotal) || calculatedTotal > 1000000000 || (total != null && !Number.isFinite(Number(total)))) {
       return NextResponse.json({ error: "El total del pedido no es válido." }, { status: 400 })
     }
@@ -196,7 +201,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const sql = neon(process.env.DATABASE_URL!)
-    const existingOrders = await sql`SELECT id_cliente, id_empleado, vendedor_numero FROM pedidos WHERE id_pedido = ${orderId} LIMIT 1`
+    const existingOrders = await sql`SELECT id_cliente, id_empleado, vendedor_numero, estado, xmin::text AS version FROM pedidos WHERE id_pedido = ${orderId} LIMIT 1`
     if (existingOrders.length === 0) return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 })
 
     const employeeId = existingOrders[0].id_empleado == null ? null : Number(existingOrders[0].id_empleado)
@@ -263,48 +268,109 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const fullAddress = [calleValue, numeroCalleValue, pisoValue, departamentoValue].filter(Boolean).join(" ")
-    const completedAt = estado.toLowerCase() === "completado" ? new Date().toISOString() : null
+    const storedEstado = typeof existingOrders[0].estado === "string" ? existingOrders[0].estado.trim() : ""
+    const estadoActual = storedEstado || (typeof estado === "string" ? estado : "")
+    if (!allowedStates.includes(estadoActual.toLowerCase())) {
+      return NextResponse.json({ error: "El estado del pedido es inválido." }, { status: 400 })
+    }
+    const version = typeof body.version === "string" ? body.version.trim() : ""
+    const enforceVersion = version.length > 0
+    if (enforceVersion && existingOrders[0].version != null && String(existingOrders[0].version) !== version) {
+      return NextResponse.json(
+        { error: "El pedido fue modificado por otra persona. Recargá el pedido antes de volver a guardarlo." },
+        { status: 409 },
+      )
+    }
+    const metodoPago = tipo_pedido === "envio" ? metodo_pago || "efectivo" : null
+    const shouldUpdateCustomer = !placeholderPhone && reassignedCustomerId === null && !preserveCustomerRecords
+    const productIds = normalizedDetails.map((item) => item.productId)
+    const quantities = normalizedDetails.map((item) => String(item.quantity))
+    const prices = normalizedDetails.map((item) => sqlNumber(item.price))
+    const subtotals = normalizedDetails.map((item) => sqlNumber(item.subtotal))
+    const detailNotes = normalizedDetails.map((item) => item.observations)
+    const detailUnits = normalizedDetails.map((item) => item.unit)
+    const detailWeights = normalizedDetails.map((item) => sqlNumber(item.weight))
+
     const transactionQueries = [
-      // El cliente anterior no entra en este UPDATE: customerId ya es el elegido o el que ya estaba vinculado.
-      ...(placeholderPhone || reassignedCustomerId !== null || preserveCustomerRecords
-        ? []
-        : [
+      // La ficha solo se toca si este pedido es el único que la usa. Así un cambio de nombre,
+      // teléfono o dirección no altera los demás pedidos del mismo cliente.
+      ...(shouldUpdateCustomer
+        ? [
             sql`
         UPDATE clientes SET
-          nombre = ${nombre}, apellido = ${apellido || null}, telefono = ${telefono},
-          direccion = CASE WHEN ${tipo_pedido} = 'envio' THEN ${fullAddress} ELSE direccion END,
-          calle = CASE WHEN ${tipo_pedido} = 'envio' THEN ${calleValue || null} ELSE calle END,
-          numero_calle = CASE WHEN ${tipo_pedido} = 'envio' THEN ${numeroCalleValue || null} ELSE numero_calle END,
-          piso = CASE WHEN ${tipo_pedido} = 'envio' THEN ${pisoValue || null} ELSE piso END,
-          departamento = CASE WHEN ${tipo_pedido} = 'envio' THEN ${departamentoValue || null} ELSE departamento END,
+          nombre = COALESCE(NULLIF(${nombre}, ''), clientes.nombre),
+          apellido = COALESCE(NULLIF(${apellido}, ''), clientes.apellido),
+          telefono = ${telefono},
+          direccion = CASE WHEN ${tipo_pedido} = 'envio' AND ${fullAddress} <> '' THEN ${fullAddress} ELSE direccion END,
+          calle = CASE WHEN ${tipo_pedido} = 'envio' AND ${calleValue} <> '' THEN ${calleValue} ELSE calle END,
+          numero_calle = CASE WHEN ${tipo_pedido} = 'envio' AND ${numeroCalleValue} <> '' THEN ${numeroCalleValue} ELSE numero_calle END,
+          piso = CASE WHEN ${tipo_pedido} = 'envio' AND ${pisoValue} <> '' THEN ${pisoValue} ELSE piso END,
+          departamento = CASE WHEN ${tipo_pedido} = 'envio' AND ${departamentoValue} <> '' THEN ${departamentoValue} ELSE departamento END,
           fecha_actualizacion = NOW()
-        WHERE id = ${customerId}
-      `,
-          ]),
-      sql`
-        UPDATE pedidos SET
-          id_cliente = ${customerId}, nombre_cliente = ${nombre}, apellido_cliente = ${apellido || null},
-          telefono_cliente = ${telefono}, id_empleado = ${employeeId}, vendedor_numero = ${vendedor},
-          tipo_pedido = ${tipo_pedido}, fecha_retiro = ${tipo_pedido === "retiro" ? fecha_retiro || null : null},
-          fecha_envio = ${tipo_pedido === "envio" ? fecha_envio || null : null}, estado = ${estado},
-          hora_completado = ${completedAt}, metodo_pago = ${metodo_pago || "efectivo"},
-          observaciones = ${String(observacoes || "").slice(0, 5000)}, total = ${calculatedTotal},
-          id_empleado_editor = ${editorId}, nombre_empleado_editor = ${nombre_empleado_editor || null},
-          costo_envio = ${tipo_pedido === "envio" ? deliveryCost : 0}, tomado_por_telefono = ${Boolean(tomado_por_telefono)}
-        WHERE id_pedido = ${orderId}
-      `,
-      sql`DELETE FROM detalle_pedido WHERE id_pedido = ${orderId}`,
-      ...normalizedDetails.map((item) => sql`
-        INSERT INTO detalle_pedido (
-          id_pedido, id_producto, cantidad, precio, subtotal, observaciones, unidad_venta, peso_real, vendido_por_unidad
-        ) VALUES (
-          ${orderId}, ${item.productId}, ${item.quantity}, ${item.price}, ${item.subtotal}, ${item.observations},
-          ${item.unit}, ${item.weight}, ${item.unit === "unidad"}
+        WHERE NOT EXISTS (
+          SELECT 1 FROM pedidos otros
+          WHERE otros.id_cliente = ${customerId} AND otros.id_pedido <> ${orderId}
         )
-      `),
+        AND id = ${customerId}
+      `,
+          ]
+        : []),
+      sql`
+        WITH updated AS (
+          UPDATE pedidos SET
+            id_cliente = ${customerId},
+            nombre_cliente = COALESCE(NULLIF(${nombre}, ''), nombre_cliente),
+            apellido_cliente = COALESCE(NULLIF(${apellido}, ''), apellido_cliente),
+            telefono_cliente = ${telefono},
+            id_empleado = ${employeeId},
+            vendedor_numero = ${vendedor},
+            tipo_pedido = ${tipo_pedido},
+            fecha_retiro = ${tipo_pedido === "retiro" ? fecha_retiro || null : null},
+            fecha_envio = ${tipo_pedido === "envio" ? fecha_envio || null : null},
+            estado = ${estadoActual},
+            metodo_pago = ${metodoPago},
+            observaciones = ${String(observacoes || "").slice(0, 5000)},
+            total = CASE WHEN ${hasPendingTotal} THEN total ELSE ${calculatedTotal} END,
+            id_empleado_editor = ${editorId},
+            nombre_empleado_editor = ${nombre_empleado_editor || null},
+            costo_envio = ${tipo_pedido === "envio" ? deliveryCost : 0},
+            tomado_por_telefono = ${Boolean(tomado_por_telefono)}
+          WHERE id_pedido = ${orderId}
+            AND (${enforceVersion} = false OR xmin::text = ${version})
+          RETURNING id_pedido
+        ),
+        deleted AS (
+          DELETE FROM detalle_pedido d
+          USING updated u
+          WHERE d.id_pedido = u.id_pedido
+          RETURNING d.id_detalle
+        ),
+        inserted AS (
+          INSERT INTO detalle_pedido (
+            id_pedido, id_producto, cantidad, precio, subtotal, observaciones, unidad_venta, peso_real, vendido_por_unidad
+          )
+          SELECT u.id_pedido, d.product_id, d.cantidad::numeric, NULLIF(d.precio, '')::numeric,
+                 NULLIF(d.subtotal, '')::numeric, d.observaciones, d.unidad, NULLIF(d.peso, '')::numeric, d.unidad = 'unidad'
+          FROM updated u
+          CROSS JOIN unnest(
+            ${productIds}::int[], ${quantities}::text[], ${prices}::text[], ${subtotals}::text[],
+            ${detailNotes}::text[], ${detailUnits}::text[], ${detailWeights}::text[]
+          ) AS d(product_id, cantidad, precio, subtotal, observaciones, unidad, peso)
+          RETURNING id_detalle
+        )
+        SELECT (SELECT id_pedido FROM updated) AS updated_id, (SELECT count(*) FROM inserted) AS inserted_count
+      `,
     ]
 
-    await sql.transaction(transactionQueries)
+    const results = await sql.transaction(transactionQueries)
+    const writeResult = results?.[transactionQueries.length - 1]
+    const updatedRow = Array.isArray(writeResult) ? writeResult[0] : undefined
+    if (updatedRow && Object.prototype.hasOwnProperty.call(updatedRow, "updated_id") && updatedRow.updated_id == null) {
+      return NextResponse.json(
+        { error: "El pedido fue modificado por otra persona. Recargá el pedido antes de volver a guardarlo." },
+        { status: 409 },
+      )
+    }
     const result = await getPedidoWithDetails(orderId)
 
     return NextResponse.json({

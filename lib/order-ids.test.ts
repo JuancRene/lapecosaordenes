@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest"
+import { getDeliveryDay, getDeliveryShift, matchesProductionShift } from "./delivery-date"
+import { pickOrderId, serviceDateError, ticketRangeFor } from "./order-ids"
+import { roundMoney, sumRounded } from "./order-money"
+import { isCompletedStatus, normalizeOrderStatus } from "./order-status"
+
+describe("números de pedido", () => {
+  it("usa el rango de la mañana o de la tarde según la hora escrita, sin zona horaria", () => {
+    expect(ticketRangeFor("2026-12-23T10:00")).toEqual({ min: 1, max: 50 })
+    expect(ticketRangeFor("2026-12-23T16:00")).toEqual({ min: 51, max: 100 })
+    expect(ticketRangeFor("2026-12-24T09:00")).toEqual({ min: 101, max: 250 })
+  })
+
+  it("no reutiliza un número ocupado y avisa si el rango está lleno", () => {
+    expect(pickOrderId([1, 2, 3, 4], { min: 1, max: 50 })).toBe(5)
+    expect(pickOrderId([1], { min: 1, max: 50 })).toBe(2)
+    const full = Array.from({ length: 50 }, (_, index) => index + 1)
+    expect(pickOrderId(full, { min: 1, max: 50 })).toBeNull()
+  })
+
+  it("exige un día de fiesta con hora", () => {
+    expect(serviceDateError("2026-12-23T10:00", "retiro")).toBeNull()
+    expect(serviceDateError("", "envio")).toMatch(/obligatoria/)
+    expect(serviceDateError("2026-12-22T10:00", "retiro")).toMatch(/23, 24, 30 o 31/)
+  })
+})
+
+describe("turnos de producción", () => {
+  it("deja las 21:00 en el mismo día y en el turno tarde", () => {
+    expect(getDeliveryDay("2026-12-23T21:00:00.000Z")).toBe("2026-12-23")
+    expect(getDeliveryDay("2026-12-23 21:00:00")).toBe("2026-12-23")
+    expect(getDeliveryShift("2026-12-23T21:00:00")).toBe("tarde")
+    expect(matchesProductionShift("2026-12-23T11:00:00", "morning")).toBe(true)
+    expect(matchesProductionShift("2026-12-23T17:30:00", "afternoon")).toBe(true)
+    expect(matchesProductionShift("2026-12-23T14:30:00", "morning")).toBe(false)
+    expect(matchesProductionShift("2026-12-23T14:30:00", "afternoon")).toBe(false)
+  })
+})
+
+describe("totales y estados", () => {
+  it("redondea cada línea y no trata un pendiente como cero en la marca de pendiente", () => {
+    expect(roundMoney(10.6) + roundMoney(10.6)).toBe(22)
+    expect(sumRounded([10.4, null]).pending).toBe(true)
+    expect(sumRounded([10.4, 1.2]).total).toBe(11)
+  })
+
+  it("trata Completado y completado como el mismo cierre", () => {
+    expect(normalizeOrderStatus("Completado")).toBe("completado")
+    expect(normalizeOrderStatus("completado")).toBe("completado")
+    expect(isCompletedStatus("Completado")).toBe(true)
+    expect(normalizeOrderStatus("inexistente")).toBeNull()
+  })
+})

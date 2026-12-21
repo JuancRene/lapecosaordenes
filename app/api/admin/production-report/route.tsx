@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { getDatabase } from "@/lib/database"
+import { AFTERNOON_RANGE, MORNING_RANGE } from "@/lib/delivery-date"
 
 export async function GET(request: NextRequest) {
   try {
@@ -25,18 +26,22 @@ export async function GET(request: NextRequest) {
           pr.id_producto,
           CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
           SUM(dp.cantidad) as total_cantidad,
-          SUM(CASE WHEN NOT COALESCE(dp.vendido_por_unidad, false) AND dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
+          SUM(CASE
+            WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN COALESCE(dp.peso_real, 0)
+            WHEN dp.unidad_venta = 'kg' THEN COALESCE(dp.cantidad, 0)
+            ELSE 0
+          END) as total_peso,
           COALESCE(dp.vendido_por_unidad, false) as vendido_por_unidad,
           CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
-          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
-          AND pr.activo = true
+          AND LOWER(p.estado) <> 'cancelado'
           AND dp.id_producto != 999
-          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) >= 5 
-          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) < 14
+          AND (EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) * 60
+               + EXTRACT(MINUTE FROM COALESCE(p.fecha_retiro, p.fecha_envio)))
+              BETWEEN ${MORNING_RANGE[0]} AND ${MORNING_RANGE[1]}
         GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
       `
@@ -50,18 +55,22 @@ export async function GET(request: NextRequest) {
           pr.id_producto,
           CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
           SUM(dp.cantidad) as total_cantidad,
-          SUM(CASE WHEN NOT COALESCE(dp.vendido_por_unidad, false) AND dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
+          SUM(CASE
+            WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN COALESCE(dp.peso_real, 0)
+            WHEN dp.unidad_venta = 'kg' THEN COALESCE(dp.cantidad, 0)
+            ELSE 0
+          END) as total_peso,
           COALESCE(dp.vendido_por_unidad, false) as vendido_por_unidad,
           CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
-          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
-          AND pr.activo = true
+          AND LOWER(p.estado) <> 'cancelado'
           AND dp.id_producto != 999
-          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) >= 17 
-          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) < 22
+          AND (EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) * 60
+               + EXTRACT(MINUTE FROM COALESCE(p.fecha_retiro, p.fecha_envio)))
+              BETWEEN ${AFTERNOON_RANGE[0]} AND ${AFTERNOON_RANGE[1]}
         GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
       `
@@ -76,15 +85,18 @@ export async function GET(request: NextRequest) {
           pr.id_producto,
           CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad_venta,
           SUM(dp.cantidad) as total_cantidad,
-          SUM(CASE WHEN NOT COALESCE(dp.vendido_por_unidad, false) AND dp.unidad_venta = 'kg' THEN dp.cantidad ELSE 0 END) as total_peso,
+          SUM(CASE
+            WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN COALESCE(dp.peso_real, 0)
+            WHEN dp.unidad_venta = 'kg' THEN COALESCE(dp.cantidad, 0)
+            ELSE 0
+          END) as total_peso,
           COALESCE(dp.vendido_por_unidad, false) as vendido_por_unidad,
           CASE WHEN COALESCE(dp.vendido_por_unidad, false) OR dp.unidad_venta IN ('u', 'unidad') THEN 'unidad' ELSE dp.unidad_venta END as unidad
         FROM detalle_pedido dp
         JOIN productos pr ON dp.id_producto = pr.id_producto
         JOIN pedidos p ON dp.id_pedido = p.id_pedido
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
-          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
-          AND pr.activo = true
+          AND LOWER(p.estado) <> 'cancelado'
           AND dp.id_producto != 999
         GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
@@ -98,25 +110,27 @@ export async function GET(request: NextRequest) {
         SELECT COUNT(*) as total_orders
         FROM pedidos p
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
-          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
-          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) >= 5 
-          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) < 14
+          AND LOWER(p.estado) <> 'cancelado'
+          AND (EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) * 60
+               + EXTRACT(MINUTE FROM COALESCE(p.fecha_retiro, p.fecha_envio)))
+              BETWEEN ${MORNING_RANGE[0]} AND ${MORNING_RANGE[1]}
       `
     } else if (shift === "afternoon") {
       ordersCountResult = await db`
         SELECT COUNT(*) as total_orders
         FROM pedidos p
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
-          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
-          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) >= 17 
-          AND EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) < 22
+          AND LOWER(p.estado) <> 'cancelado'
+          AND (EXTRACT(HOUR FROM COALESCE(p.fecha_retiro, p.fecha_envio)) * 60
+               + EXTRACT(MINUTE FROM COALESCE(p.fecha_retiro, p.fecha_envio)))
+              BETWEEN ${AFTERNOON_RANGE[0]} AND ${AFTERNOON_RANGE[1]}
       `
     } else {
       ordersCountResult = await db`
         SELECT COUNT(*) as total_orders
         FROM pedidos p
         WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
-          AND p.estado NOT IN ('Cancelado', 'cancelado', 'completado', 'Completado')
+          AND LOWER(p.estado) <> 'cancelado'
       `
     }
 
