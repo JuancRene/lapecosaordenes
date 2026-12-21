@@ -415,46 +415,46 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         ? [
             sql`
         UPDATE clientes SET
-          nombre = COALESCE(NULLIF(${nombre}, ''), clientes.nombre),
-          apellido = COALESCE(NULLIF(${apellido}, ''), clientes.apellido),
-          telefono = ${telefono},
-          direccion = CASE WHEN ${tipo_pedido} = 'envio' AND ${fullAddress} <> '' THEN ${fullAddress} ELSE direccion END,
-          calle = CASE WHEN ${tipo_pedido} = 'envio' AND ${calleValue} <> '' THEN ${calleValue} ELSE calle END,
-          numero_calle = CASE WHEN ${tipo_pedido} = 'envio' AND ${numeroCalleValue} <> '' THEN ${numeroCalleValue} ELSE numero_calle END,
-          piso = CASE WHEN ${tipo_pedido} = 'envio' AND ${pisoValue} <> '' THEN ${pisoValue} ELSE piso END,
-          departamento = CASE WHEN ${tipo_pedido} = 'envio' AND ${departamentoValue} <> '' THEN ${departamentoValue} ELSE departamento END,
+          nombre = COALESCE(NULLIF(${nombre}::text, ''), clientes.nombre),
+          apellido = COALESCE(NULLIF(${apellido}::text, ''), clientes.apellido),
+          telefono = ${telefono}::text,
+          direccion = CASE WHEN ${tipo_pedido}::text = 'envio' AND ${fullAddress}::text <> '' THEN ${fullAddress}::text ELSE direccion END,
+          calle = CASE WHEN ${tipo_pedido}::text = 'envio' AND ${calleValue}::text <> '' THEN ${calleValue}::text ELSE calle END,
+          numero_calle = CASE WHEN ${tipo_pedido}::text = 'envio' AND ${numeroCalleValue}::text <> '' THEN ${numeroCalleValue}::text ELSE numero_calle END,
+          piso = CASE WHEN ${tipo_pedido}::text = 'envio' AND ${pisoValue}::text <> '' THEN ${pisoValue}::text ELSE piso END,
+          departamento = CASE WHEN ${tipo_pedido}::text = 'envio' AND ${departamentoValue}::text <> '' THEN ${departamentoValue}::text ELSE departamento END,
           fecha_actualizacion = NOW()
         WHERE NOT EXISTS (
           SELECT 1 FROM pedidos otros
-          WHERE otros.id_cliente = ${customerId} AND otros.id_pedido <> ${orderId}
+          WHERE otros.id_cliente = ${customerId}::int AND otros.id_pedido <> ${orderId}::int
         )
-        AND id = ${customerId}
+        AND id = ${customerId}::int
       `,
           ]
         : []),
       sql`
         WITH updated AS (
           UPDATE pedidos SET
-            id_cliente = ${customerId},
-            nombre_cliente = COALESCE(NULLIF(${nombre}, ''), nombre_cliente),
-            apellido_cliente = COALESCE(NULLIF(${apellido}, ''), apellido_cliente),
-            telefono_cliente = ${telefono},
-            id_empleado = ${employeeId},
-            vendedor_numero = ${vendedor},
-            tipo_pedido = ${tipo_pedido},
-            fecha_retiro = ${tipo_pedido === "retiro" ? fecha_retiro || null : null},
-            fecha_envio = ${tipo_pedido === "envio" ? fecha_envio || null : null},
-            estado = ${estadoActual},
-            metodo_pago = ${metodoPago},
-            observaciones = ${String(observacoes || "").slice(0, 5000)},
-            total = CASE WHEN ${hasPendingTotal} THEN total ELSE ${calculatedTotal} END,
-            id_empleado_editor = ${editorId},
-            nombre_empleado_editor = ${nombre_empleado_editor || null},
-            costo_envio = ${tipo_pedido === "envio" ? deliveryCost : 0},
-            tomado_por_telefono = ${Boolean(tomado_por_telefono)}
-          WHERE id_pedido = ${orderId}
+            id_cliente = ${customerId}::int,
+            nombre_cliente = COALESCE(NULLIF(${nombre}::text, ''), nombre_cliente),
+            apellido_cliente = COALESCE(NULLIF(${apellido}::text, ''), apellido_cliente),
+            telefono_cliente = ${telefono}::text,
+            id_empleado = ${employeeId}::int,
+            vendedor_numero = ${vendedor}::text,
+            tipo_pedido = ${tipo_pedido}::text,
+            fecha_retiro = ${tipo_pedido === "retiro" ? fecha_retiro || null : null}::timestamp,
+            fecha_envio = ${tipo_pedido === "envio" ? fecha_envio || null : null}::timestamp,
+            estado = ${estadoActual}::text,
+            metodo_pago = ${metodoPago}::text,
+            observaciones = ${String(observacoes || "").slice(0, 5000)}::text,
+            total = CASE WHEN ${hasPendingTotal}::boolean THEN total ELSE ${calculatedTotal}::numeric END,
+            id_empleado_editor = ${editorId}::int,
+            nombre_empleado_editor = ${nombre_empleado_editor || null}::text,
+            costo_envio = ${tipo_pedido === "envio" ? deliveryCost : 0}::numeric,
+            tomado_por_telefono = ${Boolean(tomado_por_telefono)}::boolean
+          WHERE id_pedido = ${orderId}::int
             AND eliminado_en IS NULL
-            AND (${enforceVersion} = false OR xmin::text = ${version})
+            AND (${enforceVersion}::boolean = false OR xmin::text = ${version}::text)
           RETURNING id_pedido
         ),
         deleted AS (
@@ -478,7 +478,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         ),
         audited AS (
           INSERT INTO auditoria_pedidos (id_pedido, accion, datos_antes, datos_despues, resumen)
-          SELECT u.id_pedido, 'editado', ${beforeJson}::jsonb, ${afterJson}::jsonb, ${editResumen}
+          SELECT u.id_pedido, 'editado', ${beforeJson}::jsonb, ${afterJson}::jsonb, ${editResumen}::text
           FROM updated u
           RETURNING id
         )

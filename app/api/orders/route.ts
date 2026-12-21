@@ -240,11 +240,20 @@ export async function POST(request: Request) {
     const apellido = typeof customer.apellido === "string" ? customer.apellido.trim() : ""
     const createResumen = describeOrderCreated(total)
     const createResumenExtra = `${createResumen}. Turno completo: número extra`
+    // jsonb_build_object es VARIADIC "any": un $N sin cast falla con 42P18.
+    // El JSON se arma acá, igual que en PUT /api/orders/[id].
+    const createdAfterJson = JSON.stringify({
+      total,
+      nombre_cliente: nombreCliente,
+      apellido_cliente: apellido === "" ? null : apellido,
+      tipo_pedido: customer.tipoEntrega,
+      estado: "pendiente",
+    })
 
     await ensureOrderSafetySchema()
 
     const results = await sql.transaction([
-      sql`SELECT pg_advisory_xact_lock(${ORDER_ID_LOCK})`,
+      sql`SELECT pg_advisory_xact_lock(${ORDER_ID_LOCK}::bigint)`,
       sql`
         WITH rango AS (
           SELECT gs AS id_pedido
@@ -268,9 +277,9 @@ export async function POST(request: Request) {
         ),
         upsert AS (
           INSERT INTO clientes (nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento)
-          SELECT ${nombreCliente}, NULLIF(${apellido}, ''), ${telefono}, NULLIF(${direccionCompleta}, ''),
-                 NULLIF(${calleValue}, ''), NULLIF(${numeroValue}, ''), NULLIF(${pisoValue}, ''), NULLIF(${deptoValue}, '')
-          WHERE ${linkCustomer}
+          SELECT ${nombreCliente}::text, NULLIF(${apellido}::text, ''), ${telefono}::text, NULLIF(${direccionCompleta}::text, ''),
+                 NULLIF(${calleValue}::text, ''), NULLIF(${numeroValue}::text, ''), NULLIF(${pisoValue}::text, ''), NULLIF(${deptoValue}::text, '')
+          WHERE ${linkCustomer}::boolean
           ON CONFLICT (telefono) DO UPDATE SET
             nombre = COALESCE(NULLIF(EXCLUDED.nombre, ''), clientes.nombre),
             apellido = COALESCE(NULLIF(EXCLUDED.apellido, ''), clientes.apellido),
@@ -288,11 +297,11 @@ export async function POST(request: Request) {
             id_empleado, vendedor_numero, estado, total, observaciones, hora_creacion, costo_envio,
             fecha_retiro, fecha_envio, metodo_pago, tomado_por_telefono
           )
-          SELECT chosen.id_pedido, (SELECT id FROM upsert), ${nombreCliente}, NULLIF(${apellido}, ''), ${telefono},
-                 ${customer.tipoEntrega}, ${employeeId}, ${vendedorNumeroNormalizado}, 'pendiente', ${total},
-                 ${observaciones || ""}, NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires', ${shipping},
-                 ${fechaRetiroAjustada}, ${fechaEnvioAjustada}, ${customer.metodoPago || "efectivo"},
-                 ${Boolean(customer.tomadoPorTelefono)}
+          SELECT chosen.id_pedido, (SELECT id FROM upsert), ${nombreCliente}::text, NULLIF(${apellido}::text, ''), ${telefono}::text,
+                 ${customer.tipoEntrega}::text, ${employeeId}::int, ${vendedorNumeroNormalizado}::text, 'pendiente', ${total}::numeric,
+                 ${observaciones || ""}::text, NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires', ${shipping}::numeric,
+                 ${fechaRetiroAjustada}::timestamp, ${fechaEnvioAjustada}::timestamp, ${customer.metodoPago || "efectivo"}::text,
+                 ${Boolean(customer.tomadoPorTelefono)}::boolean
           FROM chosen
           RETURNING id_pedido
         ),
@@ -313,16 +322,10 @@ export async function POST(request: Request) {
         audited AS (
           INSERT INTO auditoria_pedidos (id_pedido, accion, datos_despues, resumen)
           SELECT i.id_pedido, 'creado',
-                 jsonb_build_object(
-                   'total', ${total},
-                   'nombre_cliente', ${nombreCliente},
-                   'apellido_cliente', NULLIF(${apellido}, ''),
-                   'tipo_pedido', ${customer.tipoEntrega},
-                   'estado', 'pendiente'
-                 ),
+                 ${createdAfterJson}::jsonb,
                  CASE
-                   WHEN (SELECT overflow FROM chosen) THEN ${createResumenExtra}
-                   ELSE ${createResumen}
+                   WHEN (SELECT overflow FROM chosen) THEN ${createResumenExtra}::text
+                   ELSE ${createResumen}::text
                  END
           FROM inserted i
           RETURNING id

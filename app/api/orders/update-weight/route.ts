@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
             peso_real: peso_real ?? null,
             subtotal: subtotalAmount,
           })}::jsonb,
-          ${`Peso actualizado en el detalle ${id_detalle}`}
+          ${`Peso actualizado en el detalle ${id_detalle}`}::text
         )
       `
     } catch (auditError) {
