@@ -508,8 +508,8 @@ export async function updateDetallePrecio(id_detalle: number, precio: number): P
   const db = getDatabase()
   await db`
     UPDATE detalle_pedido 
-    SET precio = ${precio}, subtotal = cantidad * ${precio}
-    WHERE id_detalle = ${id_detalle}
+    SET precio = ${precio}::numeric, subtotal = cantidad * ${precio}::numeric
+    WHERE id_detalle = ${id_detalle}::int
   `
 }
 
@@ -554,9 +554,9 @@ export async function searchCustomersByName(name: string): Promise<Cliente[]> {
   const db = getDatabase()
   return await db`
     SELECT * FROM clientes 
-    WHERE nombre ILIKE '%' || ${name} || '%'
-       OR apellido ILIKE '%' || ${name} || '%'
-       OR (nombre || ' ' || apellido) ILIKE '%' || ${name} || '%'
+    WHERE nombre ILIKE '%' || ${name}::text || '%'
+       OR apellido ILIKE '%' || ${name}::text || '%'
+       OR (nombre || ' ' || apellido) ILIKE '%' || ${name}::text || '%'
     ORDER BY fecha_actualizacion DESC 
     LIMIT 10
   `
@@ -567,7 +567,7 @@ export async function searchCustomersByApellido(apellido: string): Promise<Clien
   const db = getDatabase()
   return await db`
     SELECT * FROM clientes 
-    WHERE apellido ILIKE '%' || ${apellido} || '%'
+    WHERE apellido ILIKE '%' || ${apellido}::text || '%'
     ORDER BY apellido ASC, nombre ASC
     LIMIT 10
   `
@@ -602,13 +602,13 @@ export async function createOrUpdateCustomer(customerData: {
   if (existing) {
     const result = await db`
       UPDATE clientes 
-      SET nombre = COALESCE(NULLIF(${customerData.nombre}, ''), clientes.nombre),
-          apellido = COALESCE(NULLIF(${customerData.apellido || ""}, ''), clientes.apellido),
-          direccion = COALESCE(NULLIF(${customerData.direccion || ""}, ''), clientes.direccion),
-          calle = COALESCE(NULLIF(${customerData.calle || ""}, ''), clientes.calle),
-          numero_calle = COALESCE(NULLIF(${customerData.numero_calle || ""}, ''), clientes.numero_calle),
-          piso = COALESCE(NULLIF(${customerData.piso || ""}, ''), clientes.piso),
-          departamento = COALESCE(NULLIF(${customerData.departamento || ""}, ''), clientes.departamento),
+      SET nombre = COALESCE(NULLIF(${customerData.nombre}::text, ''), clientes.nombre),
+          apellido = COALESCE(NULLIF(${customerData.apellido || ""}::text, ''), clientes.apellido),
+          direccion = COALESCE(NULLIF(${customerData.direccion || ""}::text, ''), clientes.direccion),
+          calle = COALESCE(NULLIF(${customerData.calle || ""}::text, ''), clientes.calle),
+          numero_calle = COALESCE(NULLIF(${customerData.numero_calle || ""}::text, ''), clientes.numero_calle),
+          piso = COALESCE(NULLIF(${customerData.piso || ""}::text, ''), clientes.piso),
+          departamento = COALESCE(NULLIF(${customerData.departamento || ""}::text, ''), clientes.departamento),
           fecha_actualizacion = CURRENT_TIMESTAMP
       WHERE telefono = ${customerData.telefono}
       RETURNING *
@@ -1025,7 +1025,7 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
       LEFT JOIN clientes c ON p.id_cliente = c.id
       LEFT JOIN detalle_pedido dp ON p.id_pedido = dp.id_pedido
       LEFT JOIN productos pr ON dp.id_producto = pr.id_producto
-      WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
+      WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}::text
         AND LOWER(p.estado) <> 'cancelado'
         AND p.eliminado_en IS NULL
       GROUP BY p.id_pedido, p.nombre_cliente, p.apellido_cliente, p.telefono_cliente, c.id, c.nombre, c.apellido, c.telefono

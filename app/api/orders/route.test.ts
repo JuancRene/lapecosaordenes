@@ -234,6 +234,46 @@ describe("POST /api/orders — asignación de ID de pedido", () => {
     expect(insertCliente?.values).toContain("Ana")
   })
 
+  it("no manda parámetros sin cast a jsonb_build_object al crear el pedido", async () => {
+    const response = await POST(makeRequest(deliveryOrder))
+    expect(response.status).toBe(200)
+
+    const allocation = calls().find((call) => call.query.includes("auditoria_pedidos"))
+    expect(allocation?.query).not.toContain("jsonb_build_object")
+    expect(allocation?.query).not.toMatch(/NULLIF\(\?(?!::text)/)
+    expect(allocation?.query).toContain("?::jsonb")
+    expect(allocation?.query).toContain("THEN ?::text")
+    expect(allocation?.query).toContain("ELSE ?::text")
+    expect(allocation?.query).toContain("NULLIF(?::text, '')")
+    expect(allocation?.query).toContain("?::boolean")
+
+    const snapshot = allocation?.values.find((value) => typeof value === "string" && value.includes('"estado"'))
+    expect(JSON.parse(String(snapshot))).toEqual({
+      total: 2200,
+      nombre_cliente: "Ana",
+      apellido_cliente: "Pérez",
+      tipo_pedido: "envio",
+      estado: "pendiente",
+    })
+    expect(allocation?.values).toEqual(
+      expect.arrayContaining([
+        "Pedido nuevo, total $2.200",
+        "Pedido nuevo, total $2.200. Turno completo: número extra",
+      ]),
+    )
+  })
+
+  it("serializa el apellido vacío como null en la auditoría, igual que NULLIF", async () => {
+    const order = pickupOrder("2026-12-23T08:30")
+    const response = await POST(makeRequest({ ...order, customer: { ...order.customer, apellido: "   " } }))
+    expect(response.status).toBe(200)
+
+    const allocation = calls().find((call) => call.query.includes("auditoria_pedidos"))
+    const snapshot = allocation?.values.find((value) => typeof value === "string" && value.includes('"estado"'))
+    expect(JSON.parse(String(snapshot)).apellido_cliente).toBeNull()
+    expect(JSON.parse(String(snapshot)).nombre_cliente).toBe("Ana")
+  })
+
   it("rechaza un teléfono nuevo demasiado corto", async () => {
     const order = pickupOrder("2026-12-23T08:30")
     const response = await POST(makeRequest({ ...order, customer: { ...order.customer, telefono: "12" } }))

@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
         FROM pedidos
         WHERE LOWER(estado) = 'completado'
           AND eliminado_en IS NULL
-          AND TO_CHAR(COALESCE(fecha_retiro, fecha_envio), 'YYYY-MM-DD') = ${date}
+          AND TO_CHAR(COALESCE(fecha_retiro, fecha_envio), 'YYYY-MM-DD') = ${date}::text
       ),
       updated AS (
         UPDATE pedidos
