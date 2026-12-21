@@ -389,6 +389,23 @@ export function EditOrderClient({
     setOrderData({ ...orderData, [field]: value })
   }
 
+  const adjustPickupDate = (part: "day" | "month" | "year", amount: number) => {
+    const currentDate = orderData?.data_retirada ? createLocalDate(orderData.data_retirada) : new Date()
+    const nextDate = new Date(currentDate)
+
+    if (part === "day") nextDate.setDate(nextDate.getDate() + amount)
+    if (part === "month") nextDate.setMonth(nextDate.getMonth() + amount)
+    if (part === "year") nextDate.setFullYear(nextDate.getFullYear() + amount)
+
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    if (nextDate < today) return
+
+    const dateValue = formatLocalDate(nextDate).split("T")[0]
+    const timeValue = orderData?.data_retirada?.split("T")[1]?.substring(0, 5) || "08:30"
+    updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
+  }
+
   const handleTipoPedidoChange = (newTipo: "retiro" | "envio") => {
     if (!orderData) return
 
@@ -975,62 +992,52 @@ export function EditOrderClient({
 
   return (
     <div className="flex flex-col h-screen bg-background">
-      <div className="border-b bg-card p-4 flex-shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="outline" size="icon" onClick={() => router.back()}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div>
-              <h1 className="text-2xl font-bold">Editar Pedido #{orderId}</h1>
-              <p className="text-sm text-muted-foreground">
-                Editor: {employeeName || sessionStorage.getItem("employeeName") || "No identificado"}
-              </p>
-            </div>
+      <div className="border-b bg-card px-4 py-3 flex-shrink-0">
+        <div className="mx-auto flex w-full max-w-5xl items-center gap-3">
+          <Button variant="outline" size="icon" onClick={() => router.back()} aria-label="Volver">
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div>
+            <h1 className="text-xl font-bold">Editar Pedido #{orderId}</h1>
+            <p className="text-sm text-muted-foreground">
+              Editor: {employeeName || sessionStorage.getItem("employeeName") || "No identificado"}
+            </p>
           </div>
         </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-        <TabsList className="w-full justify-start rounded-none border-b h-14 bg-muted/30">
-          <TabsTrigger value="cliente" className="text-base px-8 h-12">
-            👤 Datos del Cliente
-          </TabsTrigger>
-          <TabsTrigger value="productos" className="text-base px-8 h-12">
-            🛒 Productos ({items.length})
-          </TabsTrigger>
+        <TabsList className="sr-only">
+          <TabsTrigger value="cliente">Datos del Cliente</TabsTrigger>
+          <TabsTrigger value="productos">Productos ({items.length})</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="cliente" className="flex-1 overflow-y-auto p-6 mt-0">
-          <Card className="max-w-5xl mx-auto">
-            <CardHeader>
-              <CardTitle>Información del Cliente y Pedido</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label className="text-sm font-medium">Tipo de Entrega *</Label>
-                <div className="flex gap-2 mt-2">
-                  <Button
-                    type="button"
-                    variant={orderData?.tipo_pedido === "retiro" ? "default" : "outline"}
-                    onClick={() => handleTipoPedidoChange("retiro")}
-                    className="flex-1 h-12 text-base font-semibold"
-                  >
-                    🏪 Retiro
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={orderData?.tipo_pedido === "envio" ? "default" : "outline"}
-                    onClick={() => handleTipoPedidoChange("envio")}
-                    className="flex-1 h-12 text-base font-semibold"
-                  >
-                    🚚 Envío
-                  </Button>
+        <TabsContent value="cliente" className="flex-1 overflow-y-auto p-4 mt-0">
+          <Card className="mx-auto w-full max-w-5xl rounded-xl border-primary/20 shadow-sm">
+            <CardHeader className="flex flex-col gap-3 px-5 pb-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <CardTitle className="text-base font-semibold">Datos del Cliente</CardTitle>
+              <div className="flex flex-wrap gap-3">
+                <div className="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
+                  <Label htmlFor="numero-vendedor" className="text-[10px] font-semibold uppercase text-primary">
+                    Número de vendedor *
+                  </Label>
+                  <Input
+                    id="numero-vendedor"
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
+                    value={orderData?.vendedor_numero ?? ""}
+                    onChange={(event) => updateOrderField("vendedor_numero", event.target.value)}
+                    placeholder="N.º"
+                    className="mt-1 h-9 w-24 border-primary bg-background text-sm"
+                  />
                 </div>
               </div>
-
+            </CardHeader>
+            <CardContent className="flex flex-col gap-5 px-5 pb-6">
               {/* Cambiando orden de campos en edición: Apellido primero, luego Nombre */}
-              <div className="grid gap-4 md:grid-cols-3">
+              <div className="grid gap-3 md:grid-cols-3">
                 <div>
                   <Label htmlFor="apellido" className="text-sm font-medium">
                     Apellido*
@@ -1069,60 +1076,133 @@ export function EditOrderClient({
                 </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-3">
-                <div>
-                  <Label htmlFor="numero-vendedor" className="text-sm font-medium">Número de vendedor *</Label>
-                  <Input
-                    id="numero-vendedor"
-                    type="number"
-                    min="0"
-                    step="1"
-                    inputMode="numeric"
-                    value={orderData?.vendedor_numero ?? ""}
-                    onChange={(event) => updateOrderField("vendedor_numero", event.target.value)}
-                    placeholder="N.º"
-                    className="mt-1 h-10 text-sm border-primary"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="estado-pedido" className="text-sm font-medium">Estado del pedido *</Label>
-                  <select
-                    id="estado-pedido"
-                    value={orderData?.estado || "pendiente"}
-                    onChange={(event) => updateOrderField("estado", event.target.value)}
-                    className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    <option value="pendiente">Pendiente</option>
-                    <option value="en cocina">En cocina</option>
-                    <option value="para retirar">Para retirar</option>
-                    <option value="para enviar">Para enviar</option>
-                    <option value="completado">Completado</option>
-                    <option value="cancelado">Cancelado</option>
-                    <option value="Activo">Activo</option>
-                    <option value="Completado">Completado (registro actual)</option>
-                    <option value="Cancelado">Cancelado (registro actual)</option>
-                  </select>
-                </div>
-              </div>
 
-              <div className="flex items-center gap-2 p-3 bg-muted/30 rounded-lg">
-                <input
-                  type="checkbox"
-                  id="tomado-por-telefono"
-                  checked={orderData?.tomado_por_telefono || false}
-                  onChange={(e) => updateOrderField("tomado_por_telefono", e.target.checked)}
-                  className="w-5 h-5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
-                />
-                <Label htmlFor="tomado-por-telefono" className="text-sm font-medium cursor-pointer">
-                  📞 Tomado por teléfono
-                </Label>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <Label className="text-sm font-medium">¿Pedido tomado por teléfono? *</Label>
+                  <div className="mt-2 flex gap-2" role="group" aria-label="¿Pedido tomado por teléfono?">
+                    <Button
+                      type="button"
+                      variant={orderData?.tomado_por_telefono ? "default" : "outline"}
+                      aria-pressed={orderData?.tomado_por_telefono === true}
+                      onClick={() => updateOrderField("tomado_por_telefono", true)}
+                      className="h-14 w-24 text-sm"
+                    >
+                      Sí
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={!orderData?.tomado_por_telefono ? "default" : "outline"}
+                      aria-pressed={orderData?.tomado_por_telefono === false}
+                      onClick={() => updateOrderField("tomado_por_telefono", false)}
+                      className="h-14 w-24 text-sm"
+                    >
+                      No
+                    </Button>
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium">Tipo de Entrega *</Label>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      variant={orderData?.tipo_pedido === "retiro" ? "default" : "outline"}
+                      aria-pressed={orderData?.tipo_pedido === "retiro"}
+                      onClick={() => handleTipoPedidoChange("retiro")}
+                      className="h-14 text-sm"
+                    >
+                      Retiro
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={orderData?.tipo_pedido === "envio" ? "default" : "outline"}
+                      aria-pressed={orderData?.tipo_pedido === "envio"}
+                      onClick={() => handleTipoPedidoChange("envio")}
+                      className="h-14 text-sm"
+                    >
+                      Envío
+                    </Button>
+                  </div>
+                </div>
               </div>
               {/* </CHANGE> */}
 
               {orderData?.tipo_pedido === "retiro" && (
                 <div>
-                  <Label className="text-sm font-medium">Fecha y Hora de Retiro (Opcional)</Label>
-                  <div className="flex gap-2 mt-2">
+                  <Label className="text-sm font-medium">Fecha y Turno de Retiro (Obligatorio)</Label>
+                  <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="flex items-center justify-center gap-2">
+                      {(["day", "month", "year"] as const).map((part, index) => {
+                        const selectedDate = orderData.data_retirada
+                          ? createLocalDate(orderData.data_retirada)
+                          : new Date()
+                        const value =
+                          part === "day"
+                            ? selectedDate.getDate().toString().padStart(2, "0")
+                            : part === "month"
+                              ? (selectedDate.getMonth() + 1).toString().padStart(2, "0")
+                              : selectedDate.getFullYear().toString()
+                        const label = part === "day" ? "día" : part === "month" ? "mes" : "año"
+
+                        return (
+                          <div className="flex items-center gap-2" key={part}>
+                            <div className="flex flex-col items-center gap-1">
+                              <button
+                                type="button"
+                                aria-label={`Aumentar ${label}`}
+                                onClick={() => adjustPickupDate(part, 1)}
+                                className="size-12 rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105"
+                              >
+                                <ChevronUp className="mx-auto size-4" strokeWidth={3} />
+                              </button>
+                              <span className="min-w-10 text-center text-2xl font-bold tabular-nums text-foreground">
+                                {value}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label={`Disminuir ${label}`}
+                                onClick={() => adjustPickupDate(part, -1)}
+                                className="size-12 rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105"
+                              >
+                                <ChevronDown className="mx-auto size-4" strokeWidth={3} />
+                              </button>
+                            </div>
+                            {index < 2 && <span className="text-xl font-bold text-muted-foreground">/</span>}
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Turno de retiro">
+                      <Button
+                        type="button"
+                        variant={Number(orderData.data_retirada?.split("T")[1]?.slice(0, 2) || "8") < 14 ? "default" : "outline"}
+                        aria-pressed={Number(orderData.data_retirada?.split("T")[1]?.slice(0, 2) || "8") < 14}
+                        onClick={() => {
+                          const dateValue = orderData.data_retirada?.split("T")[0] || formatLocalDate(new Date()).split("T")[0]
+                          updateOrderField("data_retirada", `${dateValue}T08:30`)
+                        }}
+                        className="h-14 w-full text-sm"
+                      >
+                        Turno mañana
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={Number(orderData.data_retirada?.split("T")[1]?.slice(0, 2) || "8") >= 14 ? "default" : "outline"}
+                        aria-pressed={Number(orderData.data_retirada?.split("T")[1]?.slice(0, 2) || "8") >= 14}
+                        onClick={() => {
+                          const dateValue = orderData.data_retirada?.split("T")[0] || formatLocalDate(new Date()).split("T")[0]
+                          updateOrderField("data_retirada", `${dateValue}T17:30`)
+                        }}
+                        className="h-14 w-full text-sm"
+                      >
+                        Turno tarde
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Horarios disponibles: 8:30–13:30 (mañana) o 17:30–21:00 (tarde)
+                  </p>
+                  <div className="hidden">
                     <div className="flex-1 border-2 border-primary rounded-lg p-3 bg-background border-none px-0 py-0">
                       <div className="flex items-center justify-center gap-2">
                         {/* Day selector */}
@@ -1137,7 +1217,7 @@ export function EditOrderClient({
                               newDate.setDate(newDate.getDate() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1160,7 +1240,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1180,7 +1260,7 @@ export function EditOrderClient({
                               newDate.setMonth(newDate.getMonth() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1203,7 +1283,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1223,7 +1303,7 @@ export function EditOrderClient({
                               newDate.setFullYear(newDate.getFullYear() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1246,7 +1326,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1294,7 +1374,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1336,7 +1416,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1381,7 +1461,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1425,7 +1505,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1433,9 +1513,6 @@ export function EditOrderClient({
                       </div>
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-2">
-                    Horarios disponibles: 8:30-13:30hs (mañana) o 17:30-21:00hs (tarde)
-                  </p>
                 </div>
               )}
 
@@ -1457,7 +1534,7 @@ export function EditOrderClient({
                               newDate.setDate(newDate.getDate() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1480,7 +1557,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1500,7 +1577,7 @@ export function EditOrderClient({
                               newDate.setMonth(newDate.getMonth() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1523,7 +1600,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1543,7 +1620,7 @@ export function EditOrderClient({
                               newDate.setFullYear(newDate.getFullYear() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1566,7 +1643,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1623,7 +1700,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1676,7 +1753,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1720,7 +1797,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1763,7 +1840,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1854,84 +1931,74 @@ export function EditOrderClient({
                       className="mt-1 h-10 text-sm border-primary"
                     />
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium">Método de Pago *</Label>
-                    <div className="flex gap-2 mt-2">
-                      <Button
-                        type="button"
-                        variant={orderData.metodo_pagamento === "efectivo" ? "default" : "outline"}
-                        onClick={() => updateOrderField("metodo_pagamento", "efectivo")}
-                        className="flex-1 h-9 text-sm"
-                      >
-                        💵 Efectivo
-                      </Button>
-                      <Button
-                        type="button"
-                        variant={
-                          orderData.metodo_pagamento === "debito" || orderData.metodo_pagamento === "tarjeta"
-                            ? "default"
-                            : "outline"
-                        }
-                        onClick={() => updateOrderField("metodo_pagamento", "tarjeta")}
-                        className="flex-1 h-9 text-sm"
-                      >
-                        💳 Tarjeta
-                      </Button>
-                    </div>
-                  </div>
                 </>
               )}
 
-              {orderData?.tipo_pedido === "retiro" && (
-                <div>
-                  <Label className="text-sm font-medium">Método de Pago *</Label>
-                  <div className="mt-2 flex gap-2">
-                    <Button
-                      type="button"
-                      variant={orderData.metodo_pagamento === "efectivo" ? "default" : "outline"}
-                      onClick={() => updateOrderField("metodo_pagamento", "efectivo")}
-                      className="h-9 flex-1 text-sm"
-                    >
-                      Efectivo
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={orderData.metodo_pagamento === "debito" || orderData.metodo_pagamento === "tarjeta" ? "default" : "outline"}
-                      onClick={() => updateOrderField("metodo_pagamento", "tarjeta")}
-                      className="h-9 flex-1 text-sm"
-                    >
-                      Tarjeta
-                    </Button>
-                  </div>
-                </div>
-              )}
+              <details className="border-t border-border pt-3">
+                    <summary className="cursor-pointer text-sm font-semibold text-foreground">
+                      Más datos del pedido
+                    </summary>
+                    <div className="mt-4 flex flex-col gap-4">
+                      <div>
+                        <Label htmlFor="estado-pedido" className="text-sm font-medium">Estado del pedido *</Label>
+                        <select
+                          id="estado-pedido"
+                          value={orderData?.estado || "pendiente"}
+                          onChange={(event) => updateOrderField("estado", event.target.value)}
+                          className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                        >
+                          <option value="pendiente">Pendiente</option>
+                          <option value="en cocina">En cocina</option>
+                          <option value="para retirar">Para retirar</option>
+                          <option value="para enviar">Para enviar</option>
+                          <option value="completado">Completado</option>
+                          <option value="cancelado">Cancelado</option>
+                          <option value="Activo">Activo</option>
+                          <option value="Completado">Completado (registro actual)</option>
+                          <option value="Cancelado">Cancelado (registro actual)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium">Método de Pago *</Label>
+                        <div className="mt-2 flex gap-2">
+                          <Button
+                            type="button"
+                            variant={orderData.metodo_pagamento === "efectivo" ? "default" : "outline"}
+                            onClick={() => updateOrderField("metodo_pagamento", "efectivo")}
+                            className="h-12 flex-1 text-sm"
+                          >
+                            Efectivo
+                          </Button>
+                          <Button
+                            type="button"
+                            variant={orderData.metodo_pagamento === "debito" || orderData.metodo_pagamento === "tarjeta" ? "default" : "outline"}
+                            onClick={() => updateOrderField("metodo_pagamento", "tarjeta")}
+                            className="h-12 flex-1 text-sm"
+                          >
+                            Tarjeta
+                          </Button>
+                        </div>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium">Observaciones</Label>
+                        <Textarea
+                          value={orderData.observacoes || ""}
+                          onChange={(e) => updateOrderField("observacoes", e.target.value)}
+                          rows={3}
+                          placeholder="Observaciones adicionales..."
+                          className="mt-2 p-3 text-base border-2 rounded-xl focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </details>
 
-              <div>
-                <Label className="text-sm font-medium">Observaciones</Label>
-                <Textarea
-                  value={orderData.observacoes || ""}
-                  onChange={(e) => updateOrderField("observacoes", e.target.value)}
-                  rows={3}
-                  placeholder="Observaciones adicionales..."
-                  className="mt-2 p-3 text-base border-2 rounded-xl focus:border-primary focus:outline-none"
-                />
-              </div>
-
-              <div className="flex gap-3 pt-4">
-                <Button
-                  onClick={() => router.back()}
-                  variant="outline"
-                  className="flex-1 h-12 text-base font-semibold bg-gray-800/50 hover:bg-gray-700/50 text-white border-gray-700 rounded-xl"
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  onClick={() => setActiveTab("productos")}
-                  className="flex-1 h-12 text-base font-bold bg-gradient-to-r from-primary to-primary/80"
-                >
-                  Continuar a Productos →
-                </Button>
-              </div>
+              <Button
+                type="button"
+                onClick={() => setActiveTab("productos")}
+                className="h-14 w-full text-base font-bold shadow-md"
+              >
+                Continuar con el Pedido
+              </Button>
             </CardContent>
           </Card>
         </TabsContent>
