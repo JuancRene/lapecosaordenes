@@ -192,6 +192,22 @@ describe("PUT /api/orders/[id] — edición de pedidos", () => {
     expect(calls.some((c) => c.query.includes("UPDATE clientes"))).toBe(false)
   })
 
+  it("mantiene aislado el pedido cuando el teléfono es el placeholder 0", async () => {
+    const calls = mockWithPhoneOwner(9)
+
+    const response = await PUT(
+      makeRequest({ ...validOrder, telefono_cliente: "0" }),
+      { params: Promise.resolve({ id: "21" }) },
+    )
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.cliente_reasignado).toBe(false)
+    expect(calls.some((call) => call.query.includes("SELECT id FROM clientes WHERE telefono"))).toBe(false)
+    expect(calls.some((call) => call.query.includes("UPDATE clientes"))).toBe(false)
+    expect(calls.find((call) => call.query.includes("UPDATE pedidos"))?.values[0]).toBeNull()
+  })
+
   it("si el teléfono no es de otro cliente, actualiza el cliente del pedido como antes", async () => {
     const calls = mockWithPhoneOwner(null)
 

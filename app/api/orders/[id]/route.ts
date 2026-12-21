@@ -204,12 +204,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       if (editor.length === 0) return NextResponse.json({ error: "El empleado editor no existe." }, { status: 400 })
     }
 
-    let customerId = existingOrders[0].id_cliente as number | null
-    // Si el teléfono ya es de otro cliente, el pedido pasa a ese cliente (igual que al crear un pedido con
-    // ese teléfono). No se modifica ni el cliente nuevo ni el anterior: el cliente anterior puede tener otros
-    // pedidos (por ejemplo un cliente "X" usado de reemplazo) y no tiene que cambiar.
+    const placeholderPhone = telefono === "0"
+    let customerId = placeholderPhone ? null : (existingOrders[0].id_cliente as number | null)
+    // A placeholder phone is not a customer identifier. Detach this order from any legacy shared placeholder
+    // customer instead of changing the customer record and thereby changing unrelated orders.
     let reassignedCustomerId: number | null = null
-    if (customerId) {
+    if (placeholderPhone) {
+      customerId = null
+    } else if (customerId) {
       const duplicatePhone = await sql`SELECT id FROM clientes WHERE telefono = ${telefono} AND id <> ${customerId} LIMIT 1`
       if (duplicatePhone.length > 0) {
         customerId = duplicatePhone[0].id as number
@@ -234,7 +236,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const completedAt = estado.toLowerCase() === "completado" ? new Date().toISOString() : null
     const transactionQueries = [
       // Al pasar el pedido a otro cliente existente no se pisan los datos de ese cliente.
-      ...(reassignedCustomerId !== null
+      ...(placeholderPhone || reassignedCustomerId !== null
         ? []
         : [
             sql`
