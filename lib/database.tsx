@@ -1,5 +1,6 @@
 // Database connection and query utilities
 import { neon } from "@neondatabase/serverless"
+import { ensureOrderSafetySchema } from "./order-safety"
 
 interface DatabaseClient {
   (strings: TemplateStringsArray, ...values: unknown[]): Promise<any[]>
@@ -378,6 +379,7 @@ export async function addDetallePedido(detalleData: {
 }
 
 export async function getPedidosWithDetails(): Promise<any[]> {
+  await ensureOrderSafetySchema()
   const db = getDatabase()
 
   try {
@@ -412,6 +414,7 @@ export async function getPedidosWithDetails(): Promise<any[]> {
       LEFT JOIN empleados e1 ON p.id_empleado = e1.id_empleado
       LEFT JOIN empleados e2 ON p.id_empleado_editor = e2.id_empleado
       LEFT JOIN clientes c ON p.id_cliente = c.id
+      WHERE p.eliminado_en IS NULL
       ORDER BY p.id_pedido DESC
     `
 
@@ -465,15 +468,35 @@ export async function getDetallePedido(id_pedido: number): Promise<DetallePedido
 }
 
 export async function updatePedidoEstado(id_pedido: number, estado: string): Promise<void> {
+  await ensureOrderSafetySchema()
   const db = getDatabase()
 
   const hora_completado = estado?.toLowerCase() === "completado" ? new Date().toISOString() : null
 
   try {
-    const result = await db`
-      UPDATE pedidos 
-      SET estado = ${estado}, hora_completado = ${hora_completado}
-      WHERE id_pedido = ${id_pedido}
+    await db`
+      WITH antes AS (
+        SELECT id_pedido, estado
+        FROM pedidos
+        WHERE id_pedido = ${id_pedido} AND eliminado_en IS NULL
+      ),
+      updated AS (
+        UPDATE pedidos
+        SET estado = ${estado}, hora_completado = ${hora_completado}
+        WHERE id_pedido IN (SELECT id_pedido FROM antes)
+        RETURNING id_pedido, estado
+      ),
+      audited AS (
+        INSERT INTO auditoria_pedidos (id_pedido, accion, datos_antes, datos_despues, resumen)
+        SELECT u.id_pedido, 'estado',
+               jsonb_build_object('estado', a.estado),
+               jsonb_build_object('estado', u.estado),
+               'estado ' || COALESCE(a.estado, '') || ' → ' || COALESCE(u.estado, '')
+        FROM antes a
+        JOIN updated u ON u.id_pedido = a.id_pedido
+        RETURNING id
+      )
+      SELECT id_pedido FROM updated
     `
   } catch (error) {
     console.error(`DB: Error in updatePedidoEstado:`, error)
@@ -777,6 +800,7 @@ export async function generatePrintableTicket(id_pedido: number): Promise<string
 }
 
 export async function getPedidos(): Promise<Pedido[]> {
+  await ensureOrderSafetySchema()
   const db = getDatabase()
 
   try {
@@ -792,6 +816,7 @@ export async function getPedidos(): Promise<Pedido[]> {
       LEFT JOIN clientes c ON p.id_cliente = c.id
       LEFT JOIN empleados e1 ON p.id_empleado = e1.id_empleado 
       LEFT JOIN empleados e2 ON p.id_empleado_editor = e2.id_empleado
+      WHERE p.eliminado_en IS NULL
       ORDER BY p.id_pedido DESC
     `
 
@@ -874,15 +899,93 @@ export async function getPedidoWithDetails(idPedido: number): Promise<{ order: a
   }
 }
 
-export async function deletePedido(id_pedido: number): Promise<void> {
+export async function deletePedido(id_pedido: number): Promise<boolean> {
+  await ensureOrderSafetySchema()
   const db = getDatabase()
-  await db.transaction([
-    db`DELETE FROM detalle_pedido WHERE id_pedido = ${id_pedido}`,
-    db`DELETE FROM pedidos WHERE id_pedido = ${id_pedido}`,
-  ])
+  const rows = await db`
+    WITH antes AS (
+      SELECT id_pedido, estado, total, nombre_cliente, apellido_cliente
+      FROM pedidos
+      WHERE id_pedido = ${id_pedido} AND eliminado_en IS NULL
+    ),
+    updated AS (
+      UPDATE pedidos
+      SET eliminado_en = NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires'
+      WHERE id_pedido = ${id_pedido} AND eliminado_en IS NULL
+      RETURNING id_pedido
+    ),
+    audited AS (
+      INSERT INTO auditoria_pedidos (id_pedido, accion, datos_antes, resumen)
+      SELECT a.id_pedido, 'eliminado',
+             jsonb_build_object(
+               'estado', a.estado,
+               'total', a.total,
+               'nombre_cliente', a.nombre_cliente,
+               'apellido_cliente', a.apellido_cliente
+             ),
+             'Enviado a la papelera. El número se conserva para poder restaurarlo.'
+      FROM antes a
+      JOIN updated u ON u.id_pedido = a.id_pedido
+      RETURNING id
+    )
+    SELECT id_pedido FROM updated
+  `
+  return rows.length > 0
+}
+
+export async function restorePedido(id_pedido: number): Promise<boolean> {
+  await ensureOrderSafetySchema()
+  const db = getDatabase()
+  const rows = await db`
+    WITH antes AS (
+      SELECT id_pedido, estado, total, nombre_cliente, apellido_cliente, eliminado_en
+      FROM pedidos
+      WHERE id_pedido = ${id_pedido} AND eliminado_en IS NOT NULL
+    ),
+    updated AS (
+      UPDATE pedidos
+      SET eliminado_en = NULL
+      WHERE id_pedido = ${id_pedido} AND eliminado_en IS NOT NULL
+      RETURNING id_pedido
+    ),
+    audited AS (
+      INSERT INTO auditoria_pedidos (id_pedido, accion, datos_antes, resumen)
+      SELECT a.id_pedido, 'restaurado',
+             jsonb_build_object('estado', a.estado, 'total', a.total, 'eliminado_en', a.eliminado_en),
+             'Restaurado desde la papelera con el mismo número'
+      FROM antes a
+      JOIN updated u ON u.id_pedido = a.id_pedido
+      RETURNING id
+    )
+    SELECT id_pedido FROM updated
+  `
+  return rows.length > 0
+}
+
+export async function getPedidosEliminados(): Promise<any[]> {
+  await ensureOrderSafetySchema()
+  const db = getDatabase()
+  return await db`
+    SELECT id_pedido, eliminado_en, nombre_cliente, apellido_cliente, total, estado, tipo_pedido
+    FROM pedidos
+    WHERE eliminado_en IS NOT NULL
+    ORDER BY eliminado_en DESC, id_pedido DESC
+  `
+}
+
+export async function getAuditoriaPedido(id_pedido: number): Promise<any[]> {
+  await ensureOrderSafetySchema()
+  const db = getDatabase()
+  return await db`
+    SELECT id, id_pedido, accion, datos_antes, datos_despues, resumen, fecha
+    FROM auditoria_pedidos
+    WHERE id_pedido = ${id_pedido}
+    ORDER BY fecha DESC, id DESC
+  `
 }
 
 export async function getPedidosByDate(date: string): Promise<any[]> {
+  await ensureOrderSafetySchema()
   const db = getDatabase()
 
   try {
@@ -924,6 +1027,7 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
       LEFT JOIN productos pr ON dp.id_producto = pr.id_producto
       WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
         AND LOWER(p.estado) <> 'cancelado'
+        AND p.eliminado_en IS NULL
       GROUP BY p.id_pedido, p.nombre_cliente, p.apellido_cliente, p.telefono_cliente, c.id, c.nombre, c.apellido, c.telefono
       ORDER BY COALESCE(p.fecha_retiro, p.fecha_envio, p.hora_creacion) DESC
     `

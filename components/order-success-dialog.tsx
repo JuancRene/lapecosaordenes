@@ -15,6 +15,7 @@ interface OrderSuccessDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   orderId: number
+  overflow?: boolean
   onNewOrder: () => void
   onPrintTicket: (copies?: number, forClient?: boolean) => void
 }
@@ -23,6 +24,7 @@ export function OrderSuccessDialog({
   open,
   onOpenChange,
   orderId,
+  overflow = false,
   onNewOrder,
   onPrintTicket,
 }: OrderSuccessDialogProps) {
@@ -63,6 +65,12 @@ export function OrderSuccessDialog({
           <p className="text-2xl font-bold text-primary">#{orderId.toString().padStart(4, "0")}</p>
           <p className="text-sm text-muted-foreground">Número de Pedido</p>
         </div>
+
+        {overflow ? (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" role="status">
+            Turno completo: se asignó el número extra #{orderId}.
+          </div>
+        ) : null}
 
         <DialogFooter className="flex-col gap-2 sm:flex-col">
           <Button onClick={() => handlePrint(false)} className="w-full gap-2">

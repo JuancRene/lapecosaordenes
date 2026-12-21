@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { calculatePedidoTotal, getDatabase } from "@/lib/database"
+import { ensureOrderSafetySchema } from "@/lib/order-safety"
 
 export async function POST(request: NextRequest) {
   let body
@@ -58,6 +59,27 @@ export async function POST(request: NextRequest) {
     const id_pedido = updateResult[0].id_pedido
 
     await calculatePedidoTotal(id_pedido)
+
+    try {
+      await ensureOrderSafetySchema()
+      await db`
+        INSERT INTO auditoria_pedidos (id_pedido, accion, datos_despues, resumen)
+        VALUES (
+          ${id_pedido},
+          'pesado',
+          ${JSON.stringify({
+            id_detalle,
+            cantidad,
+            precio,
+            peso_real: peso_real ?? null,
+            subtotal: subtotalAmount,
+          })}::jsonb,
+          ${`Peso actualizado en el detalle ${id_detalle}`}
+        )
+      `
+    } catch (auditError) {
+      console.error("No se pudo registrar la auditoría de pesado:", auditError)
+    }
 
     const pedidoCompleto = await db`
       SELECT 

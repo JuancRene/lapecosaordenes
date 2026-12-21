@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { getDeliveryDay, getDeliveryShift, matchesProductionShift } from "./delivery-date"
-import { pickOrderId, serviceDateError, ticketRangeFor } from "./order-ids"
+import { pickOrderId, pickOrderIdOrOverflow, serviceDateError, ticketRangeFor } from "./order-ids"
 import { roundMoney, sumRounded } from "./order-money"
 import { isCompletedStatus, normalizeOrderStatus } from "./order-status"
 
@@ -16,6 +16,21 @@ describe("números de pedido", () => {
     expect(pickOrderId([1], { min: 1, max: 50 })).toBe(2)
     const full = Array.from({ length: 50 }, (_, index) => index + 1)
     expect(pickOrderId(full, { min: 1, max: 50 })).toBeNull()
+  })
+
+  it("si el rango del turno está lleno asigna el primer libre desde 801 sin pisar uno ocupado", () => {
+    const fullMorning = Array.from({ length: 50 }, (_, index) => index + 1)
+    expect(pickOrderIdOrOverflow([1, 2], { min: 1, max: 50 })).toEqual({ id: 3, overflow: false })
+    expect(pickOrderIdOrOverflow(fullMorning, { min: 1, max: 50 })).toEqual({ id: 801, overflow: true })
+    expect(pickOrderIdOrOverflow([...fullMorning, 801, 802], { min: 1, max: 50 })).toEqual({
+      id: 803,
+      overflow: true,
+    })
+    const fullAfternoon = Array.from({ length: 150 }, (_, index) => index + 101)
+    expect(pickOrderIdOrOverflow([...fullAfternoon, 801], { min: 101, max: 250 })).toEqual({
+      id: 802,
+      overflow: true,
+    })
   })
 
   it("exige un día de fiesta con hora", () => {

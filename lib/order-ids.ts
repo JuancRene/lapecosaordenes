@@ -83,6 +83,34 @@ export function pickOrderId(taken: Iterable<number>, range: IdRange): number | n
   return null
 }
 
+/** Numeración extra cuando el rango del turno está lleno. 801 queda libre del 1–800 de las fiestas. */
+export const OVERFLOW_ID_MIN = 801
+export const OVERFLOW_ID_MAX = 9999
+
+export function pickOverflowOrderId(
+  taken: Iterable<number>,
+  min = OVERFLOW_ID_MIN,
+  max = OVERFLOW_ID_MAX,
+): number | null {
+  const used = new Set(taken)
+  for (let id = min; id <= max; id += 1) {
+    if (!used.has(id)) return id
+  }
+  return null
+}
+
+/** El rango del turno primero. Si está lleno, el primer número libre desde 801. Nunca pisa un id ocupado, tampoco uno en la papelera. */
+export function pickOrderIdOrOverflow(
+  taken: Iterable<number>,
+  range: IdRange,
+): { id: number; overflow: boolean } | null {
+  const primary = pickOrderId(taken, range)
+  if (primary != null) return { id: primary, overflow: false }
+  const extra = pickOverflowOrderId(taken)
+  if (extra != null) return { id: extra, overflow: true }
+  return null
+}
+
 export function isPlaceholderPhone(phone: string): boolean {
   return phone.trim() === "0"
 }

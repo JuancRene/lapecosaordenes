@@ -117,6 +117,7 @@ export default function OrderInterface({
   const [showSuccessDialog, setShowSuccessDialog] = useState(false)
   const [isProcessingOrder, setIsProcessingOrder] = useState(false)
   const [lastOrderId, setLastOrderId] = useState<number | null>(null)
+  const [lastOrderOverflow, setLastOrderOverflow] = useState(false)
   const [showOrdersDashboard, setShowOrdersDashboard] = useState(false)
   const [customerSearchTerm, setCustomerSearchTerm] = useState("")
   const [customerSearchResults, setCustomerSearchResults] = useState<Cliente[]>([])
@@ -1480,6 +1481,7 @@ cantidad: item.cantidad,
 
       const orderId = isEditMode && editingOrderId ? editingOrderId : data.orderId
       setLastOrderId(orderId)
+      setLastOrderOverflow(data.overflow === true)
       setShowConfirmDialog(false) // Use setShowConfirmDialog instead of showConfirmation
       // Show OrderSuccessDialog instead of toast
       setShowSuccessDialog(true)
@@ -2138,6 +2140,7 @@ id_producto: item.produto.id_produto,
 
       const orderId = isEditMode && editingOrderId ? editingOrderId : data.orderId
       setLastOrderId(orderId)
+      setLastOrderOverflow(data.overflow === true)
       setShowConfirmDialog(false)
       setShowSuccessDialog(true)
 
@@ -4733,6 +4736,7 @@ id_producto: item.produto.id_produto,
         open={showSuccessDialog && lastOrderId !== null}
         onOpenChange={setShowSuccessDialog}
         orderId={lastOrderId || 0}
+        overflow={lastOrderOverflow}
         onNewOrder={handleNewOrder}
         onPrintTicket={handlePrintTicket}
       />

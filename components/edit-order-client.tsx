@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ProductDialog } from "@/components/ui/product-dialog"
 import { CustomerSearch, type CustomerSearchResult } from "@/components/customer-search"
 import { ArrowLeft, Trash2, Search, ShoppingCart, Edit2, ChevronUp, ChevronDown } from "lucide-react"
+import { OrderHistoryButton } from "@/components/order-history-button"
 import type { Produto } from "@/lib/database"
 import { formatPrice } from "@/lib/utils"
 
@@ -1091,6 +1092,9 @@ export function EditOrderClient({
             <p className="text-sm text-muted-foreground">
               Editor: {employeeName || sessionStorage.getItem("employeeName") || "No identificado"}
             </p>
+          </div>
+          <div className="ml-auto">
+            <OrderHistoryButton orderId={orderId} showLabel />
           </div>
         </div>
       </div>

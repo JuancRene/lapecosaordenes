@@ -5,12 +5,15 @@ import {
   isPlaceholderPhone,
   MIN_NEW_PHONE_DIGITS,
   ORDER_ID_LOCK,
+  OVERFLOW_ID_MAX,
+  OVERFLOW_ID_MIN,
   phoneDigits,
   serviceDateError,
   ticketRangeFor,
   timestampFromClock,
 } from "@/lib/order-ids"
 import { nullableNumber, roundMoney, sqlNumber } from "@/lib/order-money"
+import { describeOrderCreated, ensureOrderSafetySchema, isOverflowFlag } from "@/lib/order-safety"
 
 const sql = neon(process.env.DATABASE_URL!)
 
@@ -236,16 +239,33 @@ export async function POST(request: Request) {
     const shipping = customer.tipoEntrega === "envio" ? roundMoney(Number(costo_envio ?? 0)) : 0
     const total = itemsTotal + shipping
     const apellido = typeof customer.apellido === "string" ? customer.apellido.trim() : ""
+    const createResumen = describeOrderCreated(total)
+    const createResumenExtra = `${createResumen}. Turno completo: número extra`
+
+    await ensureOrderSafetySchema()
 
     const results = await sql.transaction([
       sql`SELECT pg_advisory_xact_lock(${ORDER_ID_LOCK})`,
       sql`
-        WITH chosen AS (
+        WITH rango AS (
           SELECT gs AS id_pedido
           FROM generate_series(${idRange.min}::int, ${idRange.max}::int) gs
           WHERE NOT EXISTS (SELECT 1 FROM pedidos p WHERE p.id_pedido = gs)
           ORDER BY gs
           LIMIT 1
+        ),
+        extra AS (
+          SELECT gs AS id_pedido
+          FROM generate_series(${OVERFLOW_ID_MIN}::int, ${OVERFLOW_ID_MAX}::int) gs
+          WHERE NOT EXISTS (SELECT 1 FROM rango)
+            AND NOT EXISTS (SELECT 1 FROM pedidos p WHERE p.id_pedido = gs)
+          ORDER BY gs
+          LIMIT 1
+        ),
+        chosen AS (
+          SELECT id_pedido, false AS overflow FROM rango
+          UNION ALL
+          SELECT id_pedido, true AS overflow FROM extra
         ),
         upsert AS (
           INSERT INTO clientes (nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento)
@@ -290,22 +310,47 @@ export async function POST(request: Request) {
             ${observations}::text[], ${units}::text[], ${weights}::text[]
           ) AS d(product_id, cantidad, precio, subtotal, observaciones, unidad, peso)
           RETURNING id_detalle
+        ),
+        audited AS (
+          INSERT INTO auditoria_pedidos (id_pedido, accion, datos_despues, resumen)
+          SELECT i.id_pedido, 'creado',
+                 jsonb_build_object(
+                   'total', ${total},
+                   'nombre_cliente', ${nombreCliente},
+                   'apellido_cliente', NULLIF(${apellido}, ''),
+                   'tipo_pedido', ${customer.tipoEntrega},
+                   'estado', 'pendiente'
+                 ),
+                 CASE
+                   WHEN (SELECT overflow FROM chosen) THEN ${createResumenExtra}
+                   ELSE ${createResumen}
+                 END
+          FROM inserted i
+          RETURNING id
         )
-        SELECT (SELECT id_pedido FROM inserted) AS id_pedido
+        SELECT (SELECT id_pedido FROM inserted) AS id_pedido,
+               (SELECT overflow FROM chosen) AS overflow,
+               (SELECT count(*) FROM audited) AS audit_count
       `,
     ])
 
-    const orderId = results?.[1]?.[0]?.id_pedido
+    const created = results?.[1]?.[0]
+    const orderId = created?.id_pedido
     if (!orderId) {
       return NextResponse.json(
         {
-          error: `No hay números libres para ese turno (rango ${idRange.min} a ${idRange.max}). No se modificó ningún pedido.`,
+          error: `No hay números libres para ese turno (rango ${idRange.min} a ${idRange.max}) ni en la numeración extra desde ${OVERFLOW_ID_MIN}. No se modificó ningún pedido.`,
         },
         { status: 409 },
       )
     }
 
-    return NextResponse.json({ orderId, message: "Order created successfully" })
+    const overflow = isOverflowFlag(created?.overflow)
+    return NextResponse.json({
+      orderId,
+      overflow,
+      message: overflow ? `Turno completo: se asignó el número extra #${orderId}` : "Order created successfully",
+    })
   } catch (error) {
     console.error("Orders API: Error creating order:", error)
     return NextResponse.json(
