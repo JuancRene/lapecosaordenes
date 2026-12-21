@@ -996,11 +996,11 @@ export function EditOrderClient({
         </TabsList>
 
         <TabsContent value="cliente" className="flex-1 overflow-y-auto p-4 mt-0">
-          <Card className="mx-auto w-full max-w-4xl">
-            <CardHeader className="pb-3">
-              <CardTitle>Datos del Cliente</CardTitle>
+          <Card className="mx-auto w-full max-w-5xl rounded-xl border-primary/20 shadow-sm">
+            <CardHeader className="px-5 pb-3 pt-5">
+              <CardTitle className="text-base font-semibold">Datos del Cliente</CardTitle>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+            <CardContent className="flex flex-col gap-5 px-5 pb-6">
               {/* Cambiando orden de campos en edición: Apellido primero, luego Nombre */}
               <div className="grid gap-3 md:grid-cols-3">
                 <div>
@@ -1086,7 +1086,7 @@ export function EditOrderClient({
                       variant={orderData?.tomado_por_telefono ? "default" : "outline"}
                       aria-pressed={orderData?.tomado_por_telefono === true}
                       onClick={() => updateOrderField("tomado_por_telefono", true)}
-                      className="h-9 w-24 text-sm"
+                      className="h-14 w-24 text-sm"
                     >
                       Sí
                     </Button>
@@ -1095,7 +1095,7 @@ export function EditOrderClient({
                       variant={!orderData?.tomado_por_telefono ? "default" : "outline"}
                       aria-pressed={orderData?.tomado_por_telefono === false}
                       onClick={() => updateOrderField("tomado_por_telefono", false)}
-                      className="h-9 w-24 text-sm"
+                      className="h-14 w-24 text-sm"
                     >
                       No
                     </Button>
@@ -1109,7 +1109,7 @@ export function EditOrderClient({
                       variant={orderData?.tipo_pedido === "retiro" ? "default" : "outline"}
                       aria-pressed={orderData?.tipo_pedido === "retiro"}
                       onClick={() => handleTipoPedidoChange("retiro")}
-                      className="h-9 text-sm"
+                      className="h-14 text-sm"
                     >
                       Retiro
                     </Button>
@@ -1118,7 +1118,7 @@ export function EditOrderClient({
                       variant={orderData?.tipo_pedido === "envio" ? "default" : "outline"}
                       aria-pressed={orderData?.tipo_pedido === "envio"}
                       onClick={() => handleTipoPedidoChange("envio")}
-                      className="h-9 text-sm"
+                      className="h-14 text-sm"
                     >
                       Envío
                     </Button>
@@ -1145,7 +1145,7 @@ export function EditOrderClient({
                               newDate.setDate(newDate.getDate() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1168,7 +1168,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1188,7 +1188,7 @@ export function EditOrderClient({
                               newDate.setMonth(newDate.getMonth() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1211,7 +1211,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1231,7 +1231,7 @@ export function EditOrderClient({
                               newDate.setFullYear(newDate.getFullYear() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1254,7 +1254,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1302,7 +1302,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1344,7 +1344,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1389,7 +1389,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1433,7 +1433,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1465,7 +1465,7 @@ export function EditOrderClient({
                               newDate.setDate(newDate.getDate() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1488,7 +1488,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1508,7 +1508,7 @@ export function EditOrderClient({
                               newDate.setMonth(newDate.getMonth() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1531,7 +1531,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1551,7 +1551,7 @@ export function EditOrderClient({
                               newDate.setFullYear(newDate.getFullYear() + 1)
                               updateOrderField("data_retirada", formatLocalDate(newDate))
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1574,7 +1574,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", formatLocalDate(newDate))
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1631,7 +1631,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1684,7 +1684,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1728,7 +1728,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronUp className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1771,7 +1771,7 @@ export function EditOrderClient({
                                 updateOrderField("data_retirada", `${dateValue}T${timeValue}`)
                               }
                             }}
-                            className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-110"
+                            className="size-14 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center transition-all hover:scale-105"
                           >
                             <ChevronDown className="h-4 w-4 text-primary-foreground" strokeWidth={3} />
                           </button>
@@ -1925,19 +1925,19 @@ export function EditOrderClient({
                 />
               </div>
 
-              <div className="flex gap-3 pt-4">
+              <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row">
                 <Button
                   onClick={() => router.back()}
                   variant="outline"
-                  className="flex-1 h-12 text-base font-semibold bg-gray-800/50 hover:bg-gray-700/50 text-white border-gray-700 rounded-xl"
+                  className="h-12 flex-1 text-base font-semibold"
                 >
                   Cancelar
                 </Button>
                 <Button
                   onClick={() => setActiveTab("productos")}
-                  className="flex-1 h-12 text-base font-bold bg-gradient-to-r from-primary to-primary/80"
+                  className="h-12 flex-1 text-base font-bold"
                 >
-                  Continuar a Productos →
+                  Continuar a Productos
                 </Button>
               </div>
             </CardContent>
