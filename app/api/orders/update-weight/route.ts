@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
 
   console.log("[v0 DEBUG] Datos recibidos en API:", { id_detalle, cantidad, precio, peso_real, subtotal })
 
-  if (!id_detalle || cantidad === undefined || !precio) {
+  if (!id_detalle || cantidad === undefined || precio == null || precio === "") {
     console.error("Missing required data:", { id_detalle, cantidad, precio })
     return NextResponse.json({ error: "Faltan datos requeridos" }, { status: 400 })
   }
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
       UPDATE detalle_pedido 
       SET cantidad = ${cantidad}, 
           precio = ${precio},
-          peso_real = ${peso_real || null},
+          peso_real = ${peso_real == null || peso_real === "" ? null : peso_real},
           subtotal = ${subtotalAmount}
       WHERE id_detalle = ${id_detalle}
       RETURNING id_pedido, cantidad, subtotal

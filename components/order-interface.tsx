@@ -162,6 +162,7 @@ export default function OrderInterface({
   // Define showConfirmation and isCreatingOrder here
   const [isCreatingOrder, setIsCreatingOrder] = useState(false)
   const [isSaving, setIsSaving] = useState(false) // Added for save indicator
+  const savingRef = useRef(false)
   const [isRefreshing, setIsRefreshing] = useState(false) // Added for manual refresh
 
   // Define customerData and resetCustomerData here
@@ -413,12 +414,12 @@ export default function OrderInterface({
   }, [customer?.tipoEntrega, deliveryCost])
 
   useEffect(() => {
-    console.log("[v0] OrderInterface useEffect - editOrderId changed:", editOrderId)
-    if (editOrderId) {
-      console.log("[v0] OrderInterface - calling loadOrderForEditing with orderId:", editOrderId)
-      loadOrderForEditing(editOrderId)
-    }
-  }, [editOrderId])
+    if (!editOrderId) return
+    const params = new URLSearchParams()
+    if (employee?.id_empleado != null) params.set("employeeId", String(employee.id_empleado))
+    if (employee?.nombre) params.set("employeeName", employee.nombre)
+    window.location.assign(`/edit-order/${editOrderId}?${params.toString()}`)
+  }, [editOrderId, employee])
 
   // Moved the useEffect hook here to fix the "noUndeclaredVariables" error
   useEffect(() => {
@@ -1886,6 +1887,13 @@ cantidad: item.cantidad,
   }
 
   const handleSaveOrder = async () => {
+    if (savingRef.current) return
+    savingRef.current = true
+    setIsSaving(true)
+    const cancelSave = () => {
+      savingRef.current = false
+      setIsSaving(false)
+    }
     console.log("[v0] handleSaveOrder called - isEditMode:", isEditMode)
     console.log("[v0] showCustomerForm:", showCustomerForm)
     console.log("[v0] customer data:", customer)
@@ -1896,6 +1904,7 @@ cantidad: item.cantidad,
         description: "Agrega productos al carrito antes de guardar",
         variant: "destructive",
       })
+      cancelSave()
       return
     }
 
@@ -1903,6 +1912,7 @@ cantidad: item.cantidad,
     if (customer?.tipoEntrega === "retiro") {
       if (!customer.fechaRetiro) {
         toast({ title: "Fecha y turno requeridos", description: "Seleccione la fecha y el turno de retiro.", variant: "destructive" })
+        cancelSave()
         return
       }
       const validation = validatePickupTime(customer.fechaRetiro)
@@ -1913,11 +1923,13 @@ cantidad: item.cantidad,
           description: validation.message,
           variant: "destructive",
         })
+        cancelSave()
         return
       }
     } else if (customer?.tipoEntrega === "envio") {
       if (!customer.fechaEnvio) {
         toast({ title: "Fecha y hora requeridas", description: "Seleccione la fecha y hora de envío.", variant: "destructive" })
+        cancelSave()
         return
       }
       // </CHANGE> Eliminada validación de fechaEnvio en edición
@@ -1928,6 +1940,7 @@ cantidad: item.cantidad,
           description: "Por favor ingresa una dirección para el envío.",
           variant: "destructive",
         })
+        cancelSave()
         return
       }
       // Validar número de calle si es envío
@@ -1937,6 +1950,7 @@ cantidad: item.cantidad,
           description: "Por favor ingresa el número de calle para el envío.",
           variant: "destructive",
         })
+        cancelSave()
         return
       }
     }
@@ -1945,6 +1959,7 @@ cantidad: item.cantidad,
       // The customer form is the gate before products can be loaded. It owns
       // validation and only closes itself when every required field is valid.
       handleCustomerSubmit()
+      cancelSave()
       return
     }
 
@@ -2149,6 +2164,7 @@ id_producto: item.produto.id_produto,
         variant: "destructive",
       })
     } finally {
+      savingRef.current = false
       setIsSaving(false)
       setIsCreatingOrder(false)
     }

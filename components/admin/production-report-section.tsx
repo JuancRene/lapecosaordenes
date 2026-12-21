@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, BarChart3, Calendar, Printer, Package, Users, RefreshCw, FileText } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { getDeliveryDay, getDeliveryShift } from "@/lib/delivery-date"
 import {
   Dialog,
   DialogContent,
@@ -42,52 +43,17 @@ const formatSummaryDate = (dateStr: string) => {
   return `${day}/${month}/${year}`
 }
 
-const getHourFromDate = (dateString: string | null | undefined): number => {
-  if (!dateString) return 0
-
-  // Extraer hora del string ISO directamente sin conversión
-  // Las horas en la base de datos ya están en hora local Argentina
-  if (dateString.includes("T")) {
-    const timePart = dateString.split("T")[1]
-    if (timePart) {
-      const [hours] = timePart.split(":")
-      const localHours = Number.parseInt(hours, 10)
-      return localHours
-    }
-  }
-
-  return 0
-}
-
 const isMorningShift = (order: {
   fecha_retiro?: string | null
   fecha_envio?: string | null
   tipo_pedido?: string
-}): boolean => {
-  // Usar fecha_retiro y sincronizar con el rango del API (5:00 - 13:59)
-  const fecha = order.fecha_retiro || order.fecha_envio
-  if (!fecha) return false
-  const hour = getHourFromDate(fecha)
-  console.log(
-    `[v0] isMorningShift - tipo: ${order.tipo_pedido}, fecha: ${fecha}, extracted hour: ${hour}, result: ${hour >= 5 && hour < 14}`,
-  )
-  return hour >= 5 && hour < 14
-}
+}): boolean => getDeliveryShift(order.fecha_retiro || order.fecha_envio) === "mañana"
 
 const isAfternoonShift = (order: {
   fecha_retiro?: string | null
   fecha_envio?: string | null
   tipo_pedido?: string
-}): boolean => {
-  // Usar fecha_retiro y sincronizar con el rango del API (17:00 - 21:59)
-  const fecha = order.fecha_retiro || order.fecha_envio
-  if (!fecha) return false
-  const hour = getHourFromDate(fecha)
-  console.log(
-    `[v0] isAfternoonShift - tipo: ${order.tipo_pedido}, fecha: ${fecha}, extracted hour: ${hour}, result: ${hour >= 17 && hour < 22}`,
-  )
-  return hour >= 17 && hour < 22
-}
+}): boolean => getDeliveryShift(order.fecha_retiro || order.fecha_envio) === "tarde"
 
 // </CHANGE>
 
@@ -507,7 +473,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
   useEffect(() => {
     const today = new Date()
-    const dateString = today.toISOString().split("T")[0]
+    const dateString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
     setSelectedDate(dateString)
     fetchProductionData(dateString)
     fetchOrdersData(dateString)
@@ -701,17 +667,11 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
         // </CHANGE>
         console.log(`[v0] Processing date ${date} (day ${dayNum}), total orders: ${orders.length}`)
 
-        const morningOrders = orders.filter((order: Order) => {
-          const hora = getHourFromDate(order.fecha_retiro || order.fecha_envio)
-          const isMorning = hora >= 0 && hora <= 14
-          console.log(`[v0] Order fecha_retiro: ${order.fecha_retiro}, hora: ${hora}, isMorning: ${isMorning}`)
-          return isMorning
-        })
+        const morningOrders = orders.filter((order: Order) => isMorningShift(order))
 
         const afternoonOrders = orders.filter((order: Order) => {
-          const hora = getHourFromDate(order.fecha_retiro || order.fecha_envio)
-          const isAfternoon = hora >= 15 && hora <= 23
-          console.log(`[v0] Order fecha_retiro: ${order.fecha_retiro}, hora: ${hora}, isAfternoon: ${isAfternoon}`)
+          const isAfternoon = isAfternoonShift(order)
+          console.log(`[v0] Order fecha_retiro: ${order.fecha_retiro}, isAfternoon: ${isAfternoon}`)
           return isAfternoon
         })
 
@@ -955,7 +915,8 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
     // La unidad guardada en el detalle prevalece sobre el tipo de precio del producto.
     if (item.vendido_por_unidad || item.unidad === "unidad" || item.unidad === "u") {
-      return `${Math.round(item.total_cantidad || 0)} unidades`
+      const units = `${Math.round(item.total_cantidad || 0)} unidades`
+      return item.total_peso ? `${units} (${Number(item.total_peso).toFixed(2)} kg)` : units
     }
 
     if (item.unidad === "kg" || item.unidad === "peso") {
@@ -1047,10 +1008,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     return ordersData.filter((order) => {
       const dateValue = order.fecha_retiro || order.fecha_envio
       if (!dateValue) return false
-      const orderDate = new Date(dateValue)
-
-      // Extract just the date part in format YYYY-MM-DD from the order's date
-      const orderDateString = orderDate.toISOString().split("T")[0]
+      const orderDateString = getDeliveryDay(dateValue)
 
       // Compare with selectedDate which is already in YYYY-MM-DD format
       const dateMatch = orderDateString === selectedDate
@@ -1066,19 +1024,9 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     })
   }, [ordersData, selectedDate, selectedClient, selectedStatus])
 
-  const morningOrders = useMemo(() => {
-    return filteredOrders.filter((order) => {
-      const hour = getHourFromDate(order.fecha_retiro || order.fecha_envio)
-      return hour >= 5 && hour < 14
-    })
-  }, [filteredOrders])
+  const morningOrders = useMemo(() => filteredOrders.filter((order) => isMorningShift(order)), [filteredOrders])
 
-  const afternoonOrders = useMemo(() => {
-    return filteredOrders.filter((order) => {
-      const hour = getHourFromDate(order.fecha_retiro || order.fecha_envio)
-      return hour >= 17 && hour < 22
-    })
-  }, [filteredOrders])
+  const afternoonOrders = useMemo(() => filteredOrders.filter((order) => isAfternoonShift(order)), [filteredOrders])
 
   const allOrders = useMemo(() => {
     // 1. Filtrar por turno

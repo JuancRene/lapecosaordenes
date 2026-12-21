@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { searchCustomersByPhone, searchCustomersByName, searchCustomersByApellido} from "@/lib/database"
+import { searchCustomersByPhone, searchCustomersByName } from "@/lib/database"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
 
     let customers
     if (type === "phone") {
-      customers = await searchCustomersByPhone(query)
+      customers = await searchCustomersByPhone(query, searchParams.get("exact") === "1")
     } else {
       customers = await searchCustomersByName(query)
     }

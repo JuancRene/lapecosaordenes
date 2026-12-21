@@ -20,6 +20,7 @@ const validOrder = {
   telefono_cliente: "5551234",
   vendedor_numero: "12",
   tipo_pedido: "retiro",
+  fecha_retiro: "2026-12-23T10:00",
   estado: "pendiente",
   metodo_pago: "efectivo",
   total: 999,
@@ -88,7 +89,7 @@ describe("PUT /api/orders/[id] — edición de pedidos", () => {
     expect(payload.success).toBe(true)
     expect(payload.order.id_pedido).toBe(21)
     expect(transactionMock).toHaveBeenCalledOnce()
-    expect(transactionMock.mock.calls[0][0]).toHaveLength(4)
+    expect(transactionMock.mock.calls[0][0].length).toBe(2)
     expect(getPedidoWithDetailsMock).toHaveBeenCalledWith(21)
   })
 
@@ -350,5 +351,72 @@ describe("PUT /api/orders/[id] — edición de pedidos", () => {
     expect(payload.cliente_reasignado).toBe(true)
     expect(calls.some((call) => call.query.includes("UPDATE clientes"))).toBe(false)
     expect(calls.find((call) => call.query.includes("UPDATE pedidos"))?.values[0]).toBe(9)
+  })
+
+  it("no pisa la ficha si el cliente tiene otros pedidos", async () => {
+    const calls = mockWithPhoneOwner(null)
+    const response = await PUT(makeRequest(validOrder), { params: Promise.resolve({ id: "21" }) })
+
+    expect(response.status).toBe(200)
+    const updateCliente = calls.find((call) => call.query.includes("UPDATE clientes"))
+    expect(updateCliente?.query).toContain("otros.id_pedido <>")
+    expect(updateCliente?.query).toContain("COALESCE(NULLIF(")
+    const updatePedido = calls.find((call) => call.query.includes("UPDATE pedidos"))
+    expect(updatePedido?.query).toContain("WHERE id_pedido =")
+    expect(updatePedido?.query).toContain("DELETE FROM detalle_pedido")
+    expect(updatePedido?.query).toContain("USING updated")
+  })
+
+  it("conserva el estado guardado aunque el formulario mande otro", async () => {
+    const calls: Array<{ query: string; values: unknown[] }> = []
+    neonMock.mockImplementation(() => {
+      const sql = Object.assign(
+        vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
+          const query = strings.join(" ")
+          calls.push({ query, values })
+          if (query.includes("FROM pedidos") && query.includes("xmin")) {
+            return Promise.resolve([{ id_cliente: 4, id_empleado: null, vendedor_numero: null, estado: "en cocina", version: "8" }])
+          }
+          if (query.includes("SELECT id FROM clientes WHERE telefono")) return Promise.resolve([])
+          return Promise.resolve([])
+        }),
+        { transaction: transactionMock },
+      )
+      return sql
+    })
+
+    const response = await PUT(
+      makeRequest({ ...validOrder, estado: "cancelado", version: "8", metodo_pago: "tarjeta" }),
+      { params: Promise.resolve({ id: "21" }) },
+    )
+
+    expect(response.status).toBe(200)
+    const updatePedido = calls.find((call) => call.query.includes("UPDATE pedidos"))
+    expect(updatePedido?.values).toContain("en cocina")
+    expect(updatePedido?.values).not.toContain("cancelado")
+    expect(updatePedido?.values).not.toContain("tarjeta")
+  })
+
+  it("pide recargar si otro ya guardó el pedido", async () => {
+    neonMock.mockImplementation(() => {
+      const sql = Object.assign(
+        vi.fn((strings: TemplateStringsArray) => {
+          const query = strings.join(" ")
+          if (query.includes("FROM pedidos")) {
+            return Promise.resolve([{ id_cliente: 4, id_empleado: null, vendedor_numero: null, estado: "pendiente", version: "3" }])
+          }
+          return Promise.resolve([])
+        }),
+        { transaction: transactionMock },
+      )
+      return sql
+    })
+
+    const response = await PUT(makeRequest({ ...validOrder, version: "9" }), { params: Promise.resolve({ id: "21" }) })
+    const payload = await response.json()
+
+    expect(response.status).toBe(409)
+    expect(payload.error).toContain("Recargá")
+    expect(transactionMock).not.toHaveBeenCalled()
   })
 })

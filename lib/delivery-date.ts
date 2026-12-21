@@ -14,8 +14,15 @@ export interface DeliveryDateSource {
 export type DeliveryShift = "mañana" | "tarde"
 
 // Mañana 08:30–13:30 y tarde 17:30–21:00 (inclusive), en minutos desde medianoche.
-const MORNING_RANGE = [8 * 60 + 30, 13 * 60 + 30] as const
-const AFTERNOON_RANGE = [17 * 60 + 30, 21 * 60] as const
+export const MORNING_RANGE = [8 * 60 + 30, 13 * 60 + 30] as const
+export const AFTERNOON_RANGE = [17 * 60 + 30, 21 * 60] as const
+
+export type ProductionShiftFilter = "morning" | "afternoon" | "both"
+
+export function matchesProductionShift(value: string | null | undefined, shift: ProductionShiftFilter): boolean {
+  if (shift === "both") return Boolean(getDeliveryDay(value))
+  return getDeliveryShift(value) === (shift === "morning" ? "mañana" : "tarde")
+}
 
 export function getDeliveryDateValue(order: DeliveryDateSource): string | null {
   return order.fecha_retiro || order.fecha_envio || null
