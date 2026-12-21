@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input"
 import { Calendar, Search } from "lucide-react"
 import type { Empleado, Pedido } from "@/lib/database"
+import { phoneLabel } from "@/lib/order-ids"
 
 interface SimpleDashboardProps {
   employee: Empleado
@@ -247,7 +248,7 @@ export function SimpleDashboard({ employee, onBack }: SimpleDashboardProps) {
                           <TableCell>
                             <div className="font-medium text-blue-800">{customerName}</div>
                           </TableCell>
-                          <TableCell>{order.telefono_cliente || "Sin teléfono"}</TableCell>
+                          <TableCell>{phoneLabel(order.telefono_cliente)}</TableCell>
                           <TableCell>{formatTime(order.fecha_retiro || order.fecha || order.hora_creacion)}</TableCell>
                           <TableCell>
                             <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-sm">{order.estado}</span>
@@ -301,7 +302,7 @@ export function SimpleDashboard({ employee, onBack }: SimpleDashboardProps) {
                           <TableCell>
                             <div className="font-medium text-purple-800">{customerName}</div>
                           </TableCell>
-                          <TableCell>{order.telefono_cliente || "Sin teléfono"}</TableCell>
+                          <TableCell>{phoneLabel(order.telefono_cliente)}</TableCell>
                           <TableCell className="max-w-xs truncate">
                             {order.direccion_cliente || "Sin dirección"}
                           </TableCell>
@@ -363,7 +364,7 @@ export function SimpleDashboard({ employee, onBack }: SimpleDashboardProps) {
                           <TableCell>
                             <div className="font-medium">{customerName}</div>
                           </TableCell>
-                          <TableCell>{order.telefono_cliente || "Sin teléfono"}</TableCell>
+                          <TableCell>{phoneLabel(order.telefono_cliente)}</TableCell>
                           <TableCell>
                             <span className="px-2 py-1 bg-gray-100 text-gray-800 rounded text-sm">
                               {order.estado || "Sin estado"}

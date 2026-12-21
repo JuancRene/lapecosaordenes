@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Printer, X } from "lucide-react"
+import { isPlaceholderPhone } from "@/lib/order-ids"
 
 interface SimplePrintDialogProps {
   isOpen: boolean
@@ -33,7 +34,7 @@ export function SimplePrintDialog({ isOpen, onClose, orderId, onReturnToStart }:
         const data = await response.json()
         setOrderData(data)
 
-        if (data.order && data.order.telefono_cliente) {
+        if (data.order && data.order.telefono_cliente && !isPlaceholderPhone(data.order.telefono_cliente)) {
           const customerResponse = await fetch(
             `/api/customers/phone/${encodeURIComponent(data.order.telefono_cliente)}`,
           )

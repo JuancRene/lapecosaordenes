@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { deletePedido, updatePedidoEstado, getPedidoWithDetails } from "@/lib/database"
 import { neon } from "@neondatabase/serverless"
-import { serviceDateError } from "@/lib/order-ids"
+import { isPlaceholderPhone, MIN_NEW_PHONE_DIGITS, phoneDigits, serviceDateError } from "@/lib/order-ids"
 import { roundMoney, sqlNumber } from "@/lib/order-money"
 import { normalizeOrderStatus } from "@/lib/order-status"
 import { describeOrderEdit, ensureOrderSafetySchema } from "@/lib/order-safety"
@@ -129,7 +129,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     const nombre = typeof nombre_cliente === "string" ? nombre_cliente.trim() : ""
     const apellido = typeof apellido_cliente === "string" ? apellido_cliente.trim() : ""
-    const telefono = typeof telefono_cliente === "string" ? telefono_cliente.trim() : ""
+    const rawTelefono = typeof telefono_cliente === "string" ? telefono_cliente.trim() : ""
+    const placeholderPhone = isPlaceholderPhone(rawTelefono)
+    const telefono = placeholderPhone ? "" : rawTelefono
     const calleValue = typeof calle === "string" ? calle.trim() : ""
     const numeroCalleValue = typeof numero_calle === "string" ? numero_calle.trim() : ""
     const pisoValue = typeof piso === "string" ? piso.trim() : ""
@@ -137,9 +139,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const sellerNumberInput = vendedor_numero == null ? null : String(vendedor_numero).trim()
     const allowedStates = ["pendiente", "en cocina", "para retirar", "para enviar", "completado", "cancelado", "activo"]
 
-    // El nombre es opcional; el teléfono sigue siendo obligatorio.
-    if (nombre.length > 100 || !telefono || telefono.length > 40) {
-      return NextResponse.json({ error: "El teléfono del cliente es obligatorio y el nombre (si se completa) debe ser válido." }, { status: 400 })
+    // El nombre y el teléfono son opcionales. Vacío o solo ceros se guarda como "".
+    if (nombre.length > 100 || telefono.length > 40) {
+      return NextResponse.json(
+        { error: "El nombre (si se completa) no puede superar 100 caracteres y el teléfono no puede superar 40." },
+        { status: 400 },
+      )
     }
     if (tipo_pedido !== "retiro" && tipo_pedido !== "envio") {
       return NextResponse.json({ error: "El tipo de pedido es inválido." }, { status: 400 })
@@ -236,7 +241,15 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       if (editor.length === 0) return NextResponse.json({ error: "El empleado editor no existe." }, { status: 400 })
     }
 
-    const placeholderPhone = telefono === "0"
+    const version = typeof body.version === "string" ? body.version.trim() : ""
+    const enforceVersion = version.length > 0
+    if (enforceVersion && existingOrders[0].version != null && String(existingOrders[0].version) !== version) {
+      return NextResponse.json(
+        { error: "El pedido fue modificado por otra persona. Recargá el pedido antes de volver a guardarlo." },
+        { status: 409 },
+      )
+    }
+
     const storedCustomerId = Number(existingOrders[0].id_cliente)
     const currentCustomerId =
       existingOrders[0].id_cliente == null || !Number.isSafeInteger(storedCustomerId) || storedCustomerId <= 0
@@ -246,10 +259,25 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     // Un id_cliente distinto mueve el pedido a ese cliente. El UPDATE de clientes, si hace falta,
     // usa solo ese id: no se reescribe la ficha anterior ni se inserta un duplicado.
     // Editar al cliente ya vinculado, sin elegir otro, mantiene el comportamiento anterior.
+    // Un teléfono vacío o de solo ceros deja el pedido suelto: id_cliente null y ninguna ficha se toca.
     let reassignedCustomerId: number | null = null
     let switchedToExistingCustomer = false
     let preserveCustomerRecords = false
-    if (requestedCustomerId !== null && requestedCustomerId !== currentCustomerId) {
+    let createdFreshCustomer = false
+
+    if (!placeholderPhone && phoneDigits(telefono).length < MIN_NEW_PHONE_DIGITS) {
+      const existingPhone = await sql`SELECT id FROM clientes WHERE telefono = ${telefono} LIMIT 1`
+      if (existingPhone.length === 0) {
+        return NextResponse.json(
+          { error: "El teléfono debe tener al menos 6 dígitos. Si el cliente ya existe, elegilo de la búsqueda." },
+          { status: 400 },
+        )
+      }
+    }
+
+    if (placeholderPhone) {
+      customerId = null
+    } else if (requestedCustomerId !== null && requestedCustomerId !== currentCustomerId) {
       const selectedCustomer = await sql`SELECT id FROM clientes WHERE id = ${requestedCustomerId} LIMIT 1`
       if (selectedCustomer.length === 0) {
         return NextResponse.json({ error: "El cliente seleccionado no existe." }, { status: 400 })
@@ -259,15 +287,47 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       const phoneOwner = await sql`SELECT id FROM clientes WHERE telefono = ${telefono} AND id <> ${customerId} LIMIT 1`
       // El teléfono es de un tercero: no se reescribe ninguna ficha. El pedido queda en el cliente elegido.
       if (phoneOwner.length > 0) preserveCustomerRecords = true
-    } else if (placeholderPhone) {
-      // A placeholder phone is not a customer identifier. Detach this order from any legacy shared placeholder
-      // customer instead of changing the customer record and thereby changing unrelated orders.
-      customerId = null
     } else if (customerId) {
       const duplicatePhone = await sql`SELECT id FROM clientes WHERE telefono = ${telefono} AND id <> ${customerId} LIMIT 1`
       if (duplicatePhone.length > 0) {
         customerId = duplicatePhone[0].id as number
         reassignedCustomerId = customerId
+      } else {
+        const currentCustomerRows = await sql`SELECT telefono FROM clientes WHERE id = ${customerId} LIMIT 1`
+        const currentPhone =
+          currentCustomerRows.length > 0 ? String(currentCustomerRows[0].telefono ?? "").trim() : null
+        const isNewRealPhone = currentPhone !== null && currentPhone !== telefono
+        if (isNewRealPhone) {
+          const sharedOrders = await sql`
+            SELECT 1 FROM pedidos otros
+            WHERE otros.id_cliente = ${customerId} AND otros.id_pedido <> ${orderId}
+            LIMIT 1
+          `
+          if (sharedOrders.length > 0) {
+            // La ficha actual la usan otros pedidos: no se reescribe. Este pedido pasa a una ficha nueva.
+            const newAddress = [calleValue, numeroCalleValue, pisoValue, departamentoValue].filter(Boolean).join(" ")
+            const newCustomer = await sql`
+              INSERT INTO clientes (nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento)
+              VALUES (
+                ${nombre},
+                ${apellido || null},
+                ${telefono},
+                ${newAddress || null},
+                ${calleValue || null},
+                ${numeroCalleValue || null},
+                ${pisoValue || null},
+                ${departamentoValue || null}
+              )
+              RETURNING id
+            `
+            const newCustomerId = Number(newCustomer[0]?.id)
+            if (!Number.isSafeInteger(newCustomerId) || newCustomerId <= 0) {
+              return NextResponse.json({ error: "No se pudo crear la ficha del cliente." }, { status: 500 })
+            }
+            customerId = newCustomerId
+            createdFreshCustomer = true
+          }
+        }
       }
     } else {
       const matchingCustomer = await sql`SELECT id FROM clientes WHERE telefono = ${telefono} LIMIT 1`
@@ -290,16 +350,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (!allowedStates.includes(estadoActual.toLowerCase())) {
       return NextResponse.json({ error: "El estado del pedido es inválido." }, { status: 400 })
     }
-    const version = typeof body.version === "string" ? body.version.trim() : ""
-    const enforceVersion = version.length > 0
-    if (enforceVersion && existingOrders[0].version != null && String(existingOrders[0].version) !== version) {
-      return NextResponse.json(
-        { error: "El pedido fue modificado por otra persona. Recargá el pedido antes de volver a guardarlo." },
-        { status: 409 },
-      )
-    }
     const metodoPago = tipo_pedido === "envio" ? metodo_pago || "efectivo" : null
-    const shouldUpdateCustomer = !placeholderPhone && reassignedCustomerId === null && !preserveCustomerRecords
+    const shouldUpdateCustomer =
+      !placeholderPhone &&
+      customerId !== null &&
+      reassignedCustomerId === null &&
+      !preserveCustomerRecords &&
+      !createdFreshCustomer
     const productIds = normalizedDetails.map((item) => item.productId)
     const quantities = normalizedDetails.map((item) => String(item.quantity))
     const prices = normalizedDetails.map((item) => sqlNumber(item.price))

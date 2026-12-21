@@ -12,6 +12,7 @@ import { OrderHistoryButton } from "@/components/order-history-button"
 import { OrderTrashPanel } from "@/components/order-trash-panel"
 import { printTicket } from "@/lib/print-utils"
 import { getDeliveryDateValue, getDeliveryShift } from "@/lib/delivery-date"
+import { phoneLabel } from "@/lib/order-ids"
 
 interface OrderItem {
   id: number
@@ -633,7 +634,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                     <td className="p-4">
                       {order.empleado_editor_nombre ? formatFullName(order.empleado_editor_nombre) : "-"}
                     </td>
-                    <td className="p-4">{order.telefono_cliente}</td>
+                    <td className="p-4">{phoneLabel(order.telefono_cliente)}</td>
                     <td className="p-4">{formatTime(order.fecha)}</td>
                     <td className="p-4">
                       {order.estado === "pendiente" ? "-" : formatPrice(Number(order.total || 0))}
@@ -955,7 +956,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                 </div>
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">Teléfono</p>
-                  <p className="text-base">{selectedOrder.telefono_cliente}</p>
+                  <p className="text-base">{phoneLabel(selectedOrder.telefono_cliente)}</p>
                 </div>
                 {selectedOrder.direccion_cliente && (
                   <div className="col-span-2">

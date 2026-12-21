@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { phoneLabel } from "@/lib/order-ids"
 
 interface Order {
   id_pedido: number
@@ -80,7 +81,7 @@ export function SimpleOrdersView() {
                       <div>
                         <h3 className="font-semibold">Pedido #{order.id_pedido.toString().padStart(4, "0")}</h3>
                         <p className="text-lg font-medium text-blue-600">{formatClientName(order)}</p>
-                        <p className="text-sm text-muted-foreground">{order.telefono_cliente}</p>
+                        <p className="text-sm text-muted-foreground">{phoneLabel(order.telefono_cliente)}</p>
                         <p className="text-sm text-muted-foreground">
                           {new Date(order.hora_creacion).toLocaleString("es-AR")}
                         </p>
@@ -116,7 +117,7 @@ export function SimpleOrdersView() {
                       <div>
                         <h3 className="font-semibold">Pedido #{order.id_pedido.toString().padStart(4, "0")}</h3>
                         <p className="text-lg font-medium text-purple-600">{formatClientName(order)}</p>
-                        <p className="text-sm text-muted-foreground">{order.telefono_cliente}</p>
+                        <p className="text-sm text-muted-foreground">{phoneLabel(order.telefono_cliente)}</p>
                         <p className="text-sm text-muted-foreground">
                           {new Date(order.hora_creacion).toLocaleString("es-AR")}
                         </p>

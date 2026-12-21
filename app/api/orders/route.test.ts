@@ -185,9 +185,45 @@ describe("POST /api/orders — asignación de ID de pedido", () => {
     expect(response.status).toBe(200)
     const insertPedido = calls().find((call) => call.query.includes("INSERT INTO pedidos"))
     expect(insertPedido?.query).toContain("WHERE")
+    expect(insertPedido?.query).toContain("(SELECT id FROM upsert)")
     expect(insertPedido?.values).toContain(false)
     expect(insertPedido?.values).toContain("Clotilde")
     expect(insertPedido?.values).toContain("Fernández")
+    const linkFlag = insertPedido?.values.indexOf(false) ?? -1
+    expect(insertPedido?.values[linkFlag - 6]).toBe("")
+    expect(insertPedido?.values).not.toContain("0")
+  })
+
+  it.each([
+    ["vacío", ""],
+    ["null", null],
+    ["ausente", undefined],
+    ["000", "000"],
+    ["00", "00"],
+    ["0-0", "0-0"],
+  ])("guarda sin ficha cuando el teléfono es %s", async (_label, telefono) => {
+    const order = pickupOrder("2026-12-23T08:30")
+    const customer = { ...order.customer, nombre: "Clotilde", apellido: "Fernández" }
+    if (telefono !== undefined) customer.telefono = telefono as string
+    else delete (customer as { telefono?: string }).telefono
+
+    const response = await POST(makeRequest({ ...order, customer }))
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.orderId).toBe(1)
+    expect(calls().some((call) => call.query.includes("SELECT id FROM clientes"))).toBe(false)
+    const insertPedido = calls().find((call) => call.query.includes("INSERT INTO pedidos"))
+    expect(insertPedido?.query).toContain("INSERT INTO clientes")
+    expect(insertPedido?.query).toContain("WHERE")
+    expect(insertPedido?.query).toContain("(SELECT id FROM upsert)")
+    const linkFlag = insertPedido?.values.indexOf(false) ?? -1
+    expect(linkFlag).toBeGreaterThan(5)
+    expect(insertPedido?.values[linkFlag]).toBe(false)
+    expect(insertPedido?.values[linkFlag - 6]).toBe("")
+    expect(insertPedido?.values).not.toContain("000")
+    expect(insertPedido?.values).not.toContain("0-0")
+    expect((sqlMock as unknown as { transaction: ReturnType<typeof vi.fn> }).transaction).toHaveBeenCalled()
   })
 
   it("recorta los espacios del nombre", async () => {

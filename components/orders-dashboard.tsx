@@ -25,6 +25,7 @@ import {
 } from "lucide-react"
 import type { Empleado, Pedido } from "@/lib/database"
 import { getDeliveryDateValue, getDeliveryDay, getDeliveryShift } from "@/lib/delivery-date"
+import { phoneLabel } from "@/lib/order-ids"
 import { useToast } from "@/hooks/use-toast"
 import { OrderDetailsDialog } from "@/components/order-details-dialog"
 import { formatPrice } from "@/lib/utils"
@@ -519,7 +520,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                 </TableCell>
                 <TableCell className="font-medium">#{(order.id_pedido || 0).toString().padStart(4, "0")}</TableCell>
                 <TableCell>{formatFullName(order.nombre_cliente, order.apellido_cliente)}</TableCell>
-                {showPhone && <TableCell>{order.telefono_cliente || "Sin teléfono"}</TableCell>}
+                {showPhone && <TableCell>{phoneLabel(order.telefono_cliente)}</TableCell>}
                 <TableCell>
                   <div className="text-sm">{formatCreatorName(order)}</div>
                 </TableCell>

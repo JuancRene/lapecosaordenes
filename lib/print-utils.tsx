@@ -1,3 +1,5 @@
+import { phoneLabel } from "./order-ids"
+
 // Utility function to parse date strings as local time without timezone conversion
 function parseLocalDateTime(dateString: string): Date {
   if (!dateString) return new Date()
@@ -173,7 +175,7 @@ export async function generateTicketHTML(
     }
   }
 
-  const clientPhone = getClientValue(order.telefono_cliente, order.cliente_telefono)
+  const clientPhone = phoneLabel(getClientValue(order.telefono_cliente, order.cliente_telefono, ""))
 
   let clientAddress = ""
   if (isEnvio) {
@@ -743,7 +745,7 @@ export async function generateTicketHTMLFromData(
     }
   }
 
-  const clientPhone = getClientValue(order.telefono_cliente, order.cliente_telefono)
+  const clientPhone = phoneLabel(getClientValue(order.telefono_cliente, order.cliente_telefono, ""))
 
   let clientAddress = ""
   if (isEnvio) {
