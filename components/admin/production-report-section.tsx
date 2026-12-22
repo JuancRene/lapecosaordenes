@@ -9,6 +9,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, BarChart3, Calendar, Printer, Package, Users, RefreshCw, FileText } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { getDeliveryDay, getDeliveryShift } from "@/lib/delivery-date"
+import { countDistinctProducts, dayOrdersSubtitle, productionRowsLabel } from "@/lib/production-summary"
+import { phoneLabel } from "@/lib/order-ids"
 import {
   Dialog,
   DialogContent,
@@ -42,56 +45,22 @@ const formatSummaryDate = (dateStr: string) => {
   return `${day}/${month}/${year}`
 }
 
-const getHourFromDate = (dateString: string | null | undefined): number => {
-  if (!dateString) return 0
-
-  // Extraer hora del string ISO directamente sin conversión
-  // Las horas en la base de datos ya están en hora local Argentina
-  if (dateString.includes("T")) {
-    const timePart = dateString.split("T")[1]
-    if (timePart) {
-      const [hours] = timePart.split(":")
-      const localHours = Number.parseInt(hours, 10)
-      return localHours
-    }
-  }
-
-  return 0
-}
-
 const isMorningShift = (order: {
   fecha_retiro?: string | null
   fecha_envio?: string | null
   tipo_pedido?: string
-}): boolean => {
-  // Usar fecha_retiro y sincronizar con el rango del API (5:00 - 13:59)
-  const fecha = order.fecha_retiro || order.fecha_envio
-  if (!fecha) return false
-  const hour = getHourFromDate(fecha)
-  console.log(
-    `[v0] isMorningShift - tipo: ${order.tipo_pedido}, fecha: ${fecha}, extracted hour: ${hour}, result: ${hour >= 5 && hour < 14}`,
-  )
-  return hour >= 5 && hour < 14
-}
+}): boolean => getDeliveryShift(order.fecha_retiro || order.fecha_envio) === "mañana"
 
 const isAfternoonShift = (order: {
   fecha_retiro?: string | null
   fecha_envio?: string | null
   tipo_pedido?: string
-}): boolean => {
-  // Usar fecha_retiro y sincronizar con el rango del API (17:00 - 21:59)
-  const fecha = order.fecha_retiro || order.fecha_envio
-  if (!fecha) return false
-  const hour = getHourFromDate(fecha)
-  console.log(
-    `[v0] isAfternoonShift - tipo: ${order.tipo_pedido}, fecha: ${fecha}, extracted hour: ${hour}, result: ${hour >= 17 && hour < 22}`,
-  )
-  return hour >= 17 && hour < 22
-}
+}): boolean => getDeliveryShift(order.fecha_retiro || order.fecha_envio) === "tarde"
 
 // </CHANGE>
 
 interface ProductionItem {
+  id_producto?: number | string | null
   producto_nombre: string
   categoria: string
   tipo_precio: string
@@ -322,6 +291,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   const [ordersData, setOrdersData] = useState<Order[]>([])
   const [loading, setLoading] = useState(false)
   const [totalOrders, setTotalOrders] = useState(0)
+  const [dayTotalOrders, setDayTotalOrders] = useState(0)
   const [activeTab, setActiveTab] = useState("products")
   const [selectedClient, setSelectedClient] = useState<string>("")
   const [selectedStatus, setSelectedStatus] = useState<string>("pendiente") // Updated initial value
@@ -507,7 +477,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
   useEffect(() => {
     const today = new Date()
-    const dateString = today.toISOString().split("T")[0]
+    const dateString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
     setSelectedDate(dateString)
     fetchProductionData(dateString)
     fetchOrdersData(dateString)
@@ -589,7 +559,10 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
       const data = await response.json()
       setProductionData(data.items || [])
-      setTotalOrders(data.totalOrders || 0)
+      const orders = Number(data.totalOrders) || 0
+      const dayOrders = Number(data.dayTotalOrders)
+      setTotalOrders(orders)
+      setDayTotalOrders(Number.isFinite(dayOrders) ? dayOrders : orders)
     } catch (error) {
       toast({
         title: "Error",
@@ -598,6 +571,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
       })
       setProductionData([])
       setTotalOrders(0)
+      setDayTotalOrders(0)
     } finally {
       setLoading(false)
     }
@@ -701,17 +675,11 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
         // </CHANGE>
         console.log(`[v0] Processing date ${date} (day ${dayNum}), total orders: ${orders.length}`)
 
-        const morningOrders = orders.filter((order: Order) => {
-          const hora = getHourFromDate(order.fecha_retiro || order.fecha_envio)
-          const isMorning = hora >= 0 && hora <= 14
-          console.log(`[v0] Order fecha_retiro: ${order.fecha_retiro}, hora: ${hora}, isMorning: ${isMorning}`)
-          return isMorning
-        })
+        const morningOrders = orders.filter((order: Order) => isMorningShift(order))
 
         const afternoonOrders = orders.filter((order: Order) => {
-          const hora = getHourFromDate(order.fecha_retiro || order.fecha_envio)
-          const isAfternoon = hora >= 15 && hora <= 23
-          console.log(`[v0] Order fecha_retiro: ${order.fecha_retiro}, hora: ${hora}, isAfternoon: ${isAfternoon}`)
+          const isAfternoon = isAfternoonShift(order)
+          console.log(`[v0] Order fecha_retiro: ${order.fecha_retiro}, isAfternoon: ${isAfternoon}`)
           return isAfternoon
         })
 
@@ -955,7 +923,8 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
     // La unidad guardada en el detalle prevalece sobre el tipo de precio del producto.
     if (item.vendido_por_unidad || item.unidad === "unidad" || item.unidad === "u") {
-      return `${Math.round(item.total_cantidad || 0)} unidades`
+      const units = `${Math.round(item.total_cantidad || 0)} unidades`
+      return item.total_peso ? `${units} (${Number(item.total_peso).toFixed(2)} kg)` : units
     }
 
     if (item.unidad === "kg" || item.unidad === "peso") {
@@ -1047,10 +1016,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     return ordersData.filter((order) => {
       const dateValue = order.fecha_retiro || order.fecha_envio
       if (!dateValue) return false
-      const orderDate = new Date(dateValue)
-
-      // Extract just the date part in format YYYY-MM-DD from the order's date
-      const orderDateString = orderDate.toISOString().split("T")[0]
+      const orderDateString = getDeliveryDay(dateValue)
 
       // Compare with selectedDate which is already in YYYY-MM-DD format
       const dateMatch = orderDateString === selectedDate
@@ -1066,19 +1032,9 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     })
   }, [ordersData, selectedDate, selectedClient, selectedStatus])
 
-  const morningOrders = useMemo(() => {
-    return filteredOrders.filter((order) => {
-      const hour = getHourFromDate(order.fecha_retiro || order.fecha_envio)
-      return hour >= 5 && hour < 14
-    })
-  }, [filteredOrders])
+  const morningOrders = useMemo(() => filteredOrders.filter((order) => isMorningShift(order)), [filteredOrders])
 
-  const afternoonOrders = useMemo(() => {
-    return filteredOrders.filter((order) => {
-      const hour = getHourFromDate(order.fecha_retiro || order.fecha_envio)
-      return hour >= 17 && hour < 22
-    })
-  }, [filteredOrders])
+  const afternoonOrders = useMemo(() => filteredOrders.filter((order) => isAfternoonShift(order)), [filteredOrders])
 
   const allOrders = useMemo(() => {
     // 1. Filtrar por turno
@@ -1141,7 +1097,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
           <span class="label">Hora de Entrega:</span> ${deliveryTime}
         </div>
         <div class="info-row">
-          <span class="label">Teléfono:</span> ${order.telefono_cliente || "-"}
+          <span class="label">Teléfono:</span> ${phoneLabel(order.telefono_cliente)}
         </div>
         <div class="info-row">
           <span class="label">Dirección:</span> ${direccion || "-"}
@@ -2294,6 +2250,10 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     return Object.keys(summaryData).sort()
   }, [summaryData])
 
+  const ordersSubtitle = dayOrdersSubtitle(productShift, dayTotalOrders)
+  const distinctProductionProducts = countDistinctProducts(productionData)
+  const productionRowsText = productionRowsLabel(productionData.length)
+
   return (
     <div className="flex flex-col h-screen bg-background">
       <header className="bg-card border-b border-border p-4">
@@ -2381,7 +2341,8 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
               <CardTitle className="text-sm font-medium text-muted-foreground">Total de Pedidos</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-primary">{filteredOrders.length}</div>
+              <div className="text-2xl font-bold text-primary">{totalOrders}</div>
+              {ordersSubtitle ? <p className="text-xs text-muted-foreground mt-1">{ordersSubtitle}</p> : null}
             </CardContent>
           </Card>
 
@@ -2443,8 +2404,9 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
                         </p>
                       </div>
                       <div className="text-center">
-                        <p className="text-sm text-muted-foreground mb-1">Total de Productos</p>
-                        <p className="text-lg font-bold">{productionData.length}</p>
+                        <p className="text-sm text-muted-foreground mb-1">Productos distintos</p>
+                        <p className="text-lg font-bold">{distinctProductionProducts}</p>
+                        <p className="text-xs text-muted-foreground mt-1">{productionRowsText}</p>
                       </div>
                     </div>
                   </CardContent>
@@ -2459,7 +2421,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="both">Ambos turnos</SelectItem>
-                        <SelectItem value="morning">Mañana (5:00 - 13:30hs)</SelectItem>
+                        <SelectItem value="morning">Mañana (08:30 - 13:30hs)</SelectItem>
                         <SelectItem value="afternoon">Tarde (17:30 - 21:00hs)</SelectItem>
                       </SelectContent>
                     </Select>
@@ -2516,7 +2478,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="both">Ambos turnos</SelectItem>
-                        <SelectItem value="morning">Solo mañana (5:00 - 13:30hs)</SelectItem>
+                        <SelectItem value="morning">Solo mañana (08:30 - 13:30hs)</SelectItem>
                         <SelectItem value="afternoon">Solo tarde (17:30 - 21:00hs)</SelectItem>
                       </SelectContent>
                     </Select>
@@ -2705,7 +2667,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="both">Ambos turnos</SelectItem>
-                        <SelectItem value="morning">Mañana (5:00 - 13:30hs)</SelectItem>
+                        <SelectItem value="morning">Mañana (08:30 - 13:30hs)</SelectItem>
                         <SelectItem value="afternoon">Tarde (17:30 - 21:00hs)</SelectItem>
                       </SelectContent>
                     </Select>
@@ -2764,12 +2726,8 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
                                 </div>
                                 <div className="text-sm text-muted-foreground">
                                   <span className="font-medium">Hora:</span> {formatTime(order.fecha_retiro || order.fecha_envio || "")}
-                                  {order.telefono_cliente && (
-                                    <>
-                                      {" | "}
-                                      <span className="font-medium">Tel:</span> {order.telefono_cliente}
-                                    </>
-                                  )}
+                                  {" | "}
+                                  <span className="font-medium">Tel:</span> {phoneLabel(order.telefono_cliente)}
                                 </div>
                                 <div className="text-sm">
                                   <span className="font-medium">Productos:</span>{" "}
@@ -2827,7 +2785,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
                 <SelectContent>
                   <SelectItem value="both">Ambos turnos</SelectItem>
                   {/* Actualizar etiquetas de turno para reflejar nuevos rangos horarios */}
-                  <SelectItem value="morning">Mañana (5:00 - 13:30hs)</SelectItem>
+                  <SelectItem value="morning">Mañana (08:30 - 13:30hs)</SelectItem>
                   <SelectItem value="afternoon">Tarde (17:30 - 21:00hs)</SelectItem>
                 </SelectContent>
               </Select>

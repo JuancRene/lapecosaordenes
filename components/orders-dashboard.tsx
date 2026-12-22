@@ -25,11 +25,14 @@ import {
 } from "lucide-react"
 import type { Empleado, Pedido } from "@/lib/database"
 import { getDeliveryDateValue, getDeliveryDay, getDeliveryShift } from "@/lib/delivery-date"
+import { phoneLabel } from "@/lib/order-ids"
 import { useToast } from "@/hooks/use-toast"
 import { OrderDetailsDialog } from "@/components/order-details-dialog"
 import { formatPrice } from "@/lib/utils"
 import { useRouter } from "next/navigation"
 import { printTicket } from "@/lib/print-utils"
+import { OrderHistoryButton } from "@/components/order-history-button"
+import { OrderTrashPanel } from "@/components/order-trash-panel"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 
@@ -517,7 +520,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                 </TableCell>
                 <TableCell className="font-medium">#{(order.id_pedido || 0).toString().padStart(4, "0")}</TableCell>
                 <TableCell>{formatFullName(order.nombre_cliente, order.apellido_cliente)}</TableCell>
-                {showPhone && <TableCell>{order.telefono_cliente || "Sin teléfono"}</TableCell>}
+                {showPhone && <TableCell>{phoneLabel(order.telefono_cliente)}</TableCell>}
                 <TableCell>
                   <div className="text-sm">{formatCreatorName(order)}</div>
                 </TableCell>
@@ -602,11 +605,12 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                     >
                       <Printer className="h-4 w-4" />
                     </Button>
+                    <OrderHistoryButton orderId={order.id_pedido} />
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDeleteOrder(order)}
-                      title="Eliminar pedido"
+                      title="Enviar a la papelera"
                       className="text-red-600 hover:text-red-700"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -673,7 +677,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
       if (response.ok) {
         toast({
           title: "Pedido eliminado",
-          description: `Pedido #${orderToDelete.id_pedido.toString().padStart(4, "0")} eliminado correctamente`,
+          description: `Pedido #${orderToDelete.id_pedido.toString().padStart(4, "0")} enviado a la papelera. Se puede restaurar con el mismo número.`,
         })
         await loadOrders()
         window.dispatchEvent(new CustomEvent("ordersUpdated"))
@@ -949,7 +953,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
         </Card>
 
         <Tabs defaultValue="retiro" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 bg-muted/50">
+          <TabsList className="grid h-auto w-full grid-cols-1 gap-1 bg-muted/50 sm:grid-cols-3">
             <TabsTrigger
               value="retiro"
               className="flex items-center gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white transition-colors"
@@ -963,6 +967,13 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
             >
               <Truck className="h-4 w-4" />
               Pedidos para Envío ({deliveryActiveOrders.length})
+            </TabsTrigger>
+            <TabsTrigger
+              value="papelera"
+              className="flex items-center gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white transition-colors"
+            >
+              <Trash2 className="h-4 w-4" />
+              Papelera
             </TabsTrigger>
           </TabsList>
 
@@ -1039,6 +1050,14 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
               bgColor="bg-red-50"
             />
           </TabsContent>
+
+          <TabsContent value="papelera" className="mt-6">
+            <Card>
+              <CardContent className="p-6">
+                <OrderTrashPanel />
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
       </main>
 
@@ -1114,8 +1133,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
               Confirmar Eliminación
             </DialogTitle>
             <DialogDescription>
-              ¿Estás seguro de que deseas eliminar el pedido #{orderToDelete?.id_pedido.toString().padStart(4, "0")}?
-              Esta acción no se puede deshacer.
+              ¿Enviar el pedido #{orderToDelete?.id_pedido.toString().padStart(4, "0")} a la papelera? Se puede
+              restaurar después con el mismo número.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-3 mt-4">
@@ -1193,8 +1212,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
               Confirmar Eliminación Múltiple
             </DialogTitle>
             <DialogDescription>
-              ¿Estás seguro de que deseas eliminar {selectedOrderIds.size} pedido(s) seleccionado(s)? Esta acción no se
-              puede deshacer.
+              ¿Enviar {selectedOrderIds.size} pedido(s) seleccionado(s) a la papelera? Se pueden restaurar después con el
+              mismo número.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-3 mt-4">
@@ -1220,7 +1239,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
               Eliminar Pedidos por Fecha
             </DialogTitle>
             <DialogDescription>
-              Selecciona una fecha para eliminar todos los pedidos completados de ese día.
+              Selecciona una fecha para enviar a la papelera todos los pedidos completados de ese día. El número se
+              conserva.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">

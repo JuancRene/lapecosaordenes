@@ -8,8 +8,11 @@ import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useToast } from "@/hooks/use-toast"
 import { Eye, Trash2, Package, ChevronLeftIcon, Truck, Printer } from "lucide-react"
+import { OrderHistoryButton } from "@/components/order-history-button"
+import { OrderTrashPanel } from "@/components/order-trash-panel"
 import { printTicket } from "@/lib/print-utils"
 import { getDeliveryDateValue, getDeliveryShift } from "@/lib/delivery-date"
+import { phoneLabel } from "@/lib/order-ids"
 
 interface OrderItem {
   id: number
@@ -253,7 +256,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
       if (response.ok) {
         toast({
           title: "Éxito",
-          description: `Pedido #${orderToDelete.id_pedido} eliminado correctamente`,
+          description: `Pedido #${orderToDelete.id_pedido} enviado a la papelera. Se puede restaurar con el mismo número.`,
         })
         fetchOrders()
         setShowDeleteDialog(false)
@@ -631,7 +634,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                     <td className="p-4">
                       {order.empleado_editor_nombre ? formatFullName(order.empleado_editor_nombre) : "-"}
                     </td>
-                    <td className="p-4">{order.telefono_cliente}</td>
+                    <td className="p-4">{phoneLabel(order.telefono_cliente)}</td>
                     <td className="p-4">{formatTime(order.fecha)}</td>
                     <td className="p-4">
                       {order.estado === "pendiente" ? "-" : formatPrice(Number(order.total || 0))}
@@ -686,11 +689,12 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                         >
                           <Printer className="h-4 w-4" />
                         </Button>
+                        <OrderHistoryButton orderId={order.id_pedido} />
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => handleDeleteOrder(order)}
-                          title="Eliminar pedido"
+                          title="Enviar a la papelera"
                           className="text-red-600 hover:text-red-700"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -833,7 +837,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
         <Card>
           <CardContent className="p-6">
             <Tabs defaultValue="retiro" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 bg-gray-100 p-1 rounded-lg">
+              <TabsList className="grid h-auto w-full grid-cols-1 gap-1 bg-gray-100 p-1 rounded-lg sm:grid-cols-3">
                 <TabsTrigger
                   value="retiro"
                   className="flex items-center gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white data-[state=active]:shadow-sm transition-all duration-200 rounded-md"
@@ -847,6 +851,13 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                 >
                   <Truck className="h-4 w-4" />
                   Pedidos para Envío ({activeDeliveryOrders.length})
+                </TabsTrigger>
+                <TabsTrigger
+                  value="papelera"
+                  className="flex items-center gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white data-[state=active]:shadow-sm transition-all duration-200 rounded-md"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Papelera
                 </TabsTrigger>
               </TabsList>
 
@@ -917,6 +928,10 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                   borderColor="border-red-200"
                 />
               </TabsContent>
+
+              <TabsContent value="papelera" className="mt-6">
+                <OrderTrashPanel />
+              </TabsContent>
             </Tabs>
           </CardContent>
         </Card>
@@ -941,7 +956,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                 </div>
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">Teléfono</p>
-                  <p className="text-base">{selectedOrder.telefono_cliente}</p>
+                  <p className="text-base">{phoneLabel(selectedOrder.telefono_cliente)}</p>
                 </div>
                 {selectedOrder.direccion_cliente && (
                   <div className="col-span-2">
@@ -1041,6 +1056,9 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
             </DialogTitle>
           </DialogHeader>
           <div className="my-4">
+            <p className="text-sm text-muted-foreground mb-4">
+              El pedido pasa a la Papelera y se puede restaurar con el mismo número.
+            </p>
             <label htmlFor="admin-pin" className="block text-sm font-medium mb-2">
               PIN de Administrador (requerido):
             </label>

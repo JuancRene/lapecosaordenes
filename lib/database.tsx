@@ -1,5 +1,7 @@
 // Database connection and query utilities
 import { neon } from "@neondatabase/serverless"
+import { getDeliveryTimestampText } from "./delivery-date"
+import { ensureOrderSafetySchema } from "./order-safety"
 
 interface DatabaseClient {
   (strings: TemplateStringsArray, ...values: unknown[]): Promise<any[]>
@@ -285,26 +287,25 @@ export async function updateProduct(
   console.log("[v0] updateProduct called with:", { id_produto, nome, categoria, precio, newId })
 
   if (newId && newId !== id_produto) {
-    await db`
-      INSERT INTO productos (id_producto, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad)
-      SELECT ${newId}, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad
-      FROM productos
-      WHERE id_producto = ${id_produto}
-    `
-
-    await db`
-      UPDATE productos 
-      SET nombre = ${nome}, categoria = ${categoria}, precio_unitario = ${precio}, tipo_precio = ${tipo_precio}, imagen = ${imagen}, permite_venta_por_unidad = ${permite_venta_por_unidad || false}
-      WHERE id_producto = ${newId}
-    `
-
-    await db`
-      UPDATE detalle_pedido
-      SET id_producto = ${newId}
-      WHERE id_producto = ${id_produto}
-    `
-
-    await db`DELETE FROM productos WHERE id_producto = ${id_produto}`
+    await db.transaction([
+      db`
+        INSERT INTO productos (id_producto, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad)
+        SELECT ${newId}, nombre, categoria, precio_unitario, tipo_precio, imagen, activo, fecha_creacion, permite_venta_por_unidad
+        FROM productos
+        WHERE id_producto = ${id_produto}
+      `,
+      db`
+        UPDATE productos
+        SET nombre = ${nome}, categoria = ${categoria}, precio_unitario = ${precio}, tipo_precio = ${tipo_precio}, imagen = ${imagen}, permite_venta_por_unidad = ${permite_venta_por_unidad || false}
+        WHERE id_producto = ${newId}
+      `,
+      db`
+        UPDATE detalle_pedido
+        SET id_producto = ${newId}
+        WHERE id_producto = ${id_produto}
+      `,
+      db`DELETE FROM productos WHERE id_producto = ${id_produto}`,
+    ])
 
     const result = await db`
       SELECT id_producto as id_produto, nombre as nome, categoria, precio_unitario as precio, tipo_precio, imagen, permite_venta_por_unidad
@@ -379,6 +380,7 @@ export async function addDetallePedido(detalleData: {
 }
 
 export async function getPedidosWithDetails(): Promise<any[]> {
+  await ensureOrderSafetySchema()
   const db = getDatabase()
 
   try {
@@ -413,6 +415,7 @@ export async function getPedidosWithDetails(): Promise<any[]> {
       LEFT JOIN empleados e1 ON p.id_empleado = e1.id_empleado
       LEFT JOIN empleados e2 ON p.id_empleado_editor = e2.id_empleado
       LEFT JOIN clientes c ON p.id_cliente = c.id
+      WHERE p.eliminado_en IS NULL
       ORDER BY p.id_pedido DESC
     `
 
@@ -431,9 +434,10 @@ export async function getPedidoById(id_pedido: number): Promise<Pedido | null> {
   const db = getDatabase()
   const result = await db`
   SELECT p.*,
-  COALESCE(c.nombre, p.nombre_cliente) as nombre_cliente,
-  COALESCE(c.apellido, p.apellido_cliente) as apellido_cliente,
-  COALESCE(c.telefono, p.telefono_cliente) as telefono_cliente,
+  p.xmin::text as version,
+  p.nombre_cliente as nombre_cliente,
+  p.apellido_cliente as apellido_cliente,
+  p.telefono_cliente as telefono_cliente,
   e.nombre as empleado_nombre,
   e_editor.nombre as empleado_editor_nombre,
   c.calle as cliente_calle,
@@ -465,15 +469,35 @@ export async function getDetallePedido(id_pedido: number): Promise<DetallePedido
 }
 
 export async function updatePedidoEstado(id_pedido: number, estado: string): Promise<void> {
+  await ensureOrderSafetySchema()
   const db = getDatabase()
 
-  const hora_completado = estado === "completado" ? new Date().toISOString() : null
+  const hora_completado = estado?.toLowerCase() === "completado" ? new Date().toISOString() : null
 
   try {
-    const result = await db`
-      UPDATE pedidos 
-      SET estado = ${estado}, hora_completado = ${hora_completado}
-      WHERE id_pedido = ${id_pedido}
+    await db`
+      WITH antes AS (
+        SELECT id_pedido, estado
+        FROM pedidos
+        WHERE id_pedido = ${id_pedido} AND eliminado_en IS NULL
+      ),
+      updated AS (
+        UPDATE pedidos
+        SET estado = ${estado}, hora_completado = ${hora_completado}
+        WHERE id_pedido IN (SELECT id_pedido FROM antes)
+        RETURNING id_pedido, estado
+      ),
+      audited AS (
+        INSERT INTO auditoria_pedidos (id_pedido, accion, datos_antes, datos_despues, resumen)
+        SELECT u.id_pedido, 'estado',
+               jsonb_build_object('estado', a.estado),
+               jsonb_build_object('estado', u.estado),
+               'estado ' || COALESCE(a.estado, '') || ' → ' || COALESCE(u.estado, '')
+        FROM antes a
+        JOIN updated u ON u.id_pedido = a.id_pedido
+        RETURNING id
+      )
+      SELECT id_pedido FROM updated
     `
   } catch (error) {
     console.error(`DB: Error in updatePedidoEstado:`, error)
@@ -485,26 +509,40 @@ export async function updateDetallePrecio(id_detalle: number, precio: number): P
   const db = getDatabase()
   await db`
     UPDATE detalle_pedido 
-    SET precio = ${precio}, subtotal = cantidad * ${precio}
-    WHERE id_detalle = ${id_detalle}
+    SET precio = ${precio}::numeric, subtotal = cantidad * ${precio}::numeric
+    WHERE id_detalle = ${id_detalle}::int
   `
 }
 
 export async function calculatePedidoTotal(id_pedido: number): Promise<void> {
   const db = getDatabase()
-  await db`
-    UPDATE pedidos 
+    await db`
+    UPDATE pedidos
     SET total = (
-      SELECT COALESCE(SUM(subtotal), 0) 
-      FROM detalle_pedido 
+      SELECT COALESCE(SUM(subtotal), 0)
+      FROM detalle_pedido
       WHERE id_pedido = ${id_pedido} AND subtotal IS NOT NULL
-    )
+    ) + CASE
+      WHEN EXISTS (
+        SELECT 1 FROM detalle_pedido
+        WHERE id_pedido = ${id_pedido} AND id_producto = 999
+      ) THEN 0
+      ELSE COALESCE(costo_envio, 0)
+    END
     WHERE id_pedido = ${id_pedido}
   `
 }
 
-export async function searchCustomersByPhone(phone: string): Promise<Cliente[]> {
+export async function searchCustomersByPhone(phone: string, exact = false): Promise<Cliente[]> {
   const db = getDatabase()
+  if (exact) {
+    return await db`
+      SELECT * FROM clientes
+      WHERE telefono = ${phone}
+      ORDER BY fecha_actualizacion DESC
+      LIMIT 10
+    `
+  }
   return await db`
     SELECT * FROM clientes 
     WHERE telefono LIKE ${`%${phone}%`} 
@@ -517,9 +555,9 @@ export async function searchCustomersByName(name: string): Promise<Cliente[]> {
   const db = getDatabase()
   return await db`
     SELECT * FROM clientes 
-    WHERE nombre ILIKE '%' || ${name} || '%'
-       OR apellido ILIKE '%' || ${name} || '%'
-       OR (nombre || ' ' || apellido) ILIKE '%' || ${name} || '%'
+    WHERE nombre ILIKE '%' || ${name}::text || '%'
+       OR apellido ILIKE '%' || ${name}::text || '%'
+       OR (nombre || ' ' || apellido) ILIKE '%' || ${name}::text || '%'
     ORDER BY fecha_actualizacion DESC 
     LIMIT 10
   `
@@ -530,7 +568,7 @@ export async function searchCustomersByApellido(apellido: string): Promise<Clien
   const db = getDatabase()
   return await db`
     SELECT * FROM clientes 
-    WHERE apellido ILIKE '%' || ${apellido} || '%'
+    WHERE apellido ILIKE '%' || ${apellido}::text || '%'
     ORDER BY apellido ASC, nombre ASC
     LIMIT 10
   `
@@ -565,13 +603,13 @@ export async function createOrUpdateCustomer(customerData: {
   if (existing) {
     const result = await db`
       UPDATE clientes 
-      SET nombre = ${customerData.nombre}, 
-          apellido = ${customerData.apellido || null},
-          direccion = ${customerData.direccion || ""}, 
-          calle = ${customerData.calle || null},
-          numero_calle = ${customerData.numero_calle || null},
-          piso = ${customerData.piso || null},
-          departamento = ${customerData.departamento || null},
+      SET nombre = COALESCE(NULLIF(${customerData.nombre}::text, ''), clientes.nombre),
+          apellido = COALESCE(NULLIF(${customerData.apellido || ""}::text, ''), clientes.apellido),
+          direccion = COALESCE(NULLIF(${customerData.direccion || ""}::text, ''), clientes.direccion),
+          calle = COALESCE(NULLIF(${customerData.calle || ""}::text, ''), clientes.calle),
+          numero_calle = COALESCE(NULLIF(${customerData.numero_calle || ""}::text, ''), clientes.numero_calle),
+          piso = COALESCE(NULLIF(${customerData.piso || ""}::text, ''), clientes.piso),
+          departamento = COALESCE(NULLIF(${customerData.departamento || ""}::text, ''), clientes.departamento),
           fecha_actualizacion = CURRENT_TIMESTAMP
       WHERE telefono = ${customerData.telefono}
       RETURNING *
@@ -763,6 +801,7 @@ export async function generatePrintableTicket(id_pedido: number): Promise<string
 }
 
 export async function getPedidos(): Promise<Pedido[]> {
+  await ensureOrderSafetySchema()
   const db = getDatabase()
 
   try {
@@ -778,6 +817,7 @@ export async function getPedidos(): Promise<Pedido[]> {
       LEFT JOIN clientes c ON p.id_cliente = c.id
       LEFT JOIN empleados e1 ON p.id_empleado = e1.id_empleado 
       LEFT JOIN empleados e2 ON p.id_empleado_editor = e2.id_empleado
+      WHERE p.eliminado_en IS NULL
       ORDER BY p.id_pedido DESC
     `
 
@@ -796,6 +836,7 @@ export async function getPedidoWithDetails(idPedido: number): Promise<{ order: a
     const orderResult = await db`
       SELECT 
         p.*,
+        p.xmin::text as version,
         p.nombre_cliente as nombre_cliente,
         p.apellido_cliente as apellido_cliente,
         p.telefono_cliente as telefono_cliente,
@@ -859,17 +900,93 @@ export async function getPedidoWithDetails(idPedido: number): Promise<{ order: a
   }
 }
 
-export async function deletePedido(id_pedido: number): Promise<void> {
+export async function deletePedido(id_pedido: number): Promise<boolean> {
+  await ensureOrderSafetySchema()
   const db = getDatabase()
+  const rows = await db`
+    WITH antes AS (
+      SELECT id_pedido, estado, total, nombre_cliente, apellido_cliente
+      FROM pedidos
+      WHERE id_pedido = ${id_pedido} AND eliminado_en IS NULL
+    ),
+    updated AS (
+      UPDATE pedidos
+      SET eliminado_en = NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires'
+      WHERE id_pedido = ${id_pedido} AND eliminado_en IS NULL
+      RETURNING id_pedido
+    ),
+    audited AS (
+      INSERT INTO auditoria_pedidos (id_pedido, accion, datos_antes, resumen)
+      SELECT a.id_pedido, 'eliminado',
+             jsonb_build_object(
+               'estado', a.estado,
+               'total', a.total,
+               'nombre_cliente', a.nombre_cliente,
+               'apellido_cliente', a.apellido_cliente
+             ),
+             'Enviado a la papelera. El número se conserva para poder restaurarlo.'
+      FROM antes a
+      JOIN updated u ON u.id_pedido = a.id_pedido
+      RETURNING id
+    )
+    SELECT id_pedido FROM updated
+  `
+  return rows.length > 0
+}
 
-  // First delete order details
-  await db`DELETE FROM detalle_pedido WHERE id_pedido = ${id_pedido}`
+export async function restorePedido(id_pedido: number): Promise<boolean> {
+  await ensureOrderSafetySchema()
+  const db = getDatabase()
+  const rows = await db`
+    WITH antes AS (
+      SELECT id_pedido, estado, total, nombre_cliente, apellido_cliente, eliminado_en
+      FROM pedidos
+      WHERE id_pedido = ${id_pedido} AND eliminado_en IS NOT NULL
+    ),
+    updated AS (
+      UPDATE pedidos
+      SET eliminado_en = NULL
+      WHERE id_pedido = ${id_pedido} AND eliminado_en IS NOT NULL
+      RETURNING id_pedido
+    ),
+    audited AS (
+      INSERT INTO auditoria_pedidos (id_pedido, accion, datos_antes, resumen)
+      SELECT a.id_pedido, 'restaurado',
+             jsonb_build_object('estado', a.estado, 'total', a.total, 'eliminado_en', a.eliminado_en),
+             'Restaurado desde la papelera con el mismo número'
+      FROM antes a
+      JOIN updated u ON u.id_pedido = a.id_pedido
+      RETURNING id
+    )
+    SELECT id_pedido FROM updated
+  `
+  return rows.length > 0
+}
 
-  // Then delete the order
-  const result = await db`DELETE FROM pedidos WHERE id_pedido = ${id_pedido}`
+export async function getPedidosEliminados(): Promise<any[]> {
+  await ensureOrderSafetySchema()
+  const db = getDatabase()
+  return await db`
+    SELECT id_pedido, eliminado_en, nombre_cliente, apellido_cliente, total, estado, tipo_pedido
+    FROM pedidos
+    WHERE eliminado_en IS NOT NULL
+    ORDER BY eliminado_en DESC, id_pedido DESC
+  `
+}
+
+export async function getAuditoriaPedido(id_pedido: number): Promise<any[]> {
+  await ensureOrderSafetySchema()
+  const db = getDatabase()
+  return await db`
+    SELECT id, id_pedido, accion, datos_antes, datos_despues, resumen, fecha
+    FROM auditoria_pedidos
+    WHERE id_pedido = ${id_pedido}
+    ORDER BY fecha DESC, id DESC
+  `
 }
 
 export async function getPedidosByDate(date: string): Promise<any[]> {
+  await ensureOrderSafetySchema()
   const db = getDatabase()
 
   try {
@@ -909,8 +1026,9 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
       LEFT JOIN clientes c ON p.id_cliente = c.id
       LEFT JOIN detalle_pedido dp ON p.id_pedido = dp.id_pedido
       LEFT JOIN productos pr ON dp.id_producto = pr.id_producto
-      WHERE DATE(COALESCE(p.fecha_retiro, p.fecha_envio, p.hora_creacion)) = ${date}
-        AND p.estado NOT IN ('cancelado', 'Cancelado', 'completado', 'Completado')
+      WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}::text
+        AND LOWER(p.estado) <> 'cancelado'
+        AND p.eliminado_en IS NULL
       GROUP BY p.id_pedido, p.nombre_cliente, p.apellido_cliente, p.telefono_cliente, c.id, c.nombre, c.apellido, c.telefono
       ORDER BY COALESCE(p.fecha_retiro, p.fecha_envio, p.hora_creacion) DESC
     `
@@ -948,8 +1066,10 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
         id_empleado: row.id_empleado,
         id_empleado_editor: row.id_empleado_editor,
         tipo_pedido: row.tipo_pedido,
-        fecha_retiro: row.fecha_retiro,
-        fecha_envio: row.fecha_envio,
+        // Neon devuelve `timestamp` como Date. Se serializa la hora de pared,
+        // no el ISO UTC, para que el turno no se corra tres horas.
+        fecha_retiro: getDeliveryTimestampText(row.fecha_retiro),
+        fecha_envio: getDeliveryTimestampText(row.fecha_envio),
         hora_creacion: row.hora_creacion,
         estado: row.estado,
         observaciones: row.observaciones,

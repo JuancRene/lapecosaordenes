@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator"
 import { Input } from "@/components/ui/input"
 import { Clock, User, Phone, MapPin, ChefHat, Trash2, LogOut, Search, ArrowLeft } from "lucide-react"
 import { formatAddress } from "@/lib/utils"
+import { phoneLabel } from "@/lib/order-ids"
 
 interface OrderDetail {
   id_detalle: number
@@ -92,7 +93,7 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   }
 
   const deleteOrder = async (orderId: number) => {
-    if (!confirm("¿Estás seguro de que quieres eliminar este pedido? Esta acción no se puede deshacer.")) {
+    if (!confirm("¿Enviar este pedido a la papelera? Se puede restaurar después con el mismo número.")) {
       return
     }
 
@@ -154,7 +155,7 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
     const searchLower = searchTerm.toLowerCase()
     return (
       formatClientName(order).toLowerCase().includes(searchLower) ||
-      order.telefono_cliente.includes(searchTerm) ||
+      (order.telefono_cliente || "").includes(searchTerm) ||
       order.id_pedido.toString().includes(searchTerm)
     )
   })
@@ -261,7 +262,7 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
                     </div>
                     <div className="flex items-center gap-2 text-sm text-red-600">
                       <Phone className="h-4 w-4" />
-                      {order.telefono_cliente}
+                      {phoneLabel(order.telefono_cliente)}
                     </div>
                     {order.direccion_cliente && (
                       <div className="flex items-start gap-2 text-sm text-red-600">

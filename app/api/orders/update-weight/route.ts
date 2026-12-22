@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { calculatePedidoTotal, getDatabase } from "@/lib/database"
+import { ensureOrderSafetySchema } from "@/lib/order-safety"
 
 export async function POST(request: NextRequest) {
   let body
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest) {
 
   console.log("[v0 DEBUG] Datos recibidos en API:", { id_detalle, cantidad, precio, peso_real, subtotal })
 
-  if (!id_detalle || cantidad === undefined || !precio) {
+  if (!id_detalle || cantidad === undefined || precio == null || precio === "") {
     console.error("Missing required data:", { id_detalle, cantidad, precio })
     return NextResponse.json({ error: "Faltan datos requeridos" }, { status: 400 })
   }
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
       UPDATE detalle_pedido 
       SET cantidad = ${cantidad}, 
           precio = ${precio},
-          peso_real = ${peso_real || null},
+          peso_real = ${peso_real == null || peso_real === "" ? null : peso_real},
           subtotal = ${subtotalAmount}
       WHERE id_detalle = ${id_detalle}
       RETURNING id_pedido, cantidad, subtotal
@@ -58,6 +59,27 @@ export async function POST(request: NextRequest) {
     const id_pedido = updateResult[0].id_pedido
 
     await calculatePedidoTotal(id_pedido)
+
+    try {
+      await ensureOrderSafetySchema()
+      await db`
+        INSERT INTO auditoria_pedidos (id_pedido, accion, datos_despues, resumen)
+        VALUES (
+          ${id_pedido},
+          'pesado',
+          ${JSON.stringify({
+            id_detalle,
+            cantidad,
+            precio,
+            peso_real: peso_real ?? null,
+            subtotal: subtotalAmount,
+          })}::jsonb,
+          ${`Peso actualizado en el detalle ${id_detalle}`}::text
+        )
+      `
+    } catch (auditError) {
+      console.error("No se pudo registrar la auditoría de pesado:", auditError)
+    }
 
     const pedidoCompleto = await db`
       SELECT 
