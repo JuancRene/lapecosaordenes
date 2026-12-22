@@ -1,5 +1,6 @@
 // Database connection and query utilities
 import { neon } from "@neondatabase/serverless"
+import { getDeliveryTimestampText } from "./delivery-date"
 import { ensureOrderSafetySchema } from "./order-safety"
 
 interface DatabaseClient {
@@ -1065,8 +1066,10 @@ export async function getPedidosByDate(date: string): Promise<any[]> {
         id_empleado: row.id_empleado,
         id_empleado_editor: row.id_empleado_editor,
         tipo_pedido: row.tipo_pedido,
-        fecha_retiro: row.fecha_retiro,
-        fecha_envio: row.fecha_envio,
+        // Neon devuelve `timestamp` como Date. Se serializa la hora de pared,
+        // no el ISO UTC, para que el turno no se corra tres horas.
+        fecha_retiro: getDeliveryTimestampText(row.fecha_retiro),
+        fecha_envio: getDeliveryTimestampText(row.fecha_envio),
         hora_creacion: row.hora_creacion,
         estado: row.estado,
         observaciones: row.observaciones,
