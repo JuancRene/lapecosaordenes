@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { getPedidosByDate } from "@/lib/database"
-import { matchesProductionShift } from "@/lib/delivery-date"
+import { getDeliveryDateValue, matchesProductionShift } from "@/lib/delivery-date"
 
 export async function GET(request: NextRequest) {
   try {
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     if (shift !== "both" && orders && orders.length > 0) {
       const shiftFilter = shift === "morning" || shift === "afternoon" ? shift : "both"
       const filteredOrders = orders.filter((order) =>
-        matchesProductionShift(order.fecha_retiro || order.fecha_envio, shiftFilter),
+        matchesProductionShift(getDeliveryDateValue(order), shiftFilter),
       )
 
       console.log("[v0] After shift filter:", filteredOrders.length, "orders (was", orders.length, ")")
