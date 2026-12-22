@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { asClientText } from "@/lib/client-fields"
 
 export interface CustomerSearchResult {
   id: number
@@ -32,18 +33,18 @@ async function readCustomerResults(response: Response): Promise<CustomerSearchRe
 
   return data.flatMap((item) => {
     const id = readCustomerId(item?.id)
-    if (!id || typeof item?.telefono !== "string") return []
+    if (!id) return []
     return [
       {
         id,
-        nombre: typeof item.nombre === "string" ? item.nombre : "",
-        apellido: typeof item.apellido === "string" ? item.apellido : "",
-        telefono: item.telefono,
-        direccion: typeof item.direccion === "string" ? item.direccion : "",
-        calle: typeof item.calle === "string" ? item.calle : "",
-        numero_calle: typeof item.numero_calle === "string" ? item.numero_calle : "",
-        piso: typeof item.piso === "string" ? item.piso : "",
-        departamento: typeof item.departamento === "string" ? item.departamento : "",
+        nombre: asClientText(item.nombre),
+        apellido: asClientText(item.apellido),
+        telefono: asClientText(item.telefono),
+        direccion: asClientText(item.direccion),
+        calle: asClientText(item.calle),
+        numero_calle: asClientText(item.numero_calle),
+        piso: asClientText(item.piso),
+        departamento: asClientText(item.departamento),
       },
     ]
   })

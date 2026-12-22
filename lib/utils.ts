@@ -47,7 +47,7 @@ export function formatAddress(
 ): string {
   const parts: string[] = []
 
-  if (calle) parts.push(calle.trim())
+  if (calle) parts.push(String(calle).trim())
   if (numero) parts.push(String(numero).trim())
   if (piso) parts.push(String(piso).trim())
   if (departamento) parts.push(String(departamento).trim())

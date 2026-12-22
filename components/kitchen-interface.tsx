@@ -144,10 +144,12 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   }
 
   const formatClientName = (order: Order) => {
-    if (order.apellido_cliente) {
-      return `${order.apellido_cliente}, ${order.nombre_cliente}`
+    const nombre = order.nombre_cliente ?? ""
+    const apellido = order.apellido_cliente ?? ""
+    if (apellido) {
+      return `${apellido}, ${nombre}`
     }
-    return order.nombre_cliente
+    return nombre
   }
 
   const filteredOrders = orders.filter((order) => {
@@ -155,7 +157,7 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
     const searchLower = searchTerm.toLowerCase()
     return (
       formatClientName(order).toLowerCase().includes(searchLower) ||
-      (order.telefono_cliente || "").includes(searchTerm) ||
+      (order.telefono_cliente ?? "").includes(searchTerm) ||
       order.id_pedido.toString().includes(searchTerm)
     )
   })

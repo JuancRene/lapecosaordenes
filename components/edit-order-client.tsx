@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ProductDialog } from "@/components/ui/product-dialog"
 import { CustomerSearch, type CustomerSearchResult } from "@/components/customer-search"
+import { asClientTextTrimmed } from "@/lib/client-fields"
 import { ArrowLeft, Trash2, Search, ShoppingCart, Edit2, ChevronUp, ChevronDown } from "lucide-react"
 import { OrderHistoryButton } from "@/components/order-history-button"
 import type { Produto } from "@/lib/database"
@@ -83,13 +84,13 @@ const formatLocalDate = (date: Date): string => {
 }
 
 function addressFromCustomer(customer: CustomerSearchResult) {
-  const calle = customer.calle?.trim() || ""
-  const numero = customer.numero_calle?.trim() || ""
-  const piso = customer.piso?.trim() || ""
-  const departamento = customer.departamento?.trim() || ""
+  const calle = asClientTextTrimmed(customer.calle)
+  const numero = asClientTextTrimmed(customer.numero_calle)
+  const piso = asClientTextTrimmed(customer.piso)
+  const departamento = asClientTextTrimmed(customer.departamento)
   if (calle) return { calle, numero_calle: numero, piso, departamento }
 
-  const direccion = customer.direccion?.trim() || ""
+  const direccion = asClientTextTrimmed(customer.direccion)
   const match = direccion.match(/^(.*\D)\s+(\d+)\s*$/)
   if (match) {
     return { calle: match[1].trim(), numero_calle: numero || match[2], piso, departamento }
@@ -936,7 +937,7 @@ export function EditOrderClient({
       setShowMissingPhoneDialog(true)
       return
     }
-    const telefonoPedido = sinTelefono ? "" : orderData.telefone_cliente.trim()
+    const telefonoPedido = sinTelefono ? "" : asClientTextTrimmed(orderData.telefone_cliente)
 
     const sellerNumber = String(orderData.vendedor_numero ?? "").trim()
     if (!/^\d+$/.test(sellerNumber) || !Number.isSafeInteger(Number(sellerNumber))) {

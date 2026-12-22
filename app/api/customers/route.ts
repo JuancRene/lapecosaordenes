@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createOrUpdateCustomer, getAllCustomers } from "@/lib/database"
+import { normalizeClients } from "@/lib/client-fields"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET() {
   try {
-    const customers = await getAllCustomers()
+    const customers = normalizeClients(await getAllCustomers())
     return NextResponse.json(customers, {
       headers: {
         "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
