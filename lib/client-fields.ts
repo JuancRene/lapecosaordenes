@@ -1,0 +1,88 @@
+export interface ClientFields {
+  id?: number
+  nombre?: unknown
+  apellido?: unknown
+  telefono?: unknown
+  direccion?: unknown
+  calle?: unknown
+  numero_calle?: unknown
+  piso?: unknown
+  departamento?: unknown
+  fecha_creacion?: unknown
+  fecha_actualizacion?: unknown
+}
+
+export interface NormalizedClient {
+  id: number
+  nombre: string
+  apellido: string
+  telefono: string
+  direccion: string
+  calle: string
+  numero_calle: string
+  piso: string
+  departamento: string
+  fecha_creacion: string
+  fecha_actualizacion: string
+}
+
+/** Convierte null, undefined o números de la base a texto usable en inputs y búsquedas. */
+export function asClientText(value: unknown): string {
+  if (value == null) return ""
+  if (typeof value === "string") return value
+  if (typeof value === "number" && Number.isFinite(value)) return String(value)
+  if (typeof value === "boolean") return value ? "true" : "false"
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString()
+  return ""
+}
+
+export function asClientTextTrimmed(value: unknown): string {
+  return asClientText(value).trim()
+}
+
+export function normalizeClient(raw: ClientFields | null | undefined): NormalizedClient {
+  const id = typeof raw?.id === "number" ? raw.id : Number(raw?.id)
+  return {
+    id: Number.isSafeInteger(id) ? id : 0,
+    nombre: asClientText(raw?.nombre),
+    apellido: asClientText(raw?.apellido),
+    telefono: asClientText(raw?.telefono),
+    direccion: asClientText(raw?.direccion),
+    calle: asClientText(raw?.calle),
+    numero_calle: asClientText(raw?.numero_calle),
+    piso: asClientText(raw?.piso),
+    departamento: asClientText(raw?.departamento),
+    fecha_creacion: asClientText(raw?.fecha_creacion),
+    fecha_actualizacion: asClientText(raw?.fecha_actualizacion),
+  }
+}
+
+export function normalizeClients(raw: unknown): NormalizedClient[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((item) => {
+    if (!item || typeof item !== "object") return []
+    const client = normalizeClient(item as ClientFields)
+    return client.id > 0 ? [client] : []
+  })
+}
+
+export function clientMatchesSearch(client: ClientFields, searchTerm: string): boolean {
+  const query = asClientTextTrimmed(searchTerm).toLowerCase()
+  if (!query) return true
+
+  const nombre = asClientText(client.nombre).toLowerCase()
+  const apellido = asClientText(client.apellido).toLowerCase()
+  const telefono = asClientText(client.telefono)
+  const direccion = asClientText(client.direccion).toLowerCase()
+  const calle = asClientText(client.calle).toLowerCase()
+  const numeroCalle = asClientText(client.numero_calle)
+
+  return (
+    nombre.includes(query) ||
+    apellido.includes(query) ||
+    telefono.includes(asClientTextTrimmed(searchTerm)) ||
+    direccion.includes(query) ||
+    calle.includes(query) ||
+    numeroCalle.includes(asClientTextTrimmed(searchTerm))
+  )
+}

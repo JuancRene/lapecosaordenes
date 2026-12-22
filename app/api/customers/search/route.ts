@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { searchCustomersByPhone, searchCustomersByName } from "@/lib/database"
+import { normalizeClients } from "@/lib/client-fields"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
       customers = await searchCustomersByName(query)
     }
 
-    return NextResponse.json(customers, {
+    return NextResponse.json(normalizeClients(customers), {
       headers: {
         "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
         Pragma: "no-cache",

@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { BarcodeScannerInterface } from "@/components/barcode-scanner-interface" // Import BarcodeScannerInterface
 import { MissingPhoneDialog } from "@/components/missing-phone-dialog"
 import { isPlaceholderPhone } from "@/lib/order-ids"
+import { asClientText, normalizeClients } from "@/lib/client-fields"
 
 interface OrderInterfaceProps {
   employee: Empleado
@@ -455,7 +456,7 @@ export default function OrderInterface({
           ])
 
           // Combine results and remove duplicates
-          const allResults = [...phoneResults, ...nameResults]
+          const allResults = [...normalizeClients(phoneResults), ...normalizeClients(nameResults)]
           const uniqueResults = allResults.filter(
             (customer, index, self) => index === self.findIndex((c) => c.id === customer.id),
           )
@@ -735,19 +736,19 @@ export default function OrderInterface({
     setCustomer({
       nombre,
       apellido,
-      telefono: selectedCustomer.telefono,
-      direccion: selectedCustomer.direccion || "",
-      numero_calle: selectedCustomer.numero_calle || "",
-      tipoEntrega: selectedCustomer.direccion ? "envio" : "retiro",
+      telefono: asClientText(selectedCustomer.telefono),
+      direccion: asClientText(selectedCustomer.direccion),
+      numero_calle: asClientText(selectedCustomer.numero_calle),
+      tipoEntrega: asClientText(selectedCustomer.direccion) ? "envio" : "retiro",
       fechaRetiro: "",
       fechaEnvio: "",
       metodoPago: undefined,
-      piso: selectedCustomer.piso || "",
-      departamento: selectedCustomer.departamento || "",
+      piso: asClientText(selectedCustomer.piso),
+      departamento: asClientText(selectedCustomer.departamento),
       tomadoPorTelefono: undefined,
-      calle: selectedCustomer.calle || "",
+      calle: asClientText(selectedCustomer.calle),
     })
-    setCustomerSearchTerm(selectedCustomer.telefono)
+    setCustomerSearchTerm(asClientText(selectedCustomer.telefono))
     setShowCustomerResults(false)
 
     try {
@@ -757,11 +758,11 @@ export default function OrderInterface({
         body: JSON.stringify({
           nombre,
           apellido,
-          telefono: selectedCustomer.telefono,
-          direccion: selectedCustomer.direccion || "",
-          numero_calle: selectedCustomer.numero_calle || "",
-          piso: selectedCustomer.piso || "",
-          departamento: selectedCustomer.departamento || "",
+          telefono: asClientText(selectedCustomer.telefono),
+          direccion: asClientText(selectedCustomer.direccion),
+          numero_calle: asClientText(selectedCustomer.numero_calle),
+          piso: asClientText(selectedCustomer.piso),
+          departamento: asClientText(selectedCustomer.departamento),
           // No calle here as per original update snippet
         }),
       })
@@ -1081,11 +1082,11 @@ export default function OrderInterface({
       errors.sellerNumber = "Número de vendedor requerido"
     }
 
-    if (!customer?.apellido?.trim()) {
+    if (!asClientText(customer?.apellido).trim()) {
       errors.apellido = "Apellido requerido"
     }
 
-    const telefonoIngresado = customer?.telefono ?? ""
+    const telefonoIngresado = asClientText(customer?.telefono)
     if (telefonoIngresado.trim() && !isPlaceholderPhone(telefonoIngresado)) {
       const phoneRegex = /^[0-9+\-\s()]+$/
       if (!phoneRegex.test(telefonoIngresado.trim())) {
@@ -1112,11 +1113,11 @@ export default function OrderInterface({
       if (!customer.fechaEnvio) {
         errors.fechaEnvio = "Fecha y hora de envío requeridas"
       }
-      if (!customer.calle?.trim()) {
+      if (!asClientText(customer.calle).trim()) {
         errors.calle = "Calle requerida para envío"
       }
       // Nuevo chequeo para numero_calle si es envío
-      if (!customer?.numero_calle?.trim()) {
+      if (!asClientText(customer?.numero_calle).trim()) {
         errors.numero_calle = "Número de calle requerido para envío"
       }
     }
@@ -1259,7 +1260,7 @@ export default function OrderInterface({
     } else if (customer?.tipoEntrega === "envio" && customer?.fechaEnvio) {
       // </CHANGE> Eliminada validación de fechaEnvio en envío
       // Si es envío, asegurarse de que hay una dirección válida
-      if (!customer.direccion?.trim() && !customer.calle?.trim()) {
+      if (!asClientText(customer.direccion).trim() && !asClientText(customer.calle).trim()) {
         toast({
           title: "❌ Dirección requerida",
           description: "Por favor ingresa una dirección para el envío.",
@@ -1268,7 +1269,7 @@ export default function OrderInterface({
         return
       }
       // Validar número de calle si es envío
-      if (!customer?.numero_calle?.trim()) {
+      if (!asClientText(customer?.numero_calle).trim()) {
         toast({
           title: "❌ Número de calle requerido",
           description: "Por favor ingresa el número de calle para el envío.",
@@ -1298,7 +1299,7 @@ export default function OrderInterface({
       return
     }
 
-    const telefonoPedido = isPlaceholderPhone(customer?.telefono ?? "") ? "" : (customer?.telefono ?? "").trim()
+    const telefonoPedido = isPlaceholderPhone(asClientText(customer?.telefono)) ? "" : asClientText(customer?.telefono).trim()
 
     if (cart.length === 0) {
       toast({
@@ -1540,17 +1541,17 @@ cantidad: item.cantidad,
     setCustomer({
       nombre,
       apellido,
-      telefono: selectedCustomer.telefono,
-      direccion: selectedCustomer.direccion || "",
-      numero_calle: selectedCustomer.numero_calle || "", // Cargar desde DB
-      tipoEntrega: selectedCustomer.direccion ? "envio" : "retiro",
+      telefono: asClientText(selectedCustomer.telefono),
+      direccion: asClientText(selectedCustomer.direccion),
+      numero_calle: asClientText(selectedCustomer.numero_calle), // Cargar desde DB
+      tipoEntrega: asClientText(selectedCustomer.direccion) ? "envio" : "retiro",
       fechaRetiro: "",
       fechaEnvio: "",
       metodoPago: undefined,
-      piso: selectedCustomer.piso || "",
-      departamento: selectedCustomer.departamento || "",
+      piso: asClientText(selectedCustomer.piso),
+      departamento: asClientText(selectedCustomer.departamento),
       tomadoPorTelefono: undefined,
-      calle: selectedCustomer.calle || "",
+      calle: asClientText(selectedCustomer.calle),
     })
     // </CHANGE> Limpiar búsqueda y ocultar resultados después de seleccionar cliente
     setCustomerSearchTerm("")
@@ -1565,12 +1566,12 @@ cantidad: item.cantidad,
         body: JSON.stringify({
           nombre,
           apellido,
-          telefono: selectedCustomer.telefono,
-          direccion: selectedCustomer.direccion || "",
-          numero_calle: selectedCustomer.numero_calle || "", // Enviar numero_calle
-          piso: selectedCustomer.piso || "",
-          departamento: selectedCustomer.departamento || "",
-          calle: selectedCustomer.calle || "",
+          telefono: asClientText(selectedCustomer.telefono),
+          direccion: asClientText(selectedCustomer.direccion),
+          numero_calle: asClientText(selectedCustomer.numero_calle), // Enviar numero_calle
+          piso: asClientText(selectedCustomer.piso),
+          departamento: asClientText(selectedCustomer.departamento),
+          calle: asClientText(selectedCustomer.calle),
         }),
       })
     } catch (error) {
@@ -1944,7 +1945,7 @@ cantidad: item.cantidad,
       }
       // </CHANGE> Eliminada validación de fechaEnvio en edición
       // Si es envío, asegurarse de que hay una dirección válida
-      if (!customer.direccion?.trim() && !customer.calle?.trim()) {
+      if (!asClientText(customer.direccion).trim() && !asClientText(customer.calle).trim()) {
         toast({
           title: "❌ Dirección requerida",
           description: "Por favor ingresa una dirección para el envío.",
@@ -1954,7 +1955,7 @@ cantidad: item.cantidad,
         return
       }
       // Validar número de calle si es envío
-      if (!customer?.numero_calle?.trim()) {
+      if (!asClientText(customer?.numero_calle).trim()) {
         toast({
           title: "❌ Número de calle requerido",
           description: "Por favor ingresa el número de calle para el envío.",
@@ -1979,7 +1980,7 @@ cantidad: item.cantidad,
       setShowMissingPhoneDialog(true)
       return
     }
-    const telefonoPedido = sinTelefono ? "" : (customer?.telefono ?? "").trim()
+    const telefonoPedido = sinTelefono ? "" : asClientText(customer?.telefono).trim()
 
     console.log("[v0] Cart before mapping to orderItems:", cart)
     cart.forEach((item, index) => {

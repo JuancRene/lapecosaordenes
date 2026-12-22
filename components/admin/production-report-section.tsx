@@ -1023,7 +1023,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
       // Filter by client name
       const clientMatch =
-        selectedClient === "" || order.nombre_cliente.toLowerCase().includes(selectedClient.toLowerCase())
+        selectedClient === "" || (order.nombre_cliente ?? "").toLowerCase().includes(selectedClient.toLowerCase())
 
       // Filter by status
       const statusMatch = selectedStatus === "all" || order.estado.toLowerCase() === selectedStatus.toLowerCase()
