@@ -66,23 +66,37 @@ export function normalizeClients(raw: unknown): NormalizedClient[] {
   })
 }
 
+const CLIENT_SEARCH_FIELDS = [
+  "nombre",
+  "apellido",
+  "telefono",
+  "direccion",
+  "calle",
+  "numero_calle",
+  "piso",
+  "departamento",
+] as const
+
+/** Minúsculas, sin tildes y sin espacios de más, para comparar búsquedas. */
+export function foldSearchText(value: unknown): string {
+  return asClientText(value)
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+/** Parte el término en palabras ya normalizadas. */
+export function tokenizeSearchQuery(searchTerm: unknown): string[] {
+  const folded = foldSearchText(searchTerm)
+  return folded ? folded.split(" ") : []
+}
+
 export function clientMatchesSearch(client: ClientFields, searchTerm: string): boolean {
-  const query = asClientTextTrimmed(searchTerm).toLowerCase()
-  if (!query) return true
+  const tokens = tokenizeSearchQuery(searchTerm)
+  if (tokens.length === 0) return true
 
-  const nombre = asClientText(client.nombre).toLowerCase()
-  const apellido = asClientText(client.apellido).toLowerCase()
-  const telefono = asClientText(client.telefono)
-  const direccion = asClientText(client.direccion).toLowerCase()
-  const calle = asClientText(client.calle).toLowerCase()
-  const numeroCalle = asClientText(client.numero_calle)
-
-  return (
-    nombre.includes(query) ||
-    apellido.includes(query) ||
-    telefono.includes(asClientTextTrimmed(searchTerm)) ||
-    direccion.includes(query) ||
-    calle.includes(query) ||
-    numeroCalle.includes(asClientTextTrimmed(searchTerm))
-  )
+  const fields = CLIENT_SEARCH_FIELDS.map((field) => foldSearchText(client[field]))
+  return tokens.every((token) => fields.some((field) => field.includes(token)))
 }

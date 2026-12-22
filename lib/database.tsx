@@ -1,11 +1,35 @@
 // Database connection and query utilities
 import { neon } from "@neondatabase/serverless"
+import { clientMatchesSearch, tokenizeSearchQuery } from "./client-fields"
 import { getDeliveryTimestampText } from "./delivery-date"
 import { ensureOrderSafetySchema } from "./order-safety"
 
 interface DatabaseClient {
   (strings: TemplateStringsArray, ...values: unknown[]): Promise<any[]>
+  query(queryWithPlaceholders: string, params?: unknown[]): Promise<any[]>
   transaction(queries: Promise<any>[]): Promise<any>
+}
+
+const CLIENT_SEARCH_COLUMNS = [
+  "nombre",
+  "apellido",
+  "telefono",
+  "direccion",
+  "calle",
+  "numero_calle",
+  "piso",
+  "departamento",
+] as const
+
+const SQL_FOLD_FROM = "áàäâãåéèëêíìïîóòöôõúùüûñçýÿ"
+const SQL_FOLD_TO = "aaaaaaeeeeiiiiooooouuuuncyy"
+
+function foldSqlColumn(column: (typeof CLIENT_SEARCH_COLUMNS)[number]): string {
+  return `translate(lower(coalesce(${column}::text, '')), '${SQL_FOLD_FROM}', '${SQL_FOLD_TO}')`
+}
+
+function escapeLikePattern(token: string): string {
+  return token.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_")
 }
 
 let sql: DatabaseClient | null = null
@@ -552,15 +576,29 @@ export async function searchCustomersByPhone(phone: string, exact = false): Prom
 }
 
 export async function searchCustomersByName(name: string): Promise<Cliente[]> {
+  const tokens = tokenizeSearchQuery(name).map(escapeLikePattern)
+  if (tokens.length === 0) return []
+
   const db = getDatabase()
-  return await db`
-    SELECT * FROM clientes 
-    WHERE nombre ILIKE '%' || ${name}::text || '%'
-       OR apellido ILIKE '%' || ${name}::text || '%'
-       OR (nombre || ' ' || apellido) ILIKE '%' || ${name}::text || '%'
-    ORDER BY fecha_actualizacion DESC 
-    LIMIT 10
-  `
+  const tokenClauses = tokens.map((_, index) => {
+    const placeholder = `$${index + 1}`
+    const fieldMatches = CLIENT_SEARCH_COLUMNS.map(
+      (column) => `${foldSqlColumn(column)} LIKE '%' || ${placeholder} || '%' ESCAPE '\\'`,
+    ).join(" OR ")
+    return `(${fieldMatches})`
+  })
+
+  const rows = (await db.query(
+    `
+      SELECT * FROM clientes
+      WHERE ${tokenClauses.join(" AND ")}
+      ORDER BY fecha_actualizacion DESC
+      LIMIT 10
+    `,
+    tokens,
+  )) as Cliente[]
+
+  return rows.filter((client) => clientMatchesSearch(client, name))
 }
 
 // Added function to search customers by apellido
