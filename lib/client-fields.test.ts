@@ -71,6 +71,55 @@ describe("campos de cliente", () => {
     expect(clientMatchesSearch(conCalle, "120")).toBe(true)
   })
 
+  it("encuentra a Juan Rene por nombre, apellido o ambos en cualquier orden", () => {
+    const juanRene = {
+      id: 22,
+      nombre: "Juan",
+      apellido: "Rene",
+      telefono: "3435550101",
+      direccion: "Las Americas 450",
+      calle: "Las Americas",
+      numero_calle: "450",
+      piso: "2",
+      departamento: "B",
+    }
+
+    expect(clientMatchesSearch(juanRene, "juan")).toBe(true)
+    expect(clientMatchesSearch(juanRene, "rene")).toBe(true)
+    expect(clientMatchesSearch(juanRene, "juan rene")).toBe(true)
+    expect(clientMatchesSearch(juanRene, "rene juan")).toBe(true)
+    expect(clientMatchesSearch(juanRene, "Juan   René")).toBe(true)
+    expect(clientMatchesSearch(juanRene, "juan americas")).toBe(true)
+    expect(clientMatchesSearch(juanRene, "3435550101")).toBe(true)
+    expect(clientMatchesSearch(juanRene, "rene 450")).toBe(true)
+    expect(clientMatchesSearch(juanRene, "piso 2")).toBe(false)
+    expect(clientMatchesSearch(juanRene, "2")).toBe(true)
+    expect(clientMatchesSearch(juanRene, "B")).toBe(true)
+    expect(clientMatchesSearch(juanRene, "juan perez")).toBe(false)
+  })
+
+  it("ignora mayúsculas, tildes y campos nulos al buscar", () => {
+    const jose = {
+      id: 23,
+      nombre: "José",
+      apellido: null,
+      telefono: undefined,
+      direccion: null,
+      calle: "San Martín",
+      numero_calle: 120,
+      piso: null,
+      departamento: undefined,
+    }
+
+    expect(() => clientMatchesSearch(jose, "jose")).not.toThrow()
+    expect(clientMatchesSearch(jose, "jose")).toBe(true)
+    expect(clientMatchesSearch(jose, "JOSÉ")).toBe(true)
+    expect(clientMatchesSearch(jose, "martin")).toBe(true)
+    expect(clientMatchesSearch(jose, "jose 120")).toBe(true)
+    expect(clientMatchesSearch(jose, "   ")).toBe(true)
+    expect(clientMatchesSearch(jose, "nadie")).toBe(false)
+  })
+
   it("descarta respuestas que no son una lista de clientes", () => {
     expect(normalizeClients(null)).toEqual([])
     expect(normalizeClients({ error: "Error al cargar clientes" })).toEqual([])
