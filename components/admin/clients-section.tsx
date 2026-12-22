@@ -16,20 +16,15 @@ import {
 } from "@/components/ui/dialog"
 import { ArrowLeft, Users, Edit, Trash2, Search, RefreshCw } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import {
+  asClientText,
+  clientMatchesSearch,
+  normalizeClient,
+  normalizeClients,
+  type NormalizedClient,
+} from "@/lib/client-fields"
 
-interface Cliente {
-  id: number
-  nombre: string
-  apellido?: string
-  telefono: string
-  direccion: string
-  calle?: string
-  numero_calle?: string
-  piso?: string
-  departamento?: string
-  fecha_creacion: string
-  fecha_actualizacion: string
-}
+type Cliente = NormalizedClient
 
 interface ClientsSectionProps {
   onBack: () => void
@@ -73,16 +68,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
 
   useEffect(() => {
     if (searchTerm) {
-      const filtered = clients.filter(
-        (client) =>
-          client.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (client.apellido && client.apellido.toLowerCase().includes(searchTerm.toLowerCase())) ||
-          client.telefono.includes(searchTerm) ||
-          client.direccion.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (client.calle && client.calle.toLowerCase().includes(searchTerm.toLowerCase())) ||
-          (client.numero_calle && client.numero_calle.includes(searchTerm)),
-      )
-      setFilteredClients(filtered)
+      setFilteredClients(clients.filter((client) => clientMatchesSearch(client, searchTerm)))
     } else {
       setFilteredClients(clients)
     }
@@ -93,7 +79,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
     try {
       const response = await fetch("/api/admin/clients")
       if (!response.ok) throw new Error("Error al cargar clientes")
-      const data = await response.json()
+      const data = normalizeClients(await response.json())
       setClients(data)
       setFilteredClients(data)
     } catch (error) {
@@ -109,7 +95,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
   }
 
   const handleEdit = (client: Cliente) => {
-    setEditingClient({ ...client })
+    setEditingClient(normalizeClient(client))
     setShowEditDialog(true)
   }
 
@@ -120,7 +106,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
       const response = await fetch(`/api/admin/clients/${editingClient.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editingClient),
+        body: JSON.stringify(normalizeClient(editingClient)),
       })
 
       if (!response.ok) {
@@ -216,7 +202,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
     try {
       const response = await fetch("/api/admin/clients")
       if (!response.ok) throw new Error("Error al cargar clientes")
-      const data = await response.json()
+      const data = normalizeClients(await response.json())
       setClients(data)
       setFilteredClients(data)
       toast({
@@ -363,7 +349,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
               <div>
                 <Label>Apellido</Label>
                 <Input
-                  value={editingClient.apellido || ""}
+                  value={asClientText(editingClient.apellido)}
                   onChange={(e) => setEditingClient({ ...editingClient, apellido: e.target.value })}
                   placeholder="Apellido del cliente"
                 />
@@ -371,7 +357,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
               <div>
                 <Label>Nombre</Label>
                 <Input
-                  value={editingClient.nombre}
+                  value={asClientText(editingClient.nombre)}
                   onChange={(e) => setEditingClient({ ...editingClient, nombre: e.target.value })}
                   placeholder="Nombre del cliente"
                 />
@@ -381,7 +367,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
                 <Input
                   type="tel"
                   inputMode="numeric"
-                  value={editingClient.telefono}
+                  value={asClientText(editingClient.telefono)}
                   onChange={(e) => {
                     const value = e.target.value.replace(/[^0-9\s\-$$$$+]/g, "")
                     setEditingClient({ ...editingClient, telefono: value })
@@ -391,7 +377,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
               <div>
                 <Label>Calle</Label>
                 <Input
-                  value={editingClient.calle || ""}
+                  value={asClientText(editingClient.calle)}
                   onChange={(e) => setEditingClient({ ...editingClient, calle: e.target.value })}
                   placeholder="Ej: Av. San Martin"
                 />
@@ -399,7 +385,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
               <div>
                 <Label>Número</Label>
                 <Input
-                  value={editingClient.numero_calle || ""}
+                  value={asClientText(editingClient.numero_calle)}
                   onChange={(e) => setEditingClient({ ...editingClient, numero_calle: e.target.value })}
                   placeholder="Ej: 1234"
                 />
@@ -410,7 +396,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
                   <Input
                     type="text"
                     inputMode="numeric"
-                    value={editingClient.piso || ""}
+                    value={asClientText(editingClient.piso)}
                     onChange={(e) => {
                       const value = e.target.value.replace(/[^0-9]/g, "")
                       setEditingClient({ ...editingClient, piso: value })
@@ -420,7 +406,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
                 <div>
                   <Label>Departamento</Label>
                   <Input
-                    value={editingClient.departamento || ""}
+                    value={asClientText(editingClient.departamento)}
                     onChange={(e) => setEditingClient({ ...editingClient, departamento: e.target.value })}
                   />
                 </div>
