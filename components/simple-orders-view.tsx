@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { phoneLabel } from "@/lib/order-ids"
+import { formatClientLabel } from "@/lib/client-fields"
 
 interface Order {
   id_pedido: number
@@ -18,10 +19,7 @@ interface Order {
 }
 
 const formatClientName = (order: Order) => {
-  if (order.apellido_cliente) {
-    return `${order.apellido_cliente}, ${order.nombre_cliente}`
-  }
-  return order.nombre_cliente
+  return formatClientLabel(order.nombre_cliente, order.apellido_cliente)
 }
 
 export function SimpleOrdersView() {

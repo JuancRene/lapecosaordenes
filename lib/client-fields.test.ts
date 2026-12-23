@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest"
 import {
   asClientText,
   clientMatchesSearch,
+  formatClientFullName,
+  formatClientLabel,
+  formatClientLabelOrSplit,
   normalizeClient,
   normalizeClients,
+  normalizeStoredNombre,
 } from "./client-fields"
 
 const javierKlug = {
@@ -124,5 +128,41 @@ describe("campos de cliente", () => {
     expect(normalizeClients(null)).toEqual([])
     expect(normalizeClients({ error: "Error al cargar clientes" })).toEqual([])
     expect(normalizeClients([javierKlug, { nombre: "sin id" }])).toHaveLength(1)
+  })
+
+  it("guarda nombre vacío y muestra solo el apellido", () => {
+    expect(normalizeStoredNombre(null)).toBe("")
+    expect(normalizeStoredNombre(undefined)).toBe("")
+    expect(normalizeStoredNombre("   ")).toBe("")
+    expect(normalizeStoredNombre("  Ana  ")).toBe("Ana")
+
+    expect(formatClientFullName("", "Klug")).toBe("Klug")
+    expect(formatClientFullName("  ", "Klug")).toBe("Klug")
+    expect(formatClientFullName(null, "Klug")).toBe("Klug")
+    expect(formatClientFullName("Javier", "Klug")).toBe("Javier Klug")
+    expect(formatClientFullName("Javier", "")).toBe("Javier")
+    expect(formatClientFullName("", "")).toBe("")
+
+    expect(formatClientLabel("", "Klug")).toBe("Klug")
+    expect(formatClientLabel("Javier", "Klug")).toBe("Klug, Javier")
+    expect(formatClientLabel("Javier", "")).toBe("Javier")
+    expect(formatClientLabelOrSplit("", "Klug")).toBe("Klug")
+    expect(formatClientLabelOrSplit("Juan Perez", "")).toBe("Perez, Juan")
+  })
+
+  it("encuentra por apellido a un cliente sin nombre", () => {
+    const soloApellido = {
+      id: 88,
+      nombre: "",
+      apellido: "Klug",
+      telefono: "3434716663",
+      direccion: null,
+    }
+
+    expect(normalizeClient(soloApellido).nombre).toBe("")
+    expect(clientMatchesSearch(soloApellido, "klug")).toBe(true)
+    expect(clientMatchesSearch(soloApellido, "KLUG")).toBe(true)
+    expect(clientMatchesSearch({ ...soloApellido, nombre: null }, "klug")).toBe(true)
+    expect(clientMatchesSearch(soloApellido, "javier")).toBe(false)
   })
 })

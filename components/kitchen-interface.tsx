@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Clock, User, Phone, MapPin, ChefHat, Trash2, LogOut, Search, ArrowLeft } from "lucide-react"
 import { formatAddress } from "@/lib/utils"
 import { phoneLabel } from "@/lib/order-ids"
+import { formatClientLabel } from "@/lib/client-fields"
 
 interface OrderDetail {
   id_detalle: number
@@ -144,12 +145,7 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   }
 
   const formatClientName = (order: Order) => {
-    const nombre = order.nombre_cliente ?? ""
-    const apellido = order.apellido_cliente ?? ""
-    if (apellido) {
-      return `${apellido}, ${nombre}`
-    }
-    return nombre
+    return formatClientLabel(order.nombre_cliente, order.apellido_cliente)
   }
 
   const filteredOrders = orders.filter((order) => {

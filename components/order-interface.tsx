@@ -22,7 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { BarcodeScannerInterface } from "@/components/barcode-scanner-interface" // Import BarcodeScannerInterface
 import { MissingPhoneDialog } from "@/components/missing-phone-dialog"
 import { isPlaceholderPhone } from "@/lib/order-ids"
-import { asClientText, normalizeClients } from "@/lib/client-fields"
+import { asClientText, formatClientLabel, normalizeClients } from "@/lib/client-fields"
 
 interface OrderInterfaceProps {
   employee: Empleado
@@ -1146,7 +1146,8 @@ export default function OrderInterface({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            nombre: `${customer.nombre} ${customer.apellido}`.trim(),
+            nombre: customer.nombre,
+            apellido: customer.apellido,
             telefono: customer.telefono,
             direccion: customer.direccion,
             numero_calle: customer.numero_calle || "", // Enviar numero_calle separado
@@ -2352,9 +2353,7 @@ id_producto: item.produto.id_produto,
                           <div className="bg-card border-2 border-border rounded-xl max-h-40 overflow-y-auto">
                             {customerSearchResults.map((customer) => {
                               // Format as "Apellido, Nombre"
-                              const nombre = customer.nombre
-                              const apellido = customer.apellido
-                              const displayName = [apellido, nombre].filter(Boolean).join(", ")
+                              const displayName = formatClientLabel(customer.nombre, customer.apellido)
 
                               return (
                                 <div
@@ -3564,9 +3563,7 @@ id_producto: item.produto.id_produto,
                         {customerSearchResults.map((customer) => {
                           // Format as "Apellido, Nombre"
 
-                          const nombre = customer.nombre
-                          const apellido = customer.apellido
-                          const displayName = [apellido, nombre].filter(Boolean).join(", ")
+                          const displayName = formatClientLabel(customer.nombre, customer.apellido)
 
                           return (
                             <div

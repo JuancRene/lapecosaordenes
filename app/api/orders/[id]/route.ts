@@ -5,6 +5,7 @@ import { isPlaceholderPhone, MIN_NEW_PHONE_DIGITS, phoneDigits, serviceDateError
 import { roundMoney, sqlNumber } from "@/lib/order-money"
 import { normalizeOrderStatus } from "@/lib/order-status"
 import { describeOrderEdit, ensureOrderSafetySchema } from "@/lib/order-safety"
+import { normalizeStoredNombre } from "@/lib/client-fields"
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -127,7 +128,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       id_cliente,
     } = body
 
-    const nombre = typeof nombre_cliente === "string" ? nombre_cliente.trim() : ""
+    const nombre = normalizeStoredNombre(nombre_cliente)
     const apellido = typeof apellido_cliente === "string" ? apellido_cliente.trim() : ""
     const rawTelefono = typeof telefono_cliente === "string" ? telefono_cliente.trim() : ""
     const placeholderPhone = isPlaceholderPhone(rawTelefono)

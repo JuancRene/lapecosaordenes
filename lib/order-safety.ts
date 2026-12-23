@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless"
+import { formatClientFullName } from "./client-fields"
 
 export interface OrderChangeSnapshot {
   nombre_cliente?: string | null
@@ -94,7 +95,7 @@ export function formatPesos(value: number): string {
 }
 
 function fullName(snapshot: OrderChangeSnapshot): string {
-  return `${snapshot.nombre_cliente ?? ""} ${snapshot.apellido_cliente ?? ""}`.replace(/\s+/g, " ").trim()
+  return formatClientFullName(snapshot.nombre_cliente, snapshot.apellido_cliente)
 }
 
 export function describeOrderEdit(before: OrderChangeSnapshot, after: OrderChangeSnapshot): string {

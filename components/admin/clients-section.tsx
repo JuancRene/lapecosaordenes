@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast"
 import {
   asClientText,
   clientMatchesSearch,
+  formatClientLabel,
   normalizeClient,
   normalizeClients,
   type NormalizedClient,
@@ -300,7 +301,7 @@ export function ClientsSection({ onBack }: ClientsSectionProps) {
                     {filteredClients.map((client) => (
                       <TableRow key={client.id}>
                         <TableCell className="font-medium">
-                          {client.apellido ? `${client.apellido}, ${client.nombre}` : client.nombre}
+                          {formatClientLabel(client.nombre, client.apellido)}
                         </TableCell>
                         <TableCell>{client.telefono}</TableCell>
                         <TableCell>{client.calle || "-"}</TableCell>

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { getDatabase } from "@/lib/database"
+import { asClientTextTrimmed, formatClientLabel, normalizeStoredNombre } from "@/lib/client-fields"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -10,6 +11,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const clientId = Number.parseInt((await params).id)
     const body = await request.json()
     const { nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento } = body
+    const nombreNormalizado = normalizeStoredNombre(nombre)
+    const apellidoNormalizado = asClientTextTrimmed(apellido)
 
     const db = getDatabase()
 
@@ -21,7 +24,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     if (existingClient.length > 0) {
       const cliente = existingClient[0]
-      const nombreCompleto = cliente.apellido ? `${cliente.apellido}, ${cliente.nombre}` : cliente.nombre
+      const nombreCompleto = formatClientLabel(cliente.nombre, cliente.apellido)
 
       return NextResponse.json(
         {
@@ -39,8 +42,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     await db`
       UPDATE clientes 
       SET 
-        nombre = ${nombre},
-        apellido = ${apellido || null},
+        nombre = ${nombreNormalizado},
+        apellido = ${apellidoNormalizado || null},
         telefono = ${telefono},
         direccion = ${direccionCompleta},
         calle = ${calle || null},

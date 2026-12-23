@@ -14,6 +14,7 @@ import {
 } from "@/lib/order-ids"
 import { nullableNumber, roundMoney, sqlNumber } from "@/lib/order-money"
 import { describeOrderCreated, ensureOrderSafetySchema, isOverflowFlag } from "@/lib/order-safety"
+import { formatClientFullName, normalizeStoredNombre } from "@/lib/client-fields"
 
 const sql = neon(process.env.DATABASE_URL!)
 
@@ -29,7 +30,7 @@ export async function GET() {
     if (orders.length > 0) {
       console.log("[v0] Primera orden del DB:", {
         id: orders[0].id_pedido,
-        cliente: `${orders[0].nombre_cliente} ${orders[0].apellido_cliente}`,
+        cliente: formatClientFullName(orders[0].nombre_cliente, orders[0].apellido_cliente),
         id_empleado: orders[0].id_empleado,
         empleado_nombre: orders[0].empleado_nombre,
         id_empleado_editor: orders[0].id_empleado_editor,
@@ -47,7 +48,7 @@ export async function GET() {
     if (juanCruzOrder) {
       console.log("[v0] Pedido de Juan Cruz encontrado:", {
         id: juanCruzOrder.id_pedido,
-        nombre: `${juanCruzOrder.nombre_cliente} ${juanCruzOrder.apellido_cliente}`,
+        nombre: formatClientFullName(juanCruzOrder.nombre_cliente, juanCruzOrder.apellido_cliente),
         telefono: juanCruzOrder.telefono_cliente,
         id_empleado: juanCruzOrder.id_empleado,
         empleado_nombre: juanCruzOrder.empleado_nombre,
@@ -131,7 +132,7 @@ export async function POST(request: Request) {
     console.log("[v0] API POST - customer.tipoEntrega:", customer.tipoEntrega)
 
     // El nombre es opcional: si no viene se guarda vacío (sin pisar el nombre de un cliente existente).
-    const nombreCliente = typeof customer.nombre === "string" ? customer.nombre.trim() : ""
+    const nombreCliente = normalizeStoredNombre(customer.nombre)
 
     const calleValue = customer.calle || ""
     const numeroValue = customer.numero_calle || customer.direccion || ""

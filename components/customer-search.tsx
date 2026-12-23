@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
-import { asClientText } from "@/lib/client-fields"
+import { asClientText, formatClientLabel } from "@/lib/client-fields"
 
 export interface CustomerSearchResult {
   id: number
@@ -142,7 +142,7 @@ export function CustomerSearch({ onSelect }: CustomerSearchProps) {
       {showResults && results.length > 0 && (
         <div className="max-h-72 overflow-y-auto rounded-xl border-2 border-border bg-card">
           {results.map((customer) => {
-            const displayName = [customer.apellido, customer.nombre].filter(Boolean).join(", ")
+            const displayName = formatClientLabel(customer.nombre, customer.apellido)
             return (
               <button
                 key={customer.id}
@@ -150,7 +150,7 @@ export function CustomerSearch({ onSelect }: CustomerSearchProps) {
                 onClick={() => handleSelect(customer)}
                 className="w-full border-b border-border p-4 text-left transition-colors last:border-b-0 hover:bg-muted active:bg-muted"
               >
-                <div className="text-base font-semibold">{displayName || "Cliente sin nombre"}</div>
+                <div className="text-base font-semibold">{displayName}</div>
                 <div className="text-base text-muted-foreground">{customer.telefono}</div>
                 {customer.direccion ? (
                   <div className="text-sm text-muted-foreground">{customer.direccion}</div>

@@ -86,6 +86,12 @@ describe("protección de pedidos", () => {
     )
     expect(resumen).toBe("cambió cliente, 2 productos, total $15.000 → $18.000")
     expect(
+      describeOrderEdit(
+        { nombre_cliente: "", apellido_cliente: "Klug", telefono_cliente: "555", total: 15000, productos: 1 },
+        { nombre_cliente: "", apellido_cliente: "Klug", telefono_cliente: "555", total: 15000, productos: 1 },
+      ),
+    ).toBe("1 producto")
+    expect(
       formatAuditLine({
         accion: "editado",
         resumen,

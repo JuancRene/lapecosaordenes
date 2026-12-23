@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
 import { Scan, Package, Scale, CheckCircle, AlertCircle } from "lucide-react"
 import { printTicket, printTicketWithData } from "@/lib/print-utils"
+import { formatClientLabel } from "@/lib/client-fields"
 
 interface OrderItem {
   id_detalle: number
@@ -514,10 +515,7 @@ export function BarcodeScannerInterface() {
   }
 
   const formatClientName = (order: Order) => {
-    if (order.apellido_cliente) {
-      return `${order.apellido_cliente}, ${order.nombre_cliente}`
-    }
-    return order.nombre_cliente
+    return formatClientLabel(order.nombre_cliente, order.apellido_cliente)
   }
 
   useEffect(() => {

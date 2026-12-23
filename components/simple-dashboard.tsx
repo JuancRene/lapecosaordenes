@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Calendar, Search } from "lucide-react"
 import type { Empleado, Pedido } from "@/lib/database"
 import { phoneLabel } from "@/lib/order-ids"
+import { formatClientFullName, formatClientLabelOrSplit } from "@/lib/client-fields"
 
 interface SimpleDashboardProps {
   employee: Empleado
@@ -60,20 +61,7 @@ export function SimpleDashboard({ employee, onBack }: SimpleDashboardProps) {
   }
 
   const formatFullName = (nombre: string, apellido?: string) => {
-    if (!nombre) return "Sin nombre"
-
-    if (apellido) {
-      return `${apellido}, ${nombre}`
-    }
-
-    // Si no hay apellido separado, asumir última palabra es apellido
-    const parts = nombre.trim().split(" ")
-    if (parts.length === 1) return parts[0]
-
-    const apellidoPart = parts[parts.length - 1]
-    const nombrePart = parts.slice(0, -1).join(" ")
-
-    return `${apellidoPart}, ${nombrePart}`
+    return formatClientLabelOrSplit(nombre, apellido)
   }
 
   const filterOrders = (ordersList: Pedido[]) => {
@@ -98,17 +86,9 @@ export function SimpleDashboard({ employee, onBack }: SimpleDashboardProps) {
       const searchLower = searchTerm.toLowerCase().trim()
       filtered = filtered.filter((order) => {
         const orderNumber = (order.id_pedido || 0).toString()
-        const clientName = order.nombre_cliente || ""
-        const firstName = clientName.split(" ")[0]?.toLowerCase() || ""
-        const lastName = clientName.split(" ").slice(1).join(" ").toLowerCase() || ""
-        const fullName = clientName.toLowerCase()
+        const fullName = formatClientFullName(order.nombre_cliente, order.apellido_cliente).toLowerCase()
 
-        return (
-          orderNumber.includes(searchTerm) ||
-          firstName.includes(searchLower) ||
-          lastName.includes(searchLower) ||
-          fullName.includes(searchLower)
-        )
+        return orderNumber.includes(searchTerm) || fullName.includes(searchLower)
       })
     }
 
