@@ -40,6 +40,41 @@ export function asClientTextTrimmed(value: unknown): string {
   return asClientText(value).trim()
 }
 
+/** Nombre a persistir: null, undefined o solo espacios quedan como "". */
+export function normalizeStoredNombre(value: unknown): string {
+  return asClientTextTrimmed(value)
+}
+
+/** Une solo las partes no vacías: "Ana Pérez", "Pérez" o "Ana". */
+export function formatClientFullName(nombre: unknown, apellido?: unknown): string {
+  return [asClientTextTrimmed(nombre), asClientTextTrimmed(apellido)].filter(Boolean).join(" ")
+}
+
+/**
+ * Etiqueta de listados: "Apellido, Nombre".
+ * Si falta una parte, muestra solo la que existe, sin coma ni espacios de más.
+ */
+export function formatClientLabel(nombre: unknown, apellido?: unknown): string {
+  const first = asClientTextTrimmed(nombre)
+  const last = asClientTextTrimmed(apellido)
+  if (last && first) return `${last}, ${first}`
+  return last || first
+}
+
+/**
+ * Igual que formatClientLabel. Si no hay apellido separado y el nombre trae
+ * varias palabras, asume que la última es el apellido (datos viejos).
+ */
+export function formatClientLabelOrSplit(nombre: unknown, apellido?: unknown): string {
+  const last = asClientTextTrimmed(apellido)
+  const labeled = formatClientLabel(nombre, apellido)
+  if (last || !labeled) return labeled
+
+  const parts = labeled.split(/\s+/)
+  if (parts.length === 1) return parts[0]
+  return `${parts[parts.length - 1]}, ${parts.slice(0, -1).join(" ")}`
+}
+
 export function normalizeClient(raw: ClientFields | null | undefined): NormalizedClient {
   const id = typeof raw?.id === "number" ? raw.id : Number(raw?.id)
   return {

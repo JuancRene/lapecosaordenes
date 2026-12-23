@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { CheckCircle, Clock, AlertTriangle } from "lucide-react"
 import { formatPrice } from "@/lib/utils"
+import { formatClientFullName } from "@/lib/client-fields"
 
 interface CartItem {
   produto: {
@@ -157,7 +158,7 @@ export function OrderConfirmationDialog({
               <div className="bg-muted/50 p-3 rounded-lg space-y-1">
                 <p>
                   <span className="font-medium">Nombre:</span>{" "}
-                  {customer.apellido ? `${customer.nombre} ${customer.apellido}`.trim() : customer.nombre}
+                  {formatClientFullName(customer.nombre, customer.apellido)}
                 </p>
                 <p>
                   <span className="font-medium">Teléfono:</span> {customer.telefono}

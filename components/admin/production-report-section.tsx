@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast"
 import { getDeliveryDay, getDeliveryShift } from "@/lib/delivery-date"
 import { countDistinctProducts, dayOrdersSubtitle, productionRowsLabel } from "@/lib/production-summary"
 import { phoneLabel } from "@/lib/order-ids"
+import { formatClientFullName, formatClientLabelOrSplit } from "@/lib/client-fields"
 import {
   Dialog,
   DialogContent,
@@ -384,28 +385,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   }
 
   const formatClientName = (order: OrderWithDetails) => {
-    if (order.apellido_cliente && order.nombre_cliente) {
-      return `${order.apellido_cliente}, ${order.nombre_cliente}`
-    }
-
-    const fullName = order.nombre_cliente
-    if (!fullName) return ""
-
-    // Split the full name into words
-    const nameParts = fullName.trim().split(/\s+/)
-
-    if (nameParts.length === 1) {
-      // If only one word, return as-is
-      return fullName
-    }
-
-    // Assume last word(s) are the apellido (last name)
-    // For "Juan Froni" -> "Froni, Juan"
-    // For "Juan Francisco Rubbatino" -> "Rubbatino, Juan Francisco"
-    const apellido = nameParts[nameParts.length - 1]
-    const nombre = nameParts.slice(0, -1).join(" ")
-
-    return `${apellido}, ${nombre}`
+    return formatClientLabelOrSplit(order.nombre_cliente, order.apellido_cliente)
   }
 
   const printHTML = (content: string) => {
@@ -969,11 +949,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   const uniqueClients = useMemo(() => {
     const clientSet = new Set<string>()
     ordersData.forEach((order) => {
-      const formattedName =
-        order.apellido_cliente && order.nombre_cliente
-          ? `${order.apellido_cliente}, ${order.nombre_cliente}`
-          : order.nombre_cliente
-      clientSet.add(formattedName)
+      clientSet.add(formatClientName(order))
     })
     return Array.from(clientSet).sort()
   }, [ordersData])
@@ -1023,7 +999,11 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
 
       // Filter by client name
       const clientMatch =
-        selectedClient === "" || (order.nombre_cliente ?? "").toLowerCase().includes(selectedClient.toLowerCase())
+        selectedClient === "" ||
+        formatClientName(order).toLowerCase().includes(selectedClient.toLowerCase()) ||
+        formatClientFullName(order.nombre_cliente, order.apellido_cliente)
+          .toLowerCase()
+          .includes(selectedClient.toLowerCase())
 
       // Filter by status
       const statusMatch = selectedStatus === "all" || order.estado.toLowerCase() === selectedStatus.toLowerCase()
@@ -1275,14 +1255,13 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   }
 
   const extractLastName = (order: Order): string => {
-    if (order.apellido_cliente) {
-      return order.apellido_cliente
+    if (order.apellido_cliente?.trim()) {
+      return order.apellido_cliente.trim()
     }
 
-    const fullName = order.nombre_cliente
-    if (!fullName || fullName.trim() === "") return ""
-    const parts = fullName.trim().split(/\s+/)
-    // Asumimos que la última palabra es el apellido
+    const fullName = (order.nombre_cliente || "").trim()
+    if (!fullName) return ""
+    const parts = fullName.split(/\s+/)
     return parts[parts.length - 1]
   }
 

@@ -71,6 +71,30 @@ describe("GET /api/customers/search", () => {
     ])
   })
 
+  it("encuentra por apellido a un cliente sin nombre", async () => {
+    searchCustomersByName.mockResolvedValue([
+      {
+        ...juanRene,
+        id: 88,
+        nombre: "",
+        apellido: "Klug",
+      },
+    ])
+
+    const response = await GET(request("q=klug&type=name"))
+    const payload = await response.json()
+
+    expect(searchCustomersByName).toHaveBeenCalledWith("klug")
+    expect(response.status).toBe(200)
+    expect(payload).toEqual([
+      expect.objectContaining({
+        id: 88,
+        nombre: "",
+        apellido: "Klug",
+      }),
+    ])
+  })
+
   it("sigue buscando por teléfono cuando type=phone", async () => {
     searchCustomersByPhone.mockResolvedValue([juanRene])
 

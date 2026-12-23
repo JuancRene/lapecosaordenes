@@ -1,4 +1,14 @@
 import { phoneLabel } from "./order-ids"
+import { asClientTextTrimmed, formatClientLabelOrSplit } from "./client-fields"
+
+function ticketClientName(order: {
+  nombre_cliente?: unknown
+  apellido_cliente?: unknown
+  cliente_nombre?: unknown
+}): string {
+  const nombre = asClientTextTrimmed(order.nombre_cliente) || asClientTextTrimmed(order.cliente_nombre)
+  return formatClientLabelOrSplit(nombre, order.apellido_cliente).toUpperCase()
+}
 
 // Utility function to parse date strings as local time without timezone conversion
 function parseLocalDateTime(dateString: string): Date {
@@ -156,24 +166,7 @@ export async function generateTicketHTML(
     return val1 || val2 || defaultValue
   }
 
-  let clientName = ""
-  if (order.apellido_cliente && order.nombre_cliente) {
-    // Si tenemos campos separados, usar formato directo
-    const nombre = order.nombre_cliente || ""
-    const apellido = order.apellido_cliente || ""
-    clientName = `${apellido.toUpperCase()}, ${nombre.toUpperCase()}`
-  } else {
-    // Si solo tenemos nombre completo, asumir última palabra es apellido
-    const fullName = getClientValue(order.nombre_cliente, order.cliente_nombre)
-    const parts = fullName.trim().split(" ")
-    if (parts.length > 1) {
-      const lastName = parts[parts.length - 1]
-      const firstName = parts.slice(0, -1).join(" ")
-      clientName = `${lastName.toUpperCase()}, ${firstName.toUpperCase()}`
-    } else {
-      clientName = fullName.toUpperCase()
-    }
-  }
+  const clientName = ticketClientName(order)
 
   const clientPhone = phoneLabel(getClientValue(order.telefono_cliente, order.cliente_telefono, ""))
 
@@ -728,22 +721,7 @@ export async function generateTicketHTMLFromData(
     return val1 || val2 || defaultValue
   }
 
-  let clientName = ""
-  if (order.apellido_cliente && order.nombre_cliente) {
-    const nombre = order.nombre_cliente || ""
-    const apellido = order.apellido_cliente || ""
-    clientName = `${apellido.toUpperCase()}, ${nombre.toUpperCase()}`
-  } else {
-    const fullName = getClientValue(order.nombre_cliente, order.cliente_nombre)
-    const parts = fullName.trim().split(" ")
-    if (parts.length > 1) {
-      const lastName = parts[parts.length - 1]
-      const firstName = parts.slice(0, -1).join(" ")
-      clientName = `${lastName.toUpperCase()}, ${firstName.toUpperCase()}`
-    } else {
-      clientName = fullName.toUpperCase()
-    }
-  }
+  const clientName = ticketClientName(order)
 
   const clientPhone = phoneLabel(getClientValue(order.telefono_cliente, order.cliente_telefono, ""))
 

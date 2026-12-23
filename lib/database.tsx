@@ -1,6 +1,6 @@
 // Database connection and query utilities
 import { neon } from "@neondatabase/serverless"
-import { clientMatchesSearch, tokenizeSearchQuery } from "./client-fields"
+import { asClientTextTrimmed, clientMatchesSearch, normalizeStoredNombre, tokenizeSearchQuery } from "./client-fields"
 import { getDeliveryTimestampText } from "./delivery-date"
 import { ensureOrderSafetySchema } from "./order-safety"
 
@@ -377,9 +377,11 @@ export async function createPedido(pedidoData: {
   departamento_cliente?: string
 }): Promise<number> {
   const db = getDatabase()
+  const nombreCliente = normalizeStoredNombre(pedidoData.nombre_cliente)
+  const apellidoCliente = asClientTextTrimmed(pedidoData.apellido_cliente)
   const result = await db`
     INSERT INTO pedidos (nombre_cliente, apellido_cliente, telefono_cliente, id_empleado, id_empleado_editor, tipo_pedido, fecha_retiro, fecha_envio, costo_envio, estado, observaciones, tomado_por_telefono, metodo_pago, calle, numero_calle, piso_cliente, departamento_cliente)
-    VALUES (${pedidoData.nombre_cliente}, ${pedidoData.apellido_cliente || null}, ${pedidoData.telefono_cliente}, ${pedidoData.id_empleado}, ${pedidoData.id_empleado_editor || null}, ${pedidoData.tipo_pedido || null}, ${pedidoData.fecha_retiro || null}, ${pedidoData.fecha_envio || null}, ${pedidoData.costo_envio || null}, ${pedidoData.estado}, ${pedidoData.observaciones || ""}, ${pedidoData.tomado_por_telefono || false}, ${pedidoData.metodo_pago || null}, ${pedidoData.calle || null}, ${pedidoData.numero_calle || null}, ${pedidoData.piso_cliente || null}, ${pedidoData.departamento_cliente || null})
+    VALUES (${nombreCliente}, ${apellidoCliente || null}, ${pedidoData.telefono_cliente}, ${pedidoData.id_empleado}, ${pedidoData.id_empleado_editor || null}, ${pedidoData.tipo_pedido || null}, ${pedidoData.fecha_retiro || null}, ${pedidoData.fecha_envio || null}, ${pedidoData.costo_envio || null}, ${pedidoData.estado}, ${pedidoData.observaciones || ""}, ${pedidoData.tomado_por_telefono || false}, ${pedidoData.metodo_pago || null}, ${pedidoData.calle || null}, ${pedidoData.numero_calle || null}, ${pedidoData.piso_cliente || null}, ${pedidoData.departamento_cliente || null})
     RETURNING id_pedido
   `
   return result[0].id_pedido
@@ -631,9 +633,8 @@ export async function createOrUpdateCustomer(customerData: {
 }): Promise<Cliente> {
   const db = getDatabase()
 
-  const fullName = customerData.apellido
-    ? `${customerData.nombre} ${customerData.apellido}`.trim()
-    : customerData.nombre
+  const nombre = normalizeStoredNombre(customerData.nombre)
+  const apellido = asClientTextTrimmed(customerData.apellido)
 
   // Try to update existing customer first
   const existing = await getCustomerByPhone(customerData.telefono)
@@ -641,8 +642,8 @@ export async function createOrUpdateCustomer(customerData: {
   if (existing) {
     const result = await db`
       UPDATE clientes 
-      SET nombre = COALESCE(NULLIF(${customerData.nombre}::text, ''), clientes.nombre),
-          apellido = COALESCE(NULLIF(${customerData.apellido || ""}::text, ''), clientes.apellido),
+      SET nombre = COALESCE(NULLIF(${nombre}::text, ''), clientes.nombre),
+          apellido = COALESCE(NULLIF(${apellido}::text, ''), clientes.apellido),
           direccion = COALESCE(NULLIF(${customerData.direccion || ""}::text, ''), clientes.direccion),
           calle = COALESCE(NULLIF(${customerData.calle || ""}::text, ''), clientes.calle),
           numero_calle = COALESCE(NULLIF(${customerData.numero_calle || ""}::text, ''), clientes.numero_calle),
@@ -656,7 +657,7 @@ export async function createOrUpdateCustomer(customerData: {
   } else {
     const result = await db`
       INSERT INTO clientes (nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento)
-      VALUES (${customerData.nombre}, ${customerData.apellido || null}, ${customerData.telefono}, ${customerData.direccion || ""}, ${customerData.calle || null}, ${customerData.numero_calle || null}, ${customerData.piso || null}, ${customerData.departamento || null})
+      VALUES (${nombre}, ${apellido || null}, ${customerData.telefono}, ${customerData.direccion || ""}, ${customerData.calle || null}, ${customerData.numero_calle || null}, ${customerData.piso || null}, ${customerData.departamento || null})
       RETURNING *
     `
     return result[0]
@@ -678,10 +679,13 @@ export async function updateCustomer(
 ): Promise<Cliente> {
   const db = getDatabase()
 
+  const nombre = normalizeStoredNombre(customerData.nombre)
+  const apellido = asClientTextTrimmed(customerData.apellido)
+
   const result = await db`
     UPDATE clientes 
-    SET nombre = ${customerData.nombre}, 
-        apellido = ${customerData.apellido || null},
+    SET nombre = ${nombre}, 
+        apellido = ${apellido || null},
         telefono = ${customerData.telefono}, 
         direccion = ${customerData.direccion || ""}, 
         calle = ${customerData.calle || null},

@@ -70,6 +70,15 @@ describe("searchCustomersByName", () => {
     expect(sqlMock.query).not.toHaveBeenCalled()
   })
 
+  it("encuentra por apellido a un cliente sin nombre", async () => {
+    const soloApellido = { ...juanRene, id: 88, nombre: "", apellido: "Klug" }
+    sqlMock.query.mockResolvedValue([soloApellido])
+
+    await expect(searchCustomersByName("klug")).resolves.toEqual([soloApellido])
+    const [, params] = sqlMock.query.mock.calls[0] as [string, string[]]
+    expect(params).toEqual(["klug"])
+  })
+
   it("descarta filas que no cumplen todas las palabras", async () => {
     sqlMock.query.mockResolvedValue([
       juanRene,

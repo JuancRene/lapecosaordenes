@@ -13,6 +13,7 @@ import { OrderTrashPanel } from "@/components/order-trash-panel"
 import { printTicket } from "@/lib/print-utils"
 import { getDeliveryDateValue, getDeliveryShift } from "@/lib/delivery-date"
 import { phoneLabel } from "@/lib/order-ids"
+import { formatClientLabelOrSplit } from "@/lib/client-fields"
 
 interface OrderItem {
   id: number
@@ -368,20 +369,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
   }
 
   const formatFullName = (nombre: string, apellido?: string) => {
-    if (!nombre) return "Sin nombre"
-
-    if (apellido) {
-      return `${apellido}, ${nombre}`
-    }
-
-    // Si no hay apellido separado, asumir última palabra es apellido
-    const parts = nombre.trim().split(" ")
-    if (parts.length === 1) return parts[0]
-
-    const apellidoPart = parts[parts.length - 1]
-    const nombrePart = parts.slice(0, -1).join(" ")
-
-    return `${apellidoPart}, ${nombrePart}`
+    return formatClientLabelOrSplit(nombre, apellido)
   }
 
   const formatPrice = (price: number) => {

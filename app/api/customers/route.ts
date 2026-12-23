@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createOrUpdateCustomer, getAllCustomers } from "@/lib/database"
-import { normalizeClients } from "@/lib/client-fields"
+import { asClientTextTrimmed, normalizeClients, normalizeStoredNombre } from "@/lib/client-fields"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -19,8 +19,8 @@ export async function POST(request: NextRequest) {
     })
 
     const customer = await createOrUpdateCustomer({
-      nombre: customerData.nombre,
-      apellido: customerData.apellido,
+      nombre: normalizeStoredNombre(customerData.nombre),
+      apellido: asClientTextTrimmed(customerData.apellido),
       telefono: customerData.telefono,
       direccion: customerData.direccion || "",
       calle: customerData.calle || null,

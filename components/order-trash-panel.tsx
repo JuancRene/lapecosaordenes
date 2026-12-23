@@ -5,6 +5,7 @@ import { RotateCcw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
 import { formatPrice } from "@/lib/utils"
+import { formatClientFullName } from "@/lib/client-fields"
 
 interface TrashedOrder {
   id_pedido: number
@@ -29,7 +30,7 @@ function formatDeletedAt(value: string): string {
 }
 
 function customerName(order: TrashedOrder): string {
-  return `${order.nombre_cliente ?? ""} ${order.apellido_cliente ?? ""}`.replace(/\s+/g, " ").trim() || "Sin nombre"
+  return formatClientFullName(order.nombre_cliente, order.apellido_cliente)
 }
 
 export function OrderTrashPanel() {
