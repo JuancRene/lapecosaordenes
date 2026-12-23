@@ -13,12 +13,16 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const { nombre, apellido, telefono, direccion, calle, numero_calle, piso, departamento } = body
     const nombreNormalizado = normalizeStoredNombre(nombre)
     const apellidoNormalizado = asClientTextTrimmed(apellido)
+    // pedidos.apellido_cliente se guarda como NULL cuando está vacío (NULLIF / || null).
+    // pedidos.telefono_cliente acepta texto, incluido "".
+    const apellidoPedido = apellidoNormalizado || null
+    const telefonoNormalizado = asClientTextTrimmed(telefono)
 
     const db = getDatabase()
 
     const existingClient = await db`
       SELECT id, nombre, apellido FROM clientes 
-      WHERE telefono = ${telefono} AND id != ${clientId}
+      WHERE telefono = ${telefonoNormalizado} AND id != ${clientId}
       LIMIT 1
     `
 
@@ -29,7 +33,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       return NextResponse.json(
         {
           error: "duplicate_phone",
-          message: `El teléfono ${telefono} ya está registrado para el cliente: ${nombreCompleto}`,
+          message: `El teléfono ${telefonoNormalizado} ya está registrado para el cliente: ${nombreCompleto}`,
           existingClient: nombreCompleto,
         },
         { status: 409 },
@@ -44,7 +48,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       SET 
         nombre = ${nombreNormalizado},
         apellido = ${apellidoNormalizado || null},
-        telefono = ${telefono},
+        telefono = ${telefonoNormalizado},
         direccion = ${direccionCompleta},
         calle = ${calle || null},
         numero_calle = ${numero_calle || null},
@@ -54,8 +58,20 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       WHERE id = ${clientId}
     `
 
+    // Cada pedido guarda su propia copia del nombre/teléfono. La dirección de entrega
+    // puede ser distinta en cada pedido, así que no se toca.
+    const updatedOrderRows = await db`
+      UPDATE pedidos
+      SET
+        nombre_cliente = ${nombreNormalizado},
+        apellido_cliente = ${apellidoPedido},
+        telefono_cliente = ${telefonoNormalizado}
+      WHERE id_cliente = ${clientId}
+      RETURNING id_pedido
+    `
+
     return NextResponse.json(
-      { success: true },
+      { success: true, updatedOrders: updatedOrderRows.length },
       {
         headers: {
           "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
