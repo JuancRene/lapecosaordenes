@@ -17,6 +17,7 @@ import type { Pedido, DetallePedido } from "@/lib/database"
 import { useToast } from "@/hooks/use-toast"
 import { formatArgentinaDateTime } from "@/lib/date-utils"
 import { phoneLabel } from "@/lib/order-ids"
+import { formatClientLabel } from "@/lib/client-fields"
 
 interface OrderDetailsDialogProps {
   open: boolean
@@ -147,10 +148,7 @@ export function OrderDetailsDialog({ open, onOpenChange, order, onStatusUpdate }
   }
 
   const getFullCustomerName = () => {
-    if (order.apellido_cliente) {
-      return `${order.apellido_cliente}, ${order.nombre_cliente}`
-    }
-    return order.nombre_cliente
+    return formatClientLabel(order.nombre_cliente, order.apellido_cliente)
   }
 
   return (

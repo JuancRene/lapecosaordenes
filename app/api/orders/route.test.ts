@@ -175,6 +175,23 @@ describe("POST /api/orders — asignación de ID de pedido", () => {
     expect(insertPedido?.values).toContain("")
   })
 
+  it("crea un cliente solo con apellido: guarda nombre vacío y conserva el apellido", async () => {
+    const order = pickupOrder("2026-12-23T08:30")
+    const response = await POST(
+      makeRequest({ ...order, customer: { ...order.customer, nombre: "   ", apellido: "Klug" } }),
+    )
+
+    expect(response.status).toBe(200)
+    const insertCliente = calls().find((c) => c.query.includes("INSERT INTO clientes"))
+    expect(insertCliente?.values).toContain("")
+    expect(insertCliente?.values).toContain("Klug")
+    expect(insertCliente?.values).not.toContain("Sin nombre")
+    const insertPedido = calls().find((c) => c.query.includes("INSERT INTO pedidos"))
+    expect(insertPedido?.values).toContain("")
+    expect(insertPedido?.values).toContain("Klug")
+    expect(insertPedido?.values).not.toContain("Sin nombre")
+  })
+
   it("no comparte el registro de cliente cuando el teléfono es el placeholder 0", async () => {
     const order = pickupOrder("2026-12-23T08:30")
     const response = await POST(

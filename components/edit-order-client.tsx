@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ProductDialog } from "@/components/ui/product-dialog"
 import { CustomerSearch, type CustomerSearchResult } from "@/components/customer-search"
-import { asClientTextTrimmed } from "@/lib/client-fields"
+import { asClientTextTrimmed, formatClientFullName, formatClientLabel } from "@/lib/client-fields"
 import { ArrowLeft, Trash2, Search, ShoppingCart, Edit2, ChevronUp, ChevronDown } from "lucide-react"
 import { OrderHistoryButton } from "@/components/order-history-button"
 import type { Produto } from "@/lib/database"
@@ -99,14 +99,14 @@ function addressFromCustomer(customer: CustomerSearchResult) {
 }
 
 function SelectedCustomerNotice({ orderData }: { orderData: OrderData }) {
-  const displayName = [orderData.apellido_cliente, orderData.nome_cliente].filter(Boolean).join(", ")
+  const displayName = formatClientLabel(orderData.nome_cliente, orderData.apellido_cliente)
   const address = [orderData.calle, orderData.numero_calle, orderData.piso_cliente, orderData.departamento_cliente]
     .filter(Boolean)
     .join(" ")
 
   return (
     <div className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm" role="status">
-      <p className="font-semibold">Cliente seleccionado: {displayName || "Sin nombre"}</p>
+      <p className="font-semibold">Cliente seleccionado: {displayName}</p>
       <p className="text-muted-foreground">{phoneLabel(orderData.telefone_cliente)}</p>
       {address ? <p className="text-muted-foreground">{address}</p> : null}
       <p className="mt-1">
@@ -239,7 +239,7 @@ export function EditOrderClient({
 
               // Sin teléfono (vacío o solo ceros): buscar por nombre + apellido, no por la ficha compartida.
               if (isPlaceholderPhone(order.telefono_cliente || "")) {
-                const fullName = `${order.nombre_cliente || ""} ${order.apellido_cliente || ""}`.trim()
+                const fullName = formatClientFullName(order.nombre_cliente, order.apellido_cliente)
                 if (fullName) {
                   const customerRes = await fetch(`/api/customers/search?q=${encodeURIComponent(fullName)}&type=name`)
                   customerJson = await customerRes.json()

@@ -12,6 +12,7 @@ import { ArrowLeft, Save, Package, AlertTriangle } from "lucide-react"
 import type { Pedido, DetallePedido } from "@/lib/database"
 import { useToast } from "@/hooks/use-toast"
 import { phoneLabel } from "@/lib/order-ids"
+import { formatClientFullName } from "@/lib/client-fields"
 
 export default function OrderEditPage() {
   const params = useParams()
@@ -194,7 +195,7 @@ export default function OrderEditPage() {
             <div>
               <h1 className="text-xl font-semibold">Editar Pedido #{order.id_pedido.toString().padStart(4, "0")}</h1>
               <p className="text-sm text-muted-foreground">
-                {order.nombre_cliente} • {formatTime(order.hora_creacion)}
+                {formatClientFullName(order.nombre_cliente, order.apellido_cliente)} • {formatTime(order.hora_creacion)}
               </p>
             </div>
           </div>
@@ -221,7 +222,7 @@ export default function OrderEditPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
               <div>
                 <p>
-                  <span className="font-medium">Cliente:</span> {order.nombre_cliente}
+                  <span className="font-medium">Cliente:</span> {formatClientFullName(order.nombre_cliente, order.apellido_cliente)}
                 </p>
                 <p>
                   <span className="font-medium">Teléfono:</span> {phoneLabel(order.telefono_cliente)}

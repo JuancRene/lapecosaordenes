@@ -26,6 +26,7 @@ import {
 import type { Empleado, Pedido } from "@/lib/database"
 import { getDeliveryDateValue, getDeliveryDay, getDeliveryShift } from "@/lib/delivery-date"
 import { phoneLabel } from "@/lib/order-ids"
+import { formatClientLabelOrSplit } from "@/lib/client-fields"
 import { useToast } from "@/hooks/use-toast"
 import { OrderDetailsDialog } from "@/components/order-details-dialog"
 import { formatPrice } from "@/lib/utils"
@@ -252,20 +253,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
   }
 
   const formatFullName = (nombre: string, apellido?: string) => {
-    if (!nombre) return "Sin nombre"
-
-    if (apellido) {
-      return `${apellido}, ${nombre}`
-    }
-
-    // Si no hay apellido separado, asumir última palabra es apellido
-    const parts = nombre.trim().split(" ")
-    if (parts.length === 1) return parts[0]
-
-    const apellidoPart = parts[parts.length - 1]
-    const nombrePart = parts.slice(0, -1).join(" ")
-
-    return `${apellidoPart}, ${nombrePart}`
+    return formatClientLabelOrSplit(nombre, apellido)
   }
 
   const handleViewOrder = (order: Pedido) => {
