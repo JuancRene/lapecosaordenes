@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { BulkOrderStatusBar, type BulkOrderStatus } from "@/components/bulk-order-status-bar"
 import { OrderDetailsDialog } from "@/components/order-details-dialog"
 import { OrderHistoryButton } from "@/components/order-history-button"
 import { useToast } from "@/hooks/use-toast"
@@ -19,7 +20,7 @@ import {
   isCancelledHistoryStatus,
   isCompletedHistoryStatus,
   sortHistoryOrders,
-  summarizeHistoryOrders,
+  summarizeFilteredHistoryOrders,
   type HistoryShiftFilter,
   type HistorySort,
   type HistoryStatusFilter,
@@ -62,6 +63,8 @@ export function OrderHistorySection({ onBack }: OrderHistorySectionProps) {
   const [showDetails, setShowDetails] = useState(false)
   const [orderToPrint, setOrderToPrint] = useState<Pedido | null>(null)
   const [revertingId, setRevertingId] = useState<number | null>(null)
+  const [selectedOrderIds, setSelectedOrderIds] = useState<Set<number>>(new Set())
+  const [applyingBulkStatus, setApplyingBulkStatus] = useState(false)
   const { toast } = useToast()
 
   const loadOrders = async () => {
@@ -113,7 +116,16 @@ export function OrderHistorySection({ onBack }: OrderHistorySectionProps) {
     }
   }, [])
 
-  const summary = useMemo(() => summarizeHistoryOrders(orders), [orders])
+  const summary = useMemo(
+    () =>
+      summarizeFilteredHistoryOrders(orders, {
+        type: typeFilter,
+        search: searchTerm,
+        date: dateFilter,
+        shift: shiftFilter,
+      }),
+    [orders, typeFilter, searchTerm, dateFilter, shiftFilter],
+  )
 
   const visibleOrders = useMemo(() => {
     const filtered = filterHistoryOrders(orders, {
@@ -125,6 +137,31 @@ export function OrderHistorySection({ onBack }: OrderHistorySectionProps) {
     })
     return sortHistoryOrders(filtered, sortBy)
   }, [orders, statusFilter, typeFilter, searchTerm, dateFilter, shiftFilter, sortBy])
+
+  useEffect(() => {
+    setSelectedOrderIds(new Set())
+  }, [searchTerm, statusFilter, typeFilter, dateFilter, shiftFilter, sortBy])
+
+  const visibleOrderIds = visibleOrders.map((order) => order.id_pedido)
+  const allVisibleSelected =
+    visibleOrderIds.length > 0 && visibleOrderIds.every((orderId) => selectedOrderIds.has(orderId))
+
+  const toggleOrderSelection = (orderId: number) => {
+    setSelectedOrderIds((current) => {
+      const next = new Set(current)
+      if (next.has(orderId)) next.delete(orderId)
+      else next.add(orderId)
+      return next
+    })
+  }
+
+  const toggleSelectAllVisible = () => {
+    setSelectedOrderIds(allVisibleSelected ? new Set() : new Set(visibleOrderIds))
+  }
+
+  const clearSelection = () => {
+    setSelectedOrderIds(new Set())
+  }
 
   const clearFilters = () => {
     setSearchTerm("")
@@ -152,6 +189,43 @@ export function OrderHistorySection({ onBack }: OrderHistorySectionProps) {
     await loadOrders()
     window.dispatchEvent(new CustomEvent("orderUpdated"))
     window.dispatchEvent(new CustomEvent("ordersUpdated"))
+  }
+
+  const applyBulkStatus = async (estado: BulkOrderStatus) => {
+    const orderIds = visibleOrders
+      .filter((order) => selectedOrderIds.has(order.id_pedido))
+      .map((order) => order.id_pedido)
+    if (orderIds.length === 0) return
+
+    setApplyingBulkStatus(true)
+    try {
+      const response = await fetch("/api/orders/bulk-status", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderIds, estado }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(payload.error || "Error al actualizar los pedidos")
+      }
+
+      await loadOrders()
+      window.dispatchEvent(new CustomEvent("orderUpdated"))
+      window.dispatchEvent(new CustomEvent("ordersUpdated"))
+      setSelectedOrderIds(new Set())
+      toast({
+        title: "Estados actualizados",
+        description: payload.message || `${payload.count ?? orderIds.length} pedido(s) actualizado(s) a ${estado}`,
+      })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "No se pudieron actualizar los pedidos",
+        variant: "destructive",
+      })
+    } finally {
+      setApplyingBulkStatus(false)
+    }
   }
 
   const revertToPending = async (order: Pedido) => {
@@ -328,6 +402,16 @@ export function OrderHistorySection({ onBack }: OrderHistorySectionProps) {
           </CardContent>
         </Card>
 
+        <BulkOrderStatusBar
+          selectedCount={selectedOrderIds.size}
+          visibleCount={visibleOrders.length}
+          allVisibleSelected={allVisibleSelected}
+          applying={applyingBulkStatus}
+          onToggleSelectAll={toggleSelectAllVisible}
+          onClear={clearSelection}
+          onApply={applyBulkStatus}
+        />
+
         <Card>
           <CardContent className="p-6">
             {loading ? (
@@ -345,6 +429,15 @@ export function OrderHistorySection({ onBack }: OrderHistorySectionProps) {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-12">
+                      <input
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        className="h-4 w-4 cursor-pointer"
+                        aria-label="Seleccionar todos"
+                      />
+                    </TableHead>
                     <TableHead>Pedido</TableHead>
                     <TableHead>Cliente</TableHead>
                     <TableHead>Teléfono</TableHead>
@@ -358,6 +451,15 @@ export function OrderHistorySection({ onBack }: OrderHistorySectionProps) {
                 <TableBody>
                   {visibleOrders.map((order) => (
                     <TableRow key={order.id_pedido}>
+                      <TableCell>
+                        <input
+                          type="checkbox"
+                          checked={selectedOrderIds.has(order.id_pedido)}
+                          onChange={() => toggleOrderSelection(order.id_pedido)}
+                          className="h-4 w-4 cursor-pointer"
+                          aria-label={`Seleccionar pedido ${order.id_pedido}`}
+                        />
+                      </TableCell>
                       <TableCell className="font-medium">#{order.id_pedido.toString().padStart(4, "0")}</TableCell>
                       <TableCell>{formatClientLabelOrSplit(order.nombre_cliente, order.apellido_cliente)}</TableCell>
                       <TableCell>{phoneLabel(order.telefono_cliente)}</TableCell>

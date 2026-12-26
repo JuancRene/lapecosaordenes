@@ -181,3 +181,15 @@ export function summarizeHistoryOrders(orders: HistoryOrder[]): {
     cancelled,
   }
 }
+
+/** Resumen de las tarjetas: fecha, turno, tipo y búsqueda, siempre con todos los estados. */
+export function summarizeFilteredHistoryOrders(
+  orders: HistoryOrder[],
+  filters: Omit<HistoryFilters, "status"> = {},
+): {
+  total: number
+  completed: number
+  cancelled: number
+} {
+  return summarizeHistoryOrders(filterHistoryOrders(orders, { ...filters, status: "todos" }))
+}

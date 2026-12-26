@@ -5,6 +5,7 @@ import {
   isActiveOrderStatus,
   isHistoryOrderStatus,
   sortHistoryOrders,
+  summarizeFilteredHistoryOrders,
   summarizeHistoryOrders,
   type HistoryOrder,
 } from "./order-history"
@@ -141,5 +142,35 @@ describe("orden y resumen", () => {
 
   it("cuenta el total, los completados y los cancelados", () => {
     expect(summarizeHistoryOrders(orders)).toEqual({ total: 3, completed: 2, cancelled: 1 })
+  })
+
+  it("cuenta las tarjetas según fecha, turno, tipo y búsqueda, sin recortar por estado", () => {
+    expect(summarizeFilteredHistoryOrders(orders, { date: "2026-12-23" })).toEqual({
+      total: 2,
+      completed: 2,
+      cancelled: 0,
+    })
+    expect(summarizeFilteredHistoryOrders(orders, { date: "2026-12-24" })).toEqual({
+      total: 1,
+      completed: 0,
+      cancelled: 1,
+    })
+    expect(summarizeFilteredHistoryOrders(orders, { shift: "afternoon" })).toEqual({
+      total: 2,
+      completed: 1,
+      cancelled: 1,
+    })
+    expect(summarizeFilteredHistoryOrders(orders, { type: "retiro", search: "lopez" })).toEqual({
+      total: 1,
+      completed: 1,
+      cancelled: 0,
+    })
+    expect(
+      summarizeFilteredHistoryOrders(orders, {
+        date: "2026-12-23",
+        shift: "morning",
+        type: "retiro",
+      }),
+    ).toEqual({ total: 1, completed: 1, cancelled: 0 })
   })
 })
