@@ -9,7 +9,7 @@ vi.mock("@neondatabase/serverless", () => ({ neon: () => sqlMock }))
 
 import { POST as bulkDelete } from "../app/api/orders/bulk-delete/route"
 import { POST as cleanupOrders } from "../app/api/orders/cleanup/route"
-import { deletePedido, restorePedido, updatePedidoEstado } from "./database"
+import { deletePedido, restorePedido, updatePedidoEstado, updatePedidosEstado } from "./database"
 import {
   describeOrderEdit,
   ensureOrderSafetySchema,
@@ -106,6 +106,17 @@ describe("protección de pedidos", () => {
     expect(update).toContain("auditoria_pedidos")
     expect(update).toContain("'estado'")
     expect(update).toContain("eliminado_en IS NULL")
+    expect(update).not.toContain("DELETE FROM")
+  })
+
+  it("el cambio masivo de estado audita cada pedido y omite la papelera", async () => {
+    sqlMock.mockImplementation(() => Promise.resolve([{ count: 2 }]))
+    await expect(updatePedidosEstado([12, 15], "completado")).resolves.toBe(2)
+    const update = calls().find((query) => query.includes("UPDATE pedidos"))
+    expect(update).toContain("auditoria_pedidos")
+    expect(update).toContain("'estado'")
+    expect(update).toContain("eliminado_en IS NULL")
+    expect(update).toContain("ANY(")
     expect(update).not.toContain("DELETE FROM")
   })
 

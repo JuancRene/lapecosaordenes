@@ -531,6 +531,56 @@ export async function updatePedidoEstado(id_pedido: number, estado: string): Pro
   }
 }
 
+export async function updatePedidosEstado(
+  orderIds: number[],
+  estado: string,
+  editor?: { id?: number | null; nombre?: string | null },
+): Promise<number> {
+  if (orderIds.length === 0) return 0
+
+  await ensureOrderSafetySchema()
+  const db = getDatabase()
+  const hora_completado = estado?.toLowerCase() === "completado" ? new Date().toISOString() : null
+  const editorId = editor?.id ?? null
+  const editorName = editor?.nombre ?? null
+
+  try {
+    const rows = await db`
+      WITH antes AS (
+        SELECT id_pedido, estado
+        FROM pedidos
+        WHERE id_pedido = ANY(${orderIds}::int[])
+          AND eliminado_en IS NULL
+      ),
+      updated AS (
+        UPDATE pedidos
+        SET estado = ${estado},
+            hora_completado = ${hora_completado},
+            id_empleado_editor = COALESCE(${editorId}::int, id_empleado_editor),
+            nombre_empleado_editor = COALESCE(${editorName}::text, nombre_empleado_editor)
+        WHERE id_pedido IN (SELECT id_pedido FROM antes)
+          AND eliminado_en IS NULL
+        RETURNING id_pedido, estado
+      ),
+      audited AS (
+        INSERT INTO auditoria_pedidos (id_pedido, accion, datos_antes, datos_despues, resumen)
+        SELECT u.id_pedido, 'estado',
+               jsonb_build_object('estado', a.estado),
+               jsonb_build_object('estado', u.estado),
+               'estado ' || COALESCE(a.estado, '') || ' → ' || COALESCE(u.estado, '')
+        FROM antes a
+        JOIN updated u ON u.id_pedido = a.id_pedido
+        RETURNING id
+      )
+      SELECT COUNT(*)::int AS count FROM updated
+    `
+    return Number(rows[0]?.count || 0)
+  } catch (error) {
+    console.error(`DB: Error in updatePedidosEstado:`, error)
+    throw error
+  }
+}
+
 export async function updateDetallePrecio(id_detalle: number, precio: number): Promise<void> {
   const db = getDatabase()
   await db`

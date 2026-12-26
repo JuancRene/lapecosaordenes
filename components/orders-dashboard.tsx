@@ -35,6 +35,7 @@ import { OrderHistoryButton } from "@/components/order-history-button"
 import { OrderTrashPanel } from "@/components/order-trash-panel"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
+import { BulkOrderStatusBar, type BulkOrderStatus } from "@/components/bulk-order-status-bar"
 
 interface OrdersDashboardProps {
   employee: Empleado
@@ -65,6 +66,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
   const [showDeleteByDateDialog, setShowDeleteByDateDialog] = useState(false)
   const [deleteDate, setDeleteDate] = useState("")
   const [isBulkDeleting, setIsBulkDeleting] = useState(false)
+  const [applyingBulkStatus, setApplyingBulkStatus] = useState(false)
+  const [activeTab, setActiveTab] = useState<"retiro" | "envio" | "papelera">("retiro")
   const { toast } = useToast()
   const router = useRouter()
 
@@ -86,13 +89,19 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
 
     window.addEventListener("focus", handleFocus)
     window.addEventListener("orderUpdated", handleOrderUpdate)
+    window.addEventListener("ordersUpdated", handleOrderUpdate)
 
     return () => {
       clearInterval(interval)
       window.removeEventListener("focus", handleFocus)
       window.removeEventListener("orderUpdated", handleOrderUpdate)
+      window.removeEventListener("ordersUpdated", handleOrderUpdate)
     }
   }, [])
+
+  useEffect(() => {
+    setSelectedOrderIds(new Set())
+  }, [searchTerm, dateFilter, shiftFilter, sortCriteria, activeTab])
 
   const loadOrders = async () => {
     try {
@@ -397,6 +406,10 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
 
   const pickupActiveOrders = getOrdersByType(getActiveOrders(filteredOrders), "retiro")
   const deliveryActiveOrders = getOrdersByType(getActiveOrders(filteredOrders), "envio")
+  const visibleTabOrders =
+    activeTab === "retiro" ? pickupActiveOrders : activeTab === "envio" ? deliveryActiveOrders : []
+  const allVisibleSelected =
+    visibleTabOrders.length > 0 && visibleTabOrders.every((order) => selectedOrderIds.has(order.id_pedido))
 
   const formatCreatorName = (order: Pedido) => {
     if (order.empleado_nombre) {
@@ -689,6 +702,57 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
     setSelectedOrderIds(new Set())
   }
 
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      deselectAllOrders()
+      return
+    }
+    selectAllOrders(visibleTabOrders)
+  }
+
+  const applyBulkStatus = async (estado: BulkOrderStatus) => {
+    const orderIds = visibleTabOrders
+      .filter((order) => selectedOrderIds.has(order.id_pedido))
+      .map((order) => order.id_pedido)
+    if (orderIds.length === 0) return
+
+    setApplyingBulkStatus(true)
+    try {
+      const response = await fetch("/api/orders/bulk-status", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderIds,
+          estado,
+          adminPin: employee.pin,
+          id_empleado_editor: employee.id_empleado ?? employee.id,
+          nombre_empleado_editor: employee.nombre,
+        }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(payload.error || "Error al actualizar los pedidos")
+      }
+
+      await loadOrders()
+      window.dispatchEvent(new CustomEvent("orderUpdated"))
+      window.dispatchEvent(new CustomEvent("ordersUpdated"))
+      setSelectedOrderIds(new Set())
+      toast({
+        title: "Estados actualizados",
+        description: payload.message || `${payload.count ?? orderIds.length} pedido(s) actualizado(s) a ${estado}`,
+      })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "No se pudieron actualizar los pedidos",
+        variant: "destructive",
+      })
+    } finally {
+      setApplyingBulkStatus(false)
+    }
+  }
+
   const handleBulkDelete = async () => {
     setIsBulkDeleting(true)
     try {
@@ -788,8 +852,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
       <main className="p-6 space-y-6">
         <Card>
           <CardContent className="p-4">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="relative flex-1 max-w-md">
+            <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
+              <div className="relative min-w-[16rem] flex-1 max-w-md">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Buscar por nombre, apellido o número de pedido..."
@@ -857,9 +921,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                     <Trash2 className="h-4 w-4 mr-2" />
                     Eliminar seleccionados
                   </Button>
-                  <Button variant="outline" onClick={deselectAllOrders} className="h-12 bg-transparent">
-                    Cancelar
-                  </Button>
                 </div>
               )}
 
@@ -883,7 +944,23 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
           </CardContent>
         </Card>
 
-        <Tabs defaultValue="retiro" className="w-full">
+        {activeTab !== "papelera" ? (
+          <BulkOrderStatusBar
+            selectedCount={selectedOrderIds.size}
+            visibleCount={visibleTabOrders.length}
+            allVisibleSelected={allVisibleSelected}
+            applying={applyingBulkStatus}
+            onToggleSelectAll={toggleSelectAllVisible}
+            onClear={deselectAllOrders}
+            onApply={applyBulkStatus}
+          />
+        ) : null}
+
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => setActiveTab(value as "retiro" | "envio" | "papelera")}
+          className="w-full"
+        >
           <TabsList className="grid h-auto w-full grid-cols-1 gap-1 bg-muted/50 sm:grid-cols-3">
             <TabsTrigger
               value="retiro"

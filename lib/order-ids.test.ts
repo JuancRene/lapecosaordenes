@@ -9,6 +9,11 @@ describe("números de pedido", () => {
     expect(ticketRangeFor("2026-12-23T10:00")).toEqual({ min: 1, max: 50 })
     expect(ticketRangeFor("2026-12-23T16:00")).toEqual({ min: 51, max: 100 })
     expect(ticketRangeFor("2026-12-24T09:00")).toEqual({ min: 101, max: 250 })
+    expect(ticketRangeFor("2026-12-24T16:00")).toEqual({ min: 251, max: 400 })
+    expect(ticketRangeFor("2026-12-30T10:00")).toEqual({ min: 501, max: 550 })
+    expect(ticketRangeFor("2026-12-30T16:00")).toEqual({ min: 551, max: 600 })
+    expect(ticketRangeFor("2026-12-31T10:00")).toEqual({ min: 601, max: 750 })
+    expect(ticketRangeFor("2026-12-31T16:00")).toEqual({ min: 751, max: 900 })
   })
 
   it("no reutiliza un número ocupado y avisa si el rango está lleno", () => {
@@ -18,17 +23,22 @@ describe("números de pedido", () => {
     expect(pickOrderId(full, { min: 1, max: 50 })).toBeNull()
   })
 
-  it("si el rango del turno está lleno asigna el primer libre desde 801 sin pisar uno ocupado", () => {
+  it("si el rango del turno está lleno asigna el primer libre desde 901 sin pisar uno ocupado", () => {
     const fullMorning = Array.from({ length: 50 }, (_, index) => index + 1)
     expect(pickOrderIdOrOverflow([1, 2], { min: 1, max: 50 })).toEqual({ id: 3, overflow: false })
-    expect(pickOrderIdOrOverflow(fullMorning, { min: 1, max: 50 })).toEqual({ id: 801, overflow: true })
-    expect(pickOrderIdOrOverflow([...fullMorning, 801, 802], { min: 1, max: 50 })).toEqual({
-      id: 803,
+    expect(pickOrderIdOrOverflow(fullMorning, { min: 1, max: 50 })).toEqual({ id: 901, overflow: true })
+    expect(pickOrderIdOrOverflow([...fullMorning, 901, 902], { min: 1, max: 50 })).toEqual({
+      id: 903,
       overflow: true,
     })
     const fullAfternoon = Array.from({ length: 150 }, (_, index) => index + 101)
-    expect(pickOrderIdOrOverflow([...fullAfternoon, 801], { min: 101, max: 250 })).toEqual({
-      id: 802,
+    expect(pickOrderIdOrOverflow([...fullAfternoon, 901], { min: 101, max: 250 })).toEqual({
+      id: 902,
+      overflow: true,
+    })
+    const fullNewYearAfternoon = Array.from({ length: 150 }, (_, index) => index + 751)
+    expect(pickOrderIdOrOverflow(fullNewYearAfternoon, { min: 751, max: 900 })).toEqual({
+      id: 901,
       overflow: true,
     })
   })
