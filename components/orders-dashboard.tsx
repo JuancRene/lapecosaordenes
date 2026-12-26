@@ -1,10 +1,8 @@
 "use client"
 
-import type React from "react"
-
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
@@ -27,6 +25,7 @@ import type { Empleado, Pedido } from "@/lib/database"
 import { getDeliveryDateValue, getDeliveryDay, getDeliveryShift } from "@/lib/delivery-date"
 import { phoneLabel } from "@/lib/order-ids"
 import { formatClientLabelOrSplit } from "@/lib/client-fields"
+import { isActiveOrderStatus } from "@/lib/order-history"
 import { useToast } from "@/hooks/use-toast"
 import { OrderDetailsDialog } from "@/components/order-details-dialog"
 import { formatPrice } from "@/lib/utils"
@@ -387,21 +386,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
   })
 
   const getActiveOrders = (ordersList: Pedido[]) => {
-    return ordersList.filter(
-      (order) =>
-        order.estado !== "Completado" &&
-        order.estado !== "completado" &&
-        order.estado !== "Cancelado" &&
-        order.estado !== "cancelado",
-    )
-  }
-
-  const getCompletedOrders = (ordersList: Pedido[]) => {
-    return ordersList.filter((order) => order.estado === "Completado" || order.estado === "completado")
-  }
-
-  const getCancelledOrders = (ordersList: Pedido[]) => {
-    return ordersList.filter((order) => order.estado === "Cancelado" || order.estado === "cancelado")
+    return ordersList.filter((order) => isActiveOrderStatus(order.estado))
   }
 
   const getOrdersByType = (ordersList: Pedido[], tipo: string) => {
@@ -412,12 +397,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
 
   const pickupActiveOrders = getOrdersByType(getActiveOrders(filteredOrders), "retiro")
   const deliveryActiveOrders = getOrdersByType(getActiveOrders(filteredOrders), "envio")
-
-  const pickupCompletedOrders = getOrdersByType(getCompletedOrders(filteredOrders), "retiro")
-  const deliveryCompletedOrders = getOrdersByType(getCompletedOrders(filteredOrders), "envio")
-
-  const pickupCancelledOrders = getOrdersByType(getCancelledOrders(filteredOrders), "retiro")
-  const deliveryCancelledOrders = getOrdersByType(getCancelledOrders(filteredOrders), "envio")
 
   const formatCreatorName = (order: Pedido) => {
     if (order.empleado_nombre) {
@@ -804,42 +783,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
     }
   }
 
-  const OrderSection = ({
-    title,
-    icon,
-    count,
-    orders,
-    emptyMessage,
-    bgColor = "bg-background",
-  }: {
-    title: string
-    icon: React.ReactNode
-    count: number
-    orders: Pedido[]
-    emptyMessage: string
-    bgColor?: string
-  }) => (
-    <Card
-      className={`${bgColor} border-l-4 ${title.includes("Completados") ? "border-l-green-500" : "border-l-red-500"}`}
-    >
-      <CardHeader className="pb-3">
-        <CardTitle
-          className={`flex items-center gap-2 text-sm font-medium ${title.includes("Completados") ? "text-green-700" : "text-red-700"}`}
-        >
-          {icon}
-          {title} ({count})
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="pt-0">
-        {orders.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-4">{emptyMessage}</p>
-        ) : (
-          renderOrderTable(orders, false)
-        )}
-      </CardContent>
-    </Card>
-  )
-
   return (
     <div className="min-h-screen bg-background">
       <main className="p-6 space-y-6">
@@ -982,24 +925,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                 )}
               </CardContent>
             </Card>
-
-            <OrderSection
-              title="Pedidos Completados"
-              icon={<CheckCircle className="h-4 w-4" />}
-              count={pickupCompletedOrders.length}
-              orders={pickupCompletedOrders}
-              emptyMessage="No hay pedidos completados"
-              bgColor="bg-green-50"
-            />
-
-            <OrderSection
-              title="Pedidos Cancelados"
-              icon={<XCircle className="h-4 w-4" />}
-              count={pickupCancelledOrders.length}
-              orders={pickupCancelledOrders}
-              emptyMessage="No hay pedidos cancelados"
-              bgColor="bg-red-50"
-            />
           </TabsContent>
 
           <TabsContent value="envio" className="space-y-6 mt-6">
@@ -1019,24 +944,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                 )}
               </CardContent>
             </Card>
-
-            <OrderSection
-              title="Pedidos Completados"
-              icon={<CheckCircle className="h-4 w-4" />}
-              count={deliveryCompletedOrders.length}
-              orders={deliveryCompletedOrders}
-              emptyMessage="No hay pedidos completados"
-              bgColor="bg-green-50"
-            />
-
-            <OrderSection
-              title="Pedidos Cancelados"
-              icon={<XCircle className="h-4 w-4" />}
-              count={deliveryCancelledOrders.length}
-              orders={deliveryCancelledOrders}
-              emptyMessage="No hay pedidos cancelados"
-              bgColor="bg-red-50"
-            />
           </TabsContent>
 
           <TabsContent value="papelera" className="mt-6">
