@@ -14,6 +14,7 @@ import { printTicket } from "@/lib/print-utils"
 import { getDeliveryDateValue, getDeliveryShift } from "@/lib/delivery-date"
 import { phoneLabel } from "@/lib/order-ids"
 import { formatClientLabelOrSplit } from "@/lib/client-fields"
+import { orderMatchesSearch } from "@/lib/order-search"
 
 interface OrderItem {
   id: number
@@ -438,37 +439,8 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
   const filteredOrders = useMemo(() => {
     let filtered = [...orders]
 
-    if (searchTerm) {
-      console.log("[v0] ============ SEARCH FILTER DEBUG ============")
-      console.log("[v0] Search term:", searchTerm)
-      console.log("[v0] Total orders before search:", filtered.length)
-
-      const searchLower = searchTerm.toLowerCase().trim()
-
-      filtered = filtered.filter((order) => {
-        const matchId = order.id_pedido?.toString().includes(searchTerm)
-        const matchNombre = order.nombre_cliente?.toLowerCase().includes(searchLower)
-        const matchApellido = order.apellido_cliente?.toLowerCase().includes(searchLower)
-        const matchTelefono = order.telefono_cliente?.toLowerCase().includes(searchLower)
-
-        const matches = matchId || matchNombre || matchApellido || matchTelefono
-
-        // Log cada pedido que tenga "alo" en el apellido
-        if (searchLower.includes("alo") && order.apellido_cliente?.toLowerCase().includes("alo")) {
-          console.log("[v0] Order with 'alo' in apellido:", {
-            id: order.id_pedido,
-            nombre: order.nombre_cliente,
-            apellido: order.apellido_cliente,
-            matchApellido,
-            matches,
-          })
-        }
-
-        return matches
-      })
-
-      console.log("[v0] Total orders after search:", filtered.length)
-      console.log("[v0] ============================================")
+    if (searchTerm.trim()) {
+      filtered = filtered.filter((order) => orderMatchesSearch(order, searchTerm))
     }
 
     // Status filter
@@ -760,7 +732,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
               <div className="col-span-1 md:col-span-2">
                 <div className="relative">
                   <Input
-                    placeholder="Buscar por cliente, teléfono o ID..."
+                    placeholder="Buscar por nombre, apellido o número de pedido..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-10"
