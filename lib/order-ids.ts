@@ -63,8 +63,8 @@ export function ticketShift(hour: number): "mañana" | "tarde" {
 export function ticketIdRange(day: number, shift: "mañana" | "tarde"): IdRange | null {
   if (day === 23) return shift === "mañana" ? { min: 1, max: 50 } : { min: 51, max: 100 }
   if (day === 24) return shift === "mañana" ? { min: 101, max: 250 } : { min: 251, max: 400 }
-  if (day === 30) return shift === "mañana" ? { min: 401, max: 450 } : { min: 451, max: 500 }
-  if (day === 31) return shift === "mañana" ? { min: 501, max: 650 } : { min: 651, max: 800 }
+  if (day === 30) return shift === "mañana" ? { min: 501, max: 550 } : { min: 551, max: 600 }
+  if (day === 31) return shift === "mañana" ? { min: 601, max: 750 } : { min: 751, max: 900 }
   return null
 }
 
@@ -83,8 +83,8 @@ export function pickOrderId(taken: Iterable<number>, range: IdRange): number | n
   return null
 }
 
-/** Numeración extra cuando el rango del turno está lleno. 801 queda libre del 1–800 de las fiestas. */
-export const OVERFLOW_ID_MIN = 801
+/** Numeración extra cuando el rango del turno está lleno. 901 queda libre del 1–900 de las fiestas. */
+export const OVERFLOW_ID_MIN = 901
 export const OVERFLOW_ID_MAX = 9999
 
 export function pickOverflowOrderId(
@@ -99,7 +99,7 @@ export function pickOverflowOrderId(
   return null
 }
 
-/** El rango del turno primero. Si está lleno, el primer número libre desde 801. Nunca pisa un id ocupado, tampoco uno en la papelera. */
+/** El rango del turno primero. Si está lleno, el primer número libre desde 901. Nunca pisa un id ocupado. */
 export function pickOrderIdOrOverflow(
   taken: Iterable<number>,
   range: IdRange,

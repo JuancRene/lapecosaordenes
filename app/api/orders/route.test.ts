@@ -74,7 +74,7 @@ describe("POST /api/orders — asignación de ID de pedido", () => {
       const query = strings.join("?")
       if (query.includes("SELECT id FROM clientes WHERE telefono")) return Promise.resolve([])
       if (query.includes("INSERT INTO pedidos")) {
-        if (state.overflow) return Promise.resolve([{ id_pedido: 801, overflow: true }])
+        if (state.overflow) return Promise.resolve([{ id_pedido: 901, overflow: true }])
         if (state.idHeldByOtherOrder) return Promise.resolve([{ id_pedido: null }])
         return Promise.resolve([{ id_pedido: 1, overflow: false }])
       }
@@ -100,7 +100,7 @@ describe("POST /api/orders — asignación de ID de pedido", () => {
     expect(allocation?.query).toContain("NOT EXISTS")
     expect(allocation?.query).not.toContain("DELETE FROM pedidos")
     expect(allocation?.query).not.toContain("eliminado_en IS NULL")
-    expect(allocation?.values).toEqual(expect.arrayContaining([801]))
+    expect(allocation?.values).toEqual(expect.arrayContaining([901]))
     expect(allocation?.query).toContain("auditoria_pedidos")
     expect(calls().some((c) => c.query.includes("pg_advisory_xact_lock"))).toBe(true)
   })
@@ -117,18 +117,18 @@ describe("POST /api/orders — asignación de ID de pedido", () => {
     expect(calls().some((c) => c.query.includes("NOT EXISTS"))).toBe(true)
   })
 
-  it("si el rango principal está lleno asigna el primer extra desde 801", async () => {
+  it("si el rango principal está lleno asigna el primer extra desde 901", async () => {
     state.overflow = true
 
     const response = await POST(makeRequest(pickupOrder("2026-12-24T09:00")))
     const payload = await response.json()
 
     expect(response.status).toBe(200)
-    expect(payload.orderId).toBe(801)
+    expect(payload.orderId).toBe(901)
     expect(payload.overflow).toBe(true)
-    expect(payload.message).toContain("número extra #801")
+    expect(payload.message).toContain("número extra #901")
     const allocation = calls().find((c) => c.query.includes("generate_series"))
-    expect(allocation?.values).toEqual(expect.arrayContaining([101, 250, 801]))
+    expect(allocation?.values).toEqual(expect.arrayContaining([101, 250, 901]))
     expect(allocation?.query).not.toContain("DELETE FROM")
     expect(allocation?.query).not.toContain("eliminado_en IS NULL")
     expect(allocation?.query).toContain("'creado'")
@@ -160,6 +160,26 @@ describe("POST /api/orders — asignación de ID de pedido", () => {
     expect(response.status).toBe(200)
     const allocation = calls().find((c) => c.query.includes("generate_series"))
     expect(allocation?.values).toEqual(expect.arrayContaining([101, 250]))
+  })
+
+  it("un retiro del 30/12 a la mañana usa el rango 501-550", async () => {
+    const response = await POST(makeRequest(pickupOrder("2026-12-30T09:00")))
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    const allocation = calls().find((c) => c.query.includes("generate_series"))
+    expect(allocation?.values).toEqual(expect.arrayContaining([501, 550, 901]))
+  })
+
+  it("un envío del 31/12 a la tarde usa el rango 751-900", async () => {
+    const response = await POST(
+      makeRequest({ ...deliveryOrder, customer: { ...deliveryOrder.customer, fechaEnvio: "2026-12-31T18:00" } }),
+    )
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    const allocation = calls().find((c) => c.query.includes("generate_series"))
+    expect(allocation?.values).toEqual(expect.arrayContaining([751, 900, 901]))
   })
   it("permite crear un pedido sin nombre: guarda vacío y no pisa el nombre de un cliente existente", async () => {
     const { nombre: _omitido, ...sinNombre } = pickupOrder("2026-12-23T08:30").customer

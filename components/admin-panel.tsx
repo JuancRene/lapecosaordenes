@@ -2,12 +2,13 @@
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Settings, Users, Package, ShoppingCart, BarChart3, UserCheck } from "lucide-react"
+import { Settings, Users, Package, ShoppingCart, BarChart3, UserCheck, History } from "lucide-react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { EmployeesSection } from "./admin/employees-section"
 import { ProductsSection } from "./admin/products-section"
 import OrdersSection from "./admin/orders-section"
+import { OrderHistorySection } from "./admin/order-history-section"
 import { ProductionReportSection } from "./admin/production-report-section"
 import { SettingsSection } from "./admin/settings-section"
 import { ClientsSection } from "./admin/clients-section"
@@ -17,7 +18,7 @@ interface AdminPanelProps {
   onEditOrder?: (orderId: number, employeeId: number) => void
 }
 
-type AdminSection = "main" | "employees" | "clients" | "products" | "orders" | "production" | "settings"
+type AdminSection = "main" | "employees" | "clients" | "products" | "orders" | "history" | "production" | "settings"
 
 export function AdminPanel({ onBack, onEditOrder }: AdminPanelProps) {
   const [currentSection, setCurrentSection] = useState<AdminSection>("main")
@@ -45,6 +46,10 @@ export function AdminPanel({ onBack, onEditOrder }: AdminPanelProps) {
 
   if (currentSection === "orders") {
     return <OrdersSection onBack={handleBackToMain} onEditOrder={onEditOrder} />
+  }
+
+  if (currentSection === "history") {
+    return <OrderHistorySection onBack={handleBackToMain} />
   }
 
   if (currentSection === "production") {
@@ -122,6 +127,21 @@ export function AdminPanel({ onBack, onEditOrder }: AdminPanelProps) {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground text-center">Ver y gestionar todos los pedidos</p>
+            </CardContent>
+          </Card>
+
+          <Card
+            className="hover:shadow-lg transition-shadow cursor-pointer"
+            onClick={() => handleSectionChange("history")}
+          >
+            <CardHeader className="text-center">
+              <div className="bg-primary/10 rounded-full p-4 w-16 h-16 mx-auto flex items-center justify-center">
+                <History className="h-8 w-8 text-primary" />
+              </div>
+              <CardTitle>Historial de pedidos</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground text-center">Consultar pedidos completados y cancelados</p>
             </CardContent>
           </Card>
 

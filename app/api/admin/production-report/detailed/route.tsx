@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { getPedidosByDate } from "@/lib/database"
+import { withDbRetry } from "@/lib/db-retry"
 import { getDeliveryDateValue, matchesProductionShift } from "@/lib/delivery-date"
 
 export async function GET(request: NextRequest) {
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
 
     console.log("[v0] Fetching detailed orders for date:", date, "shift:", shift)
 
-    let orders = await getPedidosByDate(date)
+    let orders = await withDbRetry(() => getPedidosByDate(date))
 
     console.log("[v0] Total orders from database:", orders?.length || 0)
 

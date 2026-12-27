@@ -1,5 +1,6 @@
 import { phoneLabel } from "./order-ids"
 import { asClientTextTrimmed, formatClientLabelOrSplit } from "./client-fields"
+import { getDeliveryTimestampText } from "./delivery-date"
 
 function ticketClientName(order: {
   nombre_cliente?: unknown
@@ -40,6 +41,47 @@ function parseLocalDateTime(dateString: string): Date {
   )
 
   return date
+}
+
+export interface TicketDeliverySchedule {
+  fechaFormateada: string
+  horaFormateada: string
+  isEnvio: boolean
+}
+
+function isEnvioOrder(tipoPedido: unknown): boolean {
+  return tipoPedido === "envio" || tipoPedido === "ENVÍO A DOMICILIO"
+}
+
+/** Fecha/hora programada del ticket: envío usa fecha_envio; retiro usa fecha_retiro. */
+export function formatTicketDeliverySchedule(order: {
+  tipo_pedido?: unknown
+  fecha_retiro?: unknown
+  fecha_envio?: unknown
+}): TicketDeliverySchedule {
+  const isEnvio = isEnvioOrder(order.tipo_pedido)
+  const raw = isEnvio
+    ? getDeliveryTimestampText(order.fecha_envio) || getDeliveryTimestampText(order.fecha_retiro)
+    : getDeliveryTimestampText(order.fecha_retiro)
+
+  if (!raw) {
+    return { fechaFormateada: "", horaFormateada: "", isEnvio }
+  }
+
+  const fechaEntrega = parseLocalDateTime(raw)
+  const fechaFormateada = fechaEntrega.toLocaleDateString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  })
+  const horaFormateada =
+    order.tipo_pedido === "retiro"
+      ? fechaEntrega.getHours() < 14
+        ? "Turno mañana"
+        : "Turno tarde"
+      : `${fechaEntrega.getHours().toString().padStart(2, "0")}:${fechaEntrega.getMinutes().toString().padStart(2, "0")}`
+
+  return { fechaFormateada, horaFormateada, isEnvio }
 }
 
 // Helper function to fetch order details with retry logic
@@ -114,7 +156,7 @@ export async function generateTicketHTML(
 
   const horaFormateada = `${fechaPedido.getHours().toString().padStart(2, "0")}:${fechaPedido.getMinutes().toString().padStart(2, "0")}`
 
-  const isEnvio = order.tipo_pedido === "envio" || order.tipo_pedido === "ENVÍO A DOMICILIO"
+  const isEnvio = isEnvioOrder(order.tipo_pedido)
 
   const deliveryCost = Number(order.costo_envio || 0)
 
@@ -143,22 +185,8 @@ export async function generateTicketHTML(
   const metodoPago = order.metodo_pago || "efectivo"
   const metodoPagoDisplay = metodoPago.charAt(0).toUpperCase() + metodoPago.slice(1)
 
-  let fechaRetiroFormateada = ""
-  let horaRetiroFormateada = ""
-  if (order.fecha_retiro) {
-    const fechaRetiro = parseLocalDateTime(order.fecha_retiro)
-    fechaRetiroFormateada = fechaRetiro.toLocaleDateString("es-AR", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    })
-    horaRetiroFormateada =
-      order.tipo_pedido === "retiro"
-        ? fechaRetiro.getHours() < 14
-          ? "Turno mañana"
-          : "Turno tarde"
-        : `${fechaRetiro.getHours().toString().padStart(2, "0")}:${fechaRetiro.getMinutes().toString().padStart(2, "0")}`
-  }
+  const { fechaFormateada: fechaRetiroFormateada, horaFormateada: horaRetiroFormateada } =
+    formatTicketDeliverySchedule(order)
 
   const getClientValue = (value1: any, value2: any, defaultValue = "N/A") => {
     const val1 = typeof value1 === "string" ? value1.trim() : ""
@@ -455,9 +483,20 @@ export async function generateTicketHTML(
               }
               ${
                 fechaRetiroFormateada
-                  ? `
+                  ? isEnvio
+                    ? `
               <div class="row" style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #000;">
-                <span style="font-weight: bold;">${isEnvio ? "Envío programado:" : "Retiro programado:"}</span>
+                <span>Fecha de envío:</span>
+                <span>${fechaRetiroFormateada}</span>
+              </div>
+              <div class="row">
+                <span>Hora de envío:</span>
+                <span>${horaRetiroFormateada}</span>
+              </div>
+              `
+                    : `
+              <div class="row" style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #000;">
+                <span style="font-weight: bold;">Retiro programado:</span>
               </div>
               <div class="row">
                 <span>${fechaRetiroFormateada}</span>
@@ -669,7 +708,7 @@ export async function generateTicketHTMLFromData(
 
   const horaFormateada = `${fechaPedido.getHours().toString().padStart(2, "0")}:${fechaPedido.getMinutes().toString().padStart(2, "0")}`
 
-  const isEnvio = order.tipo_pedido === "envio" || order.tipo_pedido === "ENVÍO A DOMICILIO"
+  const isEnvio = isEnvioOrder(order.tipo_pedido)
 
   const deliveryCost = Number(order.costo_envio || 0)
 
@@ -698,22 +737,8 @@ export async function generateTicketHTMLFromData(
   const metodoPago = order.metodo_pago || "efectivo"
   const metodoPagoDisplay = metodoPago.charAt(0).toUpperCase() + metodoPago.slice(1)
 
-  let fechaRetiroFormateada = ""
-  let horaRetiroFormateada = ""
-  if (order.fecha_retiro) {
-    const fechaRetiro = parseLocalDateTime(order.fecha_retiro)
-    fechaRetiroFormateada = fechaRetiro.toLocaleDateString("es-AR", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    })
-    horaRetiroFormateada =
-      order.tipo_pedido === "retiro"
-        ? fechaRetiro.getHours() < 14
-          ? "Turno mañana"
-          : "Turno tarde"
-        : `${fechaRetiro.getHours().toString().padStart(2, "0")}:${fechaRetiro.getMinutes().toString().padStart(2, "0")}`
-  }
+  const { fechaFormateada: fechaRetiroFormateada, horaFormateada: horaRetiroFormateada } =
+    formatTicketDeliverySchedule(order)
 
   const getClientValue = (value1: any, value2: any, defaultValue = "N/A") => {
     const val1 = typeof value1 === "string" ? value1.trim() : ""
@@ -996,9 +1021,20 @@ export async function generateTicketHTMLFromData(
               }
               ${
                 fechaRetiroFormateada
-                  ? `
+                  ? isEnvio
+                    ? `
               <div class="row" style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #000;">
-                <span style="font-weight: bold;">${isEnvio ? "Envío programado:" : "Retiro programado:"}</span>
+                <span>Fecha de envío:</span>
+                <span>${fechaRetiroFormateada}</span>
+              </div>
+              <div class="row">
+                <span>Hora de envío:</span>
+                <span>${horaRetiroFormateada}</span>
+              </div>
+              `
+                    : `
+              <div class="row" style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #000;">
+                <span style="font-weight: bold;">Retiro programado:</span>
               </div>
               <div class="row">
                 <span>${fechaRetiroFormateada}</span>

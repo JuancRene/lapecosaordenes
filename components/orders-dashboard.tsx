@@ -1,10 +1,8 @@
 "use client"
 
-import type React from "react"
-
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
@@ -27,15 +25,17 @@ import type { Empleado, Pedido } from "@/lib/database"
 import { getDeliveryDateValue, getDeliveryDay, getDeliveryShift } from "@/lib/delivery-date"
 import { phoneLabel } from "@/lib/order-ids"
 import { formatClientLabelOrSplit } from "@/lib/client-fields"
+import { orderMatchesSearch } from "@/lib/order-search"
+import { isActiveOrderStatus } from "@/lib/order-history"
 import { useToast } from "@/hooks/use-toast"
 import { OrderDetailsDialog } from "@/components/order-details-dialog"
 import { formatPrice } from "@/lib/utils"
 import { useRouter } from "next/navigation"
 import { printTicket } from "@/lib/print-utils"
 import { OrderHistoryButton } from "@/components/order-history-button"
-import { OrderTrashPanel } from "@/components/order-trash-panel"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
+import { BulkOrderStatusBar, type BulkOrderStatus } from "@/components/bulk-order-status-bar"
 
 interface OrdersDashboardProps {
   employee: Empleado
@@ -66,6 +66,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
   const [showDeleteByDateDialog, setShowDeleteByDateDialog] = useState(false)
   const [deleteDate, setDeleteDate] = useState("")
   const [isBulkDeleting, setIsBulkDeleting] = useState(false)
+  const [applyingBulkStatus, setApplyingBulkStatus] = useState(false)
+  const [activeTab, setActiveTab] = useState<"retiro" | "envio">("retiro")
   const { toast } = useToast()
   const router = useRouter()
 
@@ -87,13 +89,19 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
 
     window.addEventListener("focus", handleFocus)
     window.addEventListener("orderUpdated", handleOrderUpdate)
+    window.addEventListener("ordersUpdated", handleOrderUpdate)
 
     return () => {
       clearInterval(interval)
       window.removeEventListener("focus", handleFocus)
       window.removeEventListener("orderUpdated", handleOrderUpdate)
+      window.removeEventListener("ordersUpdated", handleOrderUpdate)
     }
   }, [])
+
+  useEffect(() => {
+    setSelectedOrderIds(new Set())
+  }, [searchTerm, dateFilter, shiftFilter, sortCriteria, activeTab])
 
   const loadOrders = async () => {
     try {
@@ -334,24 +342,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
     }
 
     if (searchTerm.trim()) {
-      const searchLower = searchTerm.toLowerCase().trim()
-      const searchNumber = searchTerm.trim().replace(/^0+/, "")
-
-      filtered = filtered.filter((order) => {
-        const orderNumber = (order.id_pedido || 0).toString()
-        const orderNumberNoZeros = orderNumber.replace(/^0+/, "")
-        const clientName = (order.nombre_cliente || "").toLowerCase()
-        const lastName = (order.apellido_cliente || "").toLowerCase()
-        const phone = order.telefono_cliente || ""
-
-        return (
-          orderNumber.includes(searchTerm.trim()) ||
-          orderNumberNoZeros.includes(searchNumber) ||
-          clientName.includes(searchLower) ||
-          lastName.includes(searchLower) ||
-          phone.includes(searchTerm.trim())
-        )
-      })
+      filtered = filtered.filter((order) => orderMatchesSearch(order, searchTerm))
     }
 
     return filtered
@@ -387,21 +378,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
   })
 
   const getActiveOrders = (ordersList: Pedido[]) => {
-    return ordersList.filter(
-      (order) =>
-        order.estado !== "Completado" &&
-        order.estado !== "completado" &&
-        order.estado !== "Cancelado" &&
-        order.estado !== "cancelado",
-    )
-  }
-
-  const getCompletedOrders = (ordersList: Pedido[]) => {
-    return ordersList.filter((order) => order.estado === "Completado" || order.estado === "completado")
-  }
-
-  const getCancelledOrders = (ordersList: Pedido[]) => {
-    return ordersList.filter((order) => order.estado === "Cancelado" || order.estado === "cancelado")
+    return ordersList.filter((order) => isActiveOrderStatus(order.estado))
   }
 
   const getOrdersByType = (ordersList: Pedido[], tipo: string) => {
@@ -412,12 +389,10 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
 
   const pickupActiveOrders = getOrdersByType(getActiveOrders(filteredOrders), "retiro")
   const deliveryActiveOrders = getOrdersByType(getActiveOrders(filteredOrders), "envio")
-
-  const pickupCompletedOrders = getOrdersByType(getCompletedOrders(filteredOrders), "retiro")
-  const deliveryCompletedOrders = getOrdersByType(getCompletedOrders(filteredOrders), "envio")
-
-  const pickupCancelledOrders = getOrdersByType(getCancelledOrders(filteredOrders), "retiro")
-  const deliveryCancelledOrders = getOrdersByType(getCancelledOrders(filteredOrders), "envio")
+  const visibleTabOrders =
+    activeTab === "retiro" ? pickupActiveOrders : activeTab === "envio" ? deliveryActiveOrders : []
+  const allVisibleSelected =
+    visibleTabOrders.length > 0 && visibleTabOrders.every((order) => selectedOrderIds.has(order.id_pedido))
 
   const formatCreatorName = (order: Pedido) => {
     if (order.empleado_nombre) {
@@ -598,7 +573,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDeleteOrder(order)}
-                      title="Enviar a la papelera"
+                      title="Eliminar pedido"
                       className="text-red-600 hover:text-red-700"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -665,7 +640,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
       if (response.ok) {
         toast({
           title: "Pedido eliminado",
-          description: `Pedido #${orderToDelete.id_pedido.toString().padStart(4, "0")} enviado a la papelera. Se puede restaurar con el mismo número.`,
+          description: `Pedido #${orderToDelete.id_pedido.toString().padStart(4, "0")} eliminado definitivamente. El número quedó libre.`,
         })
         await loadOrders()
         window.dispatchEvent(new CustomEvent("ordersUpdated"))
@@ -708,6 +683,57 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
 
   const deselectAllOrders = () => {
     setSelectedOrderIds(new Set())
+  }
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      deselectAllOrders()
+      return
+    }
+    selectAllOrders(visibleTabOrders)
+  }
+
+  const applyBulkStatus = async (estado: BulkOrderStatus) => {
+    const orderIds = visibleTabOrders
+      .filter((order) => selectedOrderIds.has(order.id_pedido))
+      .map((order) => order.id_pedido)
+    if (orderIds.length === 0) return
+
+    setApplyingBulkStatus(true)
+    try {
+      const response = await fetch("/api/orders/bulk-status", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderIds,
+          estado,
+          adminPin: employee.pin,
+          id_empleado_editor: employee.id_empleado ?? employee.id,
+          nombre_empleado_editor: employee.nombre,
+        }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(payload.error || "Error al actualizar los pedidos")
+      }
+
+      await loadOrders()
+      window.dispatchEvent(new CustomEvent("orderUpdated"))
+      window.dispatchEvent(new CustomEvent("ordersUpdated"))
+      setSelectedOrderIds(new Set())
+      toast({
+        title: "Estados actualizados",
+        description: payload.message || `${payload.count ?? orderIds.length} pedido(s) actualizado(s) a ${estado}`,
+      })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "No se pudieron actualizar los pedidos",
+        variant: "destructive",
+      })
+    } finally {
+      setApplyingBulkStatus(false)
+    }
   }
 
   const handleBulkDelete = async () => {
@@ -804,49 +830,13 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
     }
   }
 
-  const OrderSection = ({
-    title,
-    icon,
-    count,
-    orders,
-    emptyMessage,
-    bgColor = "bg-background",
-  }: {
-    title: string
-    icon: React.ReactNode
-    count: number
-    orders: Pedido[]
-    emptyMessage: string
-    bgColor?: string
-  }) => (
-    <Card
-      className={`${bgColor} border-l-4 ${title.includes("Completados") ? "border-l-green-500" : "border-l-red-500"}`}
-    >
-      <CardHeader className="pb-3">
-        <CardTitle
-          className={`flex items-center gap-2 text-sm font-medium ${title.includes("Completados") ? "text-green-700" : "text-red-700"}`}
-        >
-          {icon}
-          {title} ({count})
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="pt-0">
-        {orders.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-4">{emptyMessage}</p>
-        ) : (
-          renderOrderTable(orders, false)
-        )}
-      </CardContent>
-    </Card>
-  )
-
   return (
     <div className="min-h-screen bg-background">
       <main className="p-6 space-y-6">
         <Card>
           <CardContent className="p-4">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="relative flex-1 max-w-md">
+            <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
+              <div className="relative min-w-[16rem] flex-1 max-w-md">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Buscar por nombre, apellido o número de pedido..."
@@ -914,9 +904,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                     <Trash2 className="h-4 w-4 mr-2" />
                     Eliminar seleccionados
                   </Button>
-                  <Button variant="outline" onClick={deselectAllOrders} className="h-12 bg-transparent">
-                    Cancelar
-                  </Button>
                 </div>
               )}
 
@@ -940,8 +927,22 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
           </CardContent>
         </Card>
 
-        <Tabs defaultValue="retiro" className="w-full">
-          <TabsList className="grid h-auto w-full grid-cols-1 gap-1 bg-muted/50 sm:grid-cols-3">
+        <BulkOrderStatusBar
+          selectedCount={selectedOrderIds.size}
+          visibleCount={visibleTabOrders.length}
+          allVisibleSelected={allVisibleSelected}
+          applying={applyingBulkStatus}
+          onToggleSelectAll={toggleSelectAllVisible}
+          onClear={deselectAllOrders}
+          onApply={applyBulkStatus}
+        />
+
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => setActiveTab(value as "retiro" | "envio")}
+          className="w-full"
+        >
+          <TabsList className="grid h-auto w-full grid-cols-1 gap-1 bg-muted/50 sm:grid-cols-2">
             <TabsTrigger
               value="retiro"
               className="flex items-center gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white transition-colors"
@@ -955,13 +956,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
             >
               <Truck className="h-4 w-4" />
               Pedidos para Envío ({deliveryActiveOrders.length})
-            </TabsTrigger>
-            <TabsTrigger
-              value="papelera"
-              className="flex items-center gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white transition-colors"
-            >
-              <Trash2 className="h-4 w-4" />
-              Papelera
             </TabsTrigger>
           </TabsList>
 
@@ -982,24 +976,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                 )}
               </CardContent>
             </Card>
-
-            <OrderSection
-              title="Pedidos Completados"
-              icon={<CheckCircle className="h-4 w-4" />}
-              count={pickupCompletedOrders.length}
-              orders={pickupCompletedOrders}
-              emptyMessage="No hay pedidos completados"
-              bgColor="bg-green-50"
-            />
-
-            <OrderSection
-              title="Pedidos Cancelados"
-              icon={<XCircle className="h-4 w-4" />}
-              count={pickupCancelledOrders.length}
-              orders={pickupCancelledOrders}
-              emptyMessage="No hay pedidos cancelados"
-              bgColor="bg-red-50"
-            />
           </TabsContent>
 
           <TabsContent value="envio" className="space-y-6 mt-6">
@@ -1017,32 +993,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                 ) : (
                   renderOrderTable(deliveryActiveOrders)
                 )}
-              </CardContent>
-            </Card>
-
-            <OrderSection
-              title="Pedidos Completados"
-              icon={<CheckCircle className="h-4 w-4" />}
-              count={deliveryCompletedOrders.length}
-              orders={deliveryCompletedOrders}
-              emptyMessage="No hay pedidos completados"
-              bgColor="bg-green-50"
-            />
-
-            <OrderSection
-              title="Pedidos Cancelados"
-              icon={<XCircle className="h-4 w-4" />}
-              count={deliveryCancelledOrders.length}
-              orders={deliveryCancelledOrders}
-              emptyMessage="No hay pedidos cancelados"
-              bgColor="bg-red-50"
-            />
-          </TabsContent>
-
-          <TabsContent value="papelera" className="mt-6">
-            <Card>
-              <CardContent className="p-6">
-                <OrderTrashPanel />
               </CardContent>
             </Card>
           </TabsContent>
@@ -1121,8 +1071,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
               Confirmar Eliminación
             </DialogTitle>
             <DialogDescription>
-              ¿Enviar el pedido #{orderToDelete?.id_pedido.toString().padStart(4, "0")} a la papelera? Se puede
-              restaurar después con el mismo número.
+              Esta acción eliminará el pedido #{orderToDelete?.id_pedido.toString().padStart(4, "0")} definitivamente y
+              liberará su número.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-3 mt-4">
@@ -1200,8 +1150,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
               Confirmar Eliminación Múltiple
             </DialogTitle>
             <DialogDescription>
-              ¿Enviar {selectedOrderIds.size} pedido(s) seleccionado(s) a la papelera? Se pueden restaurar después con el
-              mismo número.
+              Esta acción eliminará {selectedOrderIds.size} pedido(s) seleccionado(s) definitivamente y liberará sus
+              números.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-3 mt-4">
@@ -1227,8 +1177,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
               Eliminar Pedidos por Fecha
             </DialogTitle>
             <DialogDescription>
-              Selecciona una fecha para enviar a la papelera todos los pedidos completados de ese día. El número se
-              conserva.
+              Selecciona una fecha para eliminar definitivamente todos los pedidos completados de ese día y liberar sus
+              números.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
