@@ -25,6 +25,7 @@ import type { Empleado, Pedido } from "@/lib/database"
 import { getDeliveryDateValue, getDeliveryDay, getDeliveryShift } from "@/lib/delivery-date"
 import { phoneLabel } from "@/lib/order-ids"
 import { formatClientLabelOrSplit } from "@/lib/client-fields"
+import { orderMatchesSearch } from "@/lib/order-search"
 import { isActiveOrderStatus } from "@/lib/order-history"
 import { useToast } from "@/hooks/use-toast"
 import { OrderDetailsDialog } from "@/components/order-details-dialog"
@@ -342,24 +343,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
     }
 
     if (searchTerm.trim()) {
-      const searchLower = searchTerm.toLowerCase().trim()
-      const searchNumber = searchTerm.trim().replace(/^0+/, "")
-
-      filtered = filtered.filter((order) => {
-        const orderNumber = (order.id_pedido || 0).toString()
-        const orderNumberNoZeros = orderNumber.replace(/^0+/, "")
-        const clientName = (order.nombre_cliente || "").toLowerCase()
-        const lastName = (order.apellido_cliente || "").toLowerCase()
-        const phone = order.telefono_cliente || ""
-
-        return (
-          orderNumber.includes(searchTerm.trim()) ||
-          orderNumberNoZeros.includes(searchNumber) ||
-          clientName.includes(searchLower) ||
-          lastName.includes(searchLower) ||
-          phone.includes(searchTerm.trim())
-        )
-      })
+      filtered = filtered.filter((order) => orderMatchesSearch(order, searchTerm))
     }
 
     return filtered
