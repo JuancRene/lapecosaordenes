@@ -9,7 +9,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useToast } from "@/hooks/use-toast"
 import { Eye, Trash2, Package, ChevronLeftIcon, Truck, Printer } from "lucide-react"
 import { OrderHistoryButton } from "@/components/order-history-button"
-import { OrderTrashPanel } from "@/components/order-trash-panel"
 import { printTicket } from "@/lib/print-utils"
 import { getDeliveryDateValue, getDeliveryShift } from "@/lib/delivery-date"
 import { phoneLabel } from "@/lib/order-ids"
@@ -258,7 +257,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
       if (response.ok) {
         toast({
           title: "Éxito",
-          description: `Pedido #${orderToDelete.id_pedido} enviado a la papelera. Se puede restaurar con el mismo número.`,
+          description: `Pedido #${orderToDelete.id_pedido} eliminado definitivamente. El número quedó libre.`,
         })
         fetchOrders()
         setShowDeleteDialog(false)
@@ -654,7 +653,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                           variant="outline"
                           size="sm"
                           onClick={() => handleDeleteOrder(order)}
-                          title="Enviar a la papelera"
+                          title="Eliminar pedido"
                           className="text-red-600 hover:text-red-700"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -797,7 +796,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
         <Card>
           <CardContent className="p-6">
             <Tabs defaultValue="retiro" className="w-full">
-              <TabsList className="grid h-auto w-full grid-cols-1 gap-1 bg-gray-100 p-1 rounded-lg sm:grid-cols-3">
+              <TabsList className="grid h-auto w-full grid-cols-1 gap-1 bg-gray-100 p-1 rounded-lg sm:grid-cols-2">
                 <TabsTrigger
                   value="retiro"
                   className="flex items-center gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white data-[state=active]:shadow-sm transition-all duration-200 rounded-md"
@@ -811,13 +810,6 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                 >
                   <Truck className="h-4 w-4" />
                   Pedidos para Envío ({activeDeliveryOrders.length})
-                </TabsTrigger>
-                <TabsTrigger
-                  value="papelera"
-                  className="flex items-center gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white data-[state=active]:shadow-sm transition-all duration-200 rounded-md"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Papelera
                 </TabsTrigger>
               </TabsList>
 
@@ -887,10 +879,6 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                   textColor="text-red-800"
                   borderColor="border-red-200"
                 />
-              </TabsContent>
-
-              <TabsContent value="papelera" className="mt-6">
-                <OrderTrashPanel />
               </TabsContent>
             </Tabs>
           </CardContent>
@@ -1017,7 +1005,7 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
           </DialogHeader>
           <div className="my-4">
             <p className="text-sm text-muted-foreground mb-4">
-              El pedido pasa a la Papelera y se puede restaurar con el mismo número.
+              Esta acción eliminará el pedido definitivamente y liberará su número.
             </p>
             <label htmlFor="admin-pin" className="block text-sm font-medium mb-2">
               PIN de Administrador (requerido):

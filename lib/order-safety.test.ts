@@ -9,7 +9,7 @@ vi.mock("@neondatabase/serverless", () => ({ neon: () => sqlMock }))
 
 import { POST as bulkDelete } from "../app/api/orders/bulk-delete/route"
 import { POST as cleanupOrders } from "../app/api/orders/cleanup/route"
-import { deletePedido, restorePedido, updatePedidoEstado, updatePedidosEstado } from "./database"
+import { deletePedido, updatePedidoEstado, updatePedidosEstado } from "./database"
 import {
   describeOrderEdit,
   ensureOrderSafetySchema,
@@ -49,34 +49,23 @@ describe("protección de pedidos", () => {
     expect(sql).not.toMatch(/\b(DROP|DELETE|TRUNCATE|UPDATE)\b/)
   })
 
-  it("el borrado lógico conserva el número y registra la auditoría", async () => {
+  it("el borrado definitivo registra la auditoría y después elimina el pedido", async () => {
     await expect(deletePedido(12)).resolves.toBe(true)
 
-    const update = calls().find((query) => query.includes("UPDATE pedidos"))
-    expect(update).toContain("SET eliminado_en = NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires'")
-    expect(update).toContain("AND eliminado_en IS NULL")
-    expect(update).toContain("'eliminado'")
-    expect(update).toContain("auditoria_pedidos")
-    expect(calls().some((query) => query.includes("DELETE FROM"))).toBe(false)
+    const deletion = calls().find((query) => query.includes("DELETE FROM pedidos"))
+    expect(deletion).toBeDefined()
+    expect(deletion).toContain("INSERT INTO auditoria_pedidos")
+    expect(deletion).toContain("'delete'")
+    expect(deletion).toContain("DELETE FROM detalle_pedido")
+    expect(deletion).toContain("AND eliminado_en IS NULL")
+    expect(deletion!.indexOf("INSERT INTO auditoria_pedidos")).toBeLessThan(deletion!.indexOf("DELETE FROM detalle_pedido"))
+    expect(deletion!.indexOf("DELETE FROM detalle_pedido")).toBeLessThan(deletion!.indexOf("DELETE FROM pedidos"))
+    expect(deletion).not.toContain("SET eliminado_en")
   })
 
-  it("restaurar vuelve eliminado_en a NULL y deja constancia", async () => {
-    sqlMock.mockImplementation((strings: TemplateStringsArray) => {
-      const query = strings.join(" ")
-      if (query.includes("SET eliminado_en = NULL")) return Promise.resolve([{ id_pedido: 12 }])
-      return Promise.resolve([])
-    })
-
-    await expect(restorePedido(12)).resolves.toBe(true)
-    const update = calls().find((query) => query.includes("SET eliminado_en = NULL"))
-    expect(update).toContain("eliminado_en IS NOT NULL")
-    expect(update).toContain("'restaurado'")
-    expect(calls().some((query) => query.includes("DELETE FROM"))).toBe(false)
-  })
-
-  it("no restaura un pedido que sigue activo", async () => {
+  it("no borra un pedido que no está activo", async () => {
     sqlMock.mockImplementation(() => Promise.resolve([]))
-    await expect(restorePedido(9)).resolves.toBe(false)
+    await expect(deletePedido(9)).resolves.toBe(false)
   })
 
   it("describe una edición y el historial en español", () => {
@@ -98,9 +87,16 @@ describe("protección de pedidos", () => {
         fecha: "2026-12-21T20:30:00.000Z",
       }),
     ).toBe("Editado el 21/12 17:30 — cambió cliente, 2 productos, total $15.000 → $18.000")
+    expect(
+      formatAuditLine({
+        accion: "delete",
+        resumen: "Eliminado definitivamente. El número queda libre.",
+        fecha: "2026-12-21T20:30:00.000Z",
+      }),
+    ).toBe("Eliminado el 21/12 17:30 — Eliminado definitivamente. El número queda libre.")
   })
 
-  it("el cambio de estado se audita en la misma sentencia y no toca la papelera", async () => {
+  it("el cambio de estado se audita en la misma sentencia y omite pedidos ya marcados", async () => {
     await updatePedidoEstado(12, "en cocina")
     const update = calls().find((query) => query.includes("UPDATE pedidos"))
     expect(update).toContain("auditoria_pedidos")
@@ -109,7 +105,7 @@ describe("protección de pedidos", () => {
     expect(update).not.toContain("DELETE FROM")
   })
 
-  it("el cambio masivo de estado audita cada pedido y omite la papelera", async () => {
+  it("el cambio masivo de estado audita cada pedido y omite los ya marcados", async () => {
     sqlMock.mockImplementation(() => Promise.resolve([{ count: 2 }]))
     await expect(updatePedidosEstado([12, 15], "completado")).resolves.toBe(2)
     const update = calls().find((query) => query.includes("UPDATE pedidos"))
@@ -120,7 +116,7 @@ describe("protección de pedidos", () => {
     expect(update).not.toContain("DELETE FROM")
   })
 
-  it("la limpieza por fecha y la automática mandan a la papelera sin borrar filas", async () => {
+  it("la limpieza por fecha y la automática borran de forma definitiva después de auditar", async () => {
     sqlMock.mockImplementation((strings: TemplateStringsArray) => {
       const query = strings.join(" ")
       if (query.includes("COUNT(*)")) return Promise.resolve([{ count: 2 }])
@@ -137,22 +133,24 @@ describe("protección de pedidos", () => {
     const bulkPayload = await bulkResponse.json()
     expect(bulkResponse.status).toBe(200)
     expect(bulkPayload.count).toBe(2)
-    expect(bulkPayload.message).toContain("papelera")
+    expect(bulkPayload.message).toContain("eliminado")
 
     const cleanupResponse = await cleanupOrders(
       new Request("http://localhost/api/orders/cleanup", { method: "POST" }) as Parameters<typeof cleanupOrders>[0],
     )
     const cleanupPayload = await cleanupResponse.json()
     expect(cleanupResponse.status).toBe(200)
-    expect(cleanupPayload.message).toContain("papelera")
+    expect(cleanupPayload.message).toContain("eliminado")
 
-    const updates = calls().filter((query) => query.includes("UPDATE pedidos"))
-    expect(updates).toHaveLength(2)
-    for (const update of updates) {
-      expect(update).toContain("SET eliminado_en = NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires'")
-      expect(update).toContain("AND eliminado_en IS NULL")
-      expect(update).toContain("'eliminado'")
-      expect(update).not.toContain("DELETE FROM")
+    const deletions = calls().filter((query) => query.includes("DELETE FROM pedidos"))
+    expect(deletions).toHaveLength(2)
+    for (const deletion of deletions) {
+      expect(deletion).toContain("INSERT INTO auditoria_pedidos")
+      expect(deletion).toContain("'bulk_delete'")
+      expect(deletion).toContain("DELETE FROM detalle_pedido")
+      expect(deletion).toContain("AND eliminado_en IS NULL")
+      expect(deletion.indexOf("INSERT INTO auditoria_pedidos")).toBeLessThan(deletion.indexOf("DELETE FROM pedidos"))
+      expect(deletion).not.toContain("SET eliminado_en")
     }
   })
 

@@ -56,7 +56,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
     return NextResponse.json({
       success: true,
-      message: `Pedido ${orderId} enviado a la papelera`,
+      message: `Pedido ${orderId} eliminado definitivamente`,
     })
   } catch (error) {
     console.error(`Error deleting order:`, error)
@@ -222,7 +222,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (existingOrders.length === 0) return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 })
     if (existingOrders[0].eliminado_en) {
       return NextResponse.json(
-        { error: "El pedido está en la papelera. Restauralo para volver a editarlo." },
+        { error: "El pedido no está disponible para editar." },
         { status: 409 },
       )
     }

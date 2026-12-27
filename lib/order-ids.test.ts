@@ -23,6 +23,11 @@ describe("números de pedido", () => {
     expect(pickOrderId(full, { min: 1, max: 50 })).toBeNull()
   })
 
+  it("vuelve a asignar un número cuando el pedido se borró y el id quedó libre", () => {
+    expect(pickOrderId([752, 753], { min: 751, max: 900 })).toBe(751)
+    expect(pickOrderIdOrOverflow([752, 753], { min: 751, max: 900 })).toEqual({ id: 751, overflow: false })
+  })
+
   it("si el rango del turno está lleno asigna el primer libre desde 901 sin pisar uno ocupado", () => {
     const fullMorning = Array.from({ length: 50 }, (_, index) => index + 1)
     expect(pickOrderIdOrOverflow([1, 2], { min: 1, max: 50 })).toEqual({ id: 3, overflow: false })

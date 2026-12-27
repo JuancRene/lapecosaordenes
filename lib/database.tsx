@@ -999,75 +999,58 @@ export async function getPedidoWithDetails(idPedido: number): Promise<{ order: a
 export async function deletePedido(id_pedido: number): Promise<boolean> {
   await ensureOrderSafetySchema()
   const db = getDatabase()
+  // Auditoría primero: auditoria_pedidos.id_pedido es un entero sin FK, así que
+  // el registro sobrevive al DELETE. Después se borran detalles y el pedido
+  // para que pickOrderId vuelva a ver el número como libre.
   const rows = await db`
     WITH antes AS (
-      SELECT id_pedido, estado, total, nombre_cliente, apellido_cliente
+      SELECT id_pedido, estado, total, nombre_cliente, apellido_cliente, telefono_cliente, tipo_pedido
       FROM pedidos
       WHERE id_pedido = ${id_pedido} AND eliminado_en IS NULL
     ),
-    updated AS (
-      UPDATE pedidos
-      SET eliminado_en = NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires'
-      WHERE id_pedido = ${id_pedido} AND eliminado_en IS NULL
-      RETURNING id_pedido
-    ),
     audited AS (
       INSERT INTO auditoria_pedidos (id_pedido, accion, datos_antes, resumen)
-      SELECT a.id_pedido, 'eliminado',
+      SELECT a.id_pedido, 'delete',
              jsonb_build_object(
                'estado', a.estado,
                'total', a.total,
                'nombre_cliente', a.nombre_cliente,
-               'apellido_cliente', a.apellido_cliente
+               'apellido_cliente', a.apellido_cliente,
+               'telefono_cliente', a.telefono_cliente,
+               'tipo_pedido', a.tipo_pedido,
+               'detalles', COALESCE((
+                 SELECT jsonb_agg(
+                   jsonb_build_object(
+                     'id_producto', d.id_producto,
+                     'cantidad', d.cantidad,
+                     'precio', d.precio,
+                     'subtotal', d.subtotal,
+                     'unidad_venta', d.unidad_venta
+                   )
+                   ORDER BY d.id_detalle
+                 )
+                 FROM detalle_pedido d
+                 WHERE d.id_pedido = a.id_pedido
+               ), '[]'::jsonb)
              ),
-             'Enviado a la papelera. El número se conserva para poder restaurarlo.'
+             'Eliminado definitivamente. El número queda libre.'
       FROM antes a
-      JOIN updated u ON u.id_pedido = a.id_pedido
-      RETURNING id
-    )
-    SELECT id_pedido FROM updated
-  `
-  return rows.length > 0
-}
-
-export async function restorePedido(id_pedido: number): Promise<boolean> {
-  await ensureOrderSafetySchema()
-  const db = getDatabase()
-  const rows = await db`
-    WITH antes AS (
-      SELECT id_pedido, estado, total, nombre_cliente, apellido_cliente, eliminado_en
-      FROM pedidos
-      WHERE id_pedido = ${id_pedido} AND eliminado_en IS NOT NULL
-    ),
-    updated AS (
-      UPDATE pedidos
-      SET eliminado_en = NULL
-      WHERE id_pedido = ${id_pedido} AND eliminado_en IS NOT NULL
       RETURNING id_pedido
     ),
-    audited AS (
-      INSERT INTO auditoria_pedidos (id_pedido, accion, datos_antes, resumen)
-      SELECT a.id_pedido, 'restaurado',
-             jsonb_build_object('estado', a.estado, 'total', a.total, 'eliminado_en', a.eliminado_en),
-             'Restaurado desde la papelera con el mismo número'
-      FROM antes a
-      JOIN updated u ON u.id_pedido = a.id_pedido
-      RETURNING id
+    removed_details AS (
+      DELETE FROM detalle_pedido
+      WHERE id_pedido IN (SELECT id_pedido FROM audited)
+      RETURNING id_detalle
+    ),
+    removed_orders AS (
+      DELETE FROM pedidos
+      WHERE id_pedido IN (SELECT id_pedido FROM audited)
+        AND (SELECT COUNT(*) FROM removed_details) >= 0
+      RETURNING id_pedido
     )
-    SELECT id_pedido FROM updated
+    SELECT id_pedido FROM removed_orders
   `
   return rows.length > 0
-}
-
-export async function getPedidosEliminados(): Promise<any[]> {
-  await ensureOrderSafetySchema()
-  const db = getDatabase()
-  return await db`
-    SELECT id_pedido, eliminado_en, nombre_cliente, apellido_cliente, total, estado, tipo_pedido
-    FROM pedidos
-    WHERE eliminado_en IS NOT NULL
-    ORDER BY eliminado_en DESC, id_pedido DESC
-  `
 }
 
 export async function getAuditoriaPedido(id_pedido: number): Promise<any[]> {
