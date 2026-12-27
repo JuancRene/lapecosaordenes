@@ -99,7 +99,7 @@ export function pickOverflowOrderId(
   return null
 }
 
-/** El rango del turno primero. Si está lleno, el primer número libre desde 901. Nunca pisa un id ocupado, tampoco uno en la papelera. */
+/** El rango del turno primero. Si está lleno, el primer número libre desde 901. Nunca pisa un id ocupado. */
 export function pickOrderIdOrOverflow(
   taken: Iterable<number>,
   range: IdRange,

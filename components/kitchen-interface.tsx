@@ -94,7 +94,7 @@ export function KitchenInterface({ onLogout, onBack }: KitchenInterfaceProps) {
   }
 
   const deleteOrder = async (orderId: number) => {
-    if (!confirm("¿Enviar este pedido a la papelera? Se puede restaurar después con el mismo número.")) {
+    if (!confirm("Esta acción eliminará el pedido definitivamente y liberará su número.")) {
       return
     }
 

@@ -20,7 +20,9 @@ const ACTION_LABELS: Record<string, string> = {
   creado: "Creado",
   editado: "Editado",
   estado: "Cambio de estado",
-  eliminado: "Enviado a la papelera",
+  eliminado: "Eliminado",
+  delete: "Eliminado",
+  bulk_delete: "Eliminado",
   restaurado: "Restaurado",
   pesado: "Pesado",
 }

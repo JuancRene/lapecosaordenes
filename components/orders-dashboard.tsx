@@ -33,7 +33,6 @@ import { formatPrice } from "@/lib/utils"
 import { useRouter } from "next/navigation"
 import { printTicket } from "@/lib/print-utils"
 import { OrderHistoryButton } from "@/components/order-history-button"
-import { OrderTrashPanel } from "@/components/order-trash-panel"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { BulkOrderStatusBar, type BulkOrderStatus } from "@/components/bulk-order-status-bar"
@@ -68,7 +67,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
   const [deleteDate, setDeleteDate] = useState("")
   const [isBulkDeleting, setIsBulkDeleting] = useState(false)
   const [applyingBulkStatus, setApplyingBulkStatus] = useState(false)
-  const [activeTab, setActiveTab] = useState<"retiro" | "envio" | "papelera">("retiro")
+  const [activeTab, setActiveTab] = useState<"retiro" | "envio">("retiro")
   const { toast } = useToast()
   const router = useRouter()
 
@@ -574,7 +573,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDeleteOrder(order)}
-                      title="Enviar a la papelera"
+                      title="Eliminar pedido"
                       className="text-red-600 hover:text-red-700"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -641,7 +640,7 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
       if (response.ok) {
         toast({
           title: "Pedido eliminado",
-          description: `Pedido #${orderToDelete.id_pedido.toString().padStart(4, "0")} enviado a la papelera. Se puede restaurar con el mismo número.`,
+          description: `Pedido #${orderToDelete.id_pedido.toString().padStart(4, "0")} eliminado definitivamente. El número quedó libre.`,
         })
         await loadOrders()
         window.dispatchEvent(new CustomEvent("ordersUpdated"))
@@ -928,24 +927,22 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
           </CardContent>
         </Card>
 
-        {activeTab !== "papelera" ? (
-          <BulkOrderStatusBar
-            selectedCount={selectedOrderIds.size}
-            visibleCount={visibleTabOrders.length}
-            allVisibleSelected={allVisibleSelected}
-            applying={applyingBulkStatus}
-            onToggleSelectAll={toggleSelectAllVisible}
-            onClear={deselectAllOrders}
-            onApply={applyBulkStatus}
-          />
-        ) : null}
+        <BulkOrderStatusBar
+          selectedCount={selectedOrderIds.size}
+          visibleCount={visibleTabOrders.length}
+          allVisibleSelected={allVisibleSelected}
+          applying={applyingBulkStatus}
+          onToggleSelectAll={toggleSelectAllVisible}
+          onClear={deselectAllOrders}
+          onApply={applyBulkStatus}
+        />
 
         <Tabs
           value={activeTab}
-          onValueChange={(value) => setActiveTab(value as "retiro" | "envio" | "papelera")}
+          onValueChange={(value) => setActiveTab(value as "retiro" | "envio")}
           className="w-full"
         >
-          <TabsList className="grid h-auto w-full grid-cols-1 gap-1 bg-muted/50 sm:grid-cols-3">
+          <TabsList className="grid h-auto w-full grid-cols-1 gap-1 bg-muted/50 sm:grid-cols-2">
             <TabsTrigger
               value="retiro"
               className="flex items-center gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white transition-colors"
@@ -959,13 +956,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
             >
               <Truck className="h-4 w-4" />
               Pedidos para Envío ({deliveryActiveOrders.length})
-            </TabsTrigger>
-            <TabsTrigger
-              value="papelera"
-              className="flex items-center gap-2 data-[state=active]:bg-red-600 data-[state=active]:text-white transition-colors"
-            >
-              <Trash2 className="h-4 w-4" />
-              Papelera
             </TabsTrigger>
           </TabsList>
 
@@ -1003,14 +993,6 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                 ) : (
                   renderOrderTable(deliveryActiveOrders)
                 )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="papelera" className="mt-6">
-            <Card>
-              <CardContent className="p-6">
-                <OrderTrashPanel />
               </CardContent>
             </Card>
           </TabsContent>
@@ -1089,8 +1071,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
               Confirmar Eliminación
             </DialogTitle>
             <DialogDescription>
-              ¿Enviar el pedido #{orderToDelete?.id_pedido.toString().padStart(4, "0")} a la papelera? Se puede
-              restaurar después con el mismo número.
+              Esta acción eliminará el pedido #{orderToDelete?.id_pedido.toString().padStart(4, "0")} definitivamente y
+              liberará su número.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-3 mt-4">
@@ -1168,8 +1150,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
               Confirmar Eliminación Múltiple
             </DialogTitle>
             <DialogDescription>
-              ¿Enviar {selectedOrderIds.size} pedido(s) seleccionado(s) a la papelera? Se pueden restaurar después con el
-              mismo número.
+              Esta acción eliminará {selectedOrderIds.size} pedido(s) seleccionado(s) definitivamente y liberará sus
+              números.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-3 mt-4">
@@ -1195,8 +1177,8 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
               Eliminar Pedidos por Fecha
             </DialogTitle>
             <DialogDescription>
-              Selecciona una fecha para enviar a la papelera todos los pedidos completados de ese día. El número se
-              conserva.
+              Selecciona una fecha para eliminar definitivamente todos los pedidos completados de ese día y liberar sus
+              números.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
