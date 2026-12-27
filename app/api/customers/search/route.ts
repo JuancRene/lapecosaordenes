@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { searchCustomersByPhone, searchCustomersByName } from "@/lib/database"
+import { withDbRetry } from "@/lib/db-retry"
 import { normalizeClients } from "@/lib/client-fields"
 
 export const dynamic = "force-dynamic"
@@ -18,9 +19,9 @@ export async function GET(request: NextRequest) {
 
     let customers
     if (type === "phone") {
-      customers = await searchCustomersByPhone(query, searchParams.get("exact") === "1")
+      customers = await withDbRetry(() => searchCustomersByPhone(query, searchParams.get("exact") === "1"))
     } else {
-      customers = await searchCustomersByName(query)
+      customers = await withDbRetry(() => searchCustomersByName(query))
     }
 
     return NextResponse.json(normalizeClients(customers), {

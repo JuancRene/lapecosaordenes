@@ -1,6 +1,7 @@
 // Database connection and query utilities
 import { neon } from "@neondatabase/serverless"
 import { asClientTextTrimmed, clientMatchesSearch, normalizeStoredNombre, tokenizeSearchQuery } from "./client-fields"
+import { withDbRetry } from "./db-retry"
 import { getDeliveryTimestampText } from "./delivery-date"
 import { ensureOrderSafetySchema } from "./order-safety"
 
@@ -212,7 +213,8 @@ export async function deleteEmployee(id: number): Promise<void> {
 export async function getProductos(): Promise<Produto[]> {
   try {
     const db = getDatabase()
-    return await db`
+    return await withDbRetry(
+      () => db`
       SELECT
         id_producto as id_produto,
         nombre as nome,
@@ -226,7 +228,8 @@ export async function getProductos(): Promise<Produto[]> {
       FROM productos
       WHERE activo = true
       ORDER BY categoria, nome
-    `
+    `,
+    )
   } catch (error) {
     console.error("[v0] Error in getProductos:", error)
     throw new Error(`Error connecting to database: ${error instanceof Error ? error.message : String(error)}`)
@@ -241,8 +244,9 @@ export async function getProductosByCategoria(categoria: string): Promise<Produt
 export async function getCategorias(): Promise<string[]> {
   try {
     const db = getDatabase()
-    const result =
-      await db`SELECT DISTINCT categoria FROM productos WHERE activo = true AND categoria IS NOT NULL ORDER BY categoria`
+    const result = await withDbRetry(
+      () => db`SELECT DISTINCT categoria FROM productos WHERE activo = true AND categoria IS NOT NULL ORDER BY categoria`,
+    )
     return result.map((row) => row.categoria)
   } catch (error) {
     console.error("[v0] Error in getCategorias:", error)

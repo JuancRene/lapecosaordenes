@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { getDatabase } from "@/lib/database"
+import { withDbRetry } from "@/lib/db-retry"
 import { AFTERNOON_RANGE, MORNING_RANGE } from "@/lib/delivery-date"
 import { ensureOrderSafetySchema } from "@/lib/order-safety"
 
@@ -16,10 +17,11 @@ export async function GET(request: NextRequest) {
     await ensureOrderSafetySchema()
     const db = getDatabase()
 
-    let productionResult
+    const { productionResult, ordersCountResult, dayCountResult } = await withDbRetry(async () => {
+      let productionResult
 
-    if (shift === "morning") {
-      productionResult = await db`
+      if (shift === "morning") {
+        productionResult = await db`
         SELECT 
           pr.nombre as producto_nombre,
           pr.categoria,
@@ -48,8 +50,8 @@ export async function GET(request: NextRequest) {
         GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
       `
-    } else if (shift === "afternoon") {
-      productionResult = await db`
+      } else if (shift === "afternoon") {
+        productionResult = await db`
         SELECT 
           pr.nombre as producto_nombre,
           pr.categoria,
@@ -78,9 +80,9 @@ export async function GET(request: NextRequest) {
         GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
       `
-    } else {
-      // Ambos turnos o sin filtro
-      productionResult = await db`
+      } else {
+        // Ambos turnos o sin filtro
+        productionResult = await db`
         SELECT 
           pr.nombre as producto_nombre,
           pr.categoria,
@@ -106,9 +108,9 @@ export async function GET(request: NextRequest) {
         GROUP BY pr.id_producto, pr.nombre, pr.categoria, pr.tipo_precio, dp.observaciones, dp.unidad_venta, dp.vendido_por_unidad
         ORDER BY pr.categoria, pr.nombre, pr.tipo_precio, dp.observaciones
       `
-    }
+      }
 
-    const countDayOrders = () => db`
+      const countDayOrders = () => db`
       SELECT COUNT(*) as total_orders
       FROM pedidos p
       WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
@@ -116,12 +118,12 @@ export async function GET(request: NextRequest) {
         AND p.eliminado_en IS NULL
     `
 
-    let ordersCountResult
-    let dayCountResult
+      let ordersCountResult
+      let dayCountResult
 
-    if (shift === "morning") {
-      ;[ordersCountResult, dayCountResult] = await Promise.all([
-        db`
+      if (shift === "morning") {
+        ;[ordersCountResult, dayCountResult] = await Promise.all([
+          db`
           SELECT COUNT(*) as total_orders
           FROM pedidos p
           WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
@@ -131,11 +133,11 @@ export async function GET(request: NextRequest) {
                  + EXTRACT(MINUTE FROM COALESCE(p.fecha_retiro, p.fecha_envio)))
                 BETWEEN ${MORNING_RANGE[0]} AND ${MORNING_RANGE[1]}
         `,
-        countDayOrders(),
-      ])
-    } else if (shift === "afternoon") {
-      ;[ordersCountResult, dayCountResult] = await Promise.all([
-        db`
+          countDayOrders(),
+        ])
+      } else if (shift === "afternoon") {
+        ;[ordersCountResult, dayCountResult] = await Promise.all([
+          db`
           SELECT COUNT(*) as total_orders
           FROM pedidos p
           WHERE TO_CHAR(COALESCE(p.fecha_retiro, p.fecha_envio), 'YYYY-MM-DD') = ${date}
@@ -145,12 +147,15 @@ export async function GET(request: NextRequest) {
                  + EXTRACT(MINUTE FROM COALESCE(p.fecha_retiro, p.fecha_envio)))
                 BETWEEN ${AFTERNOON_RANGE[0]} AND ${AFTERNOON_RANGE[1]}
         `,
-        countDayOrders(),
-      ])
-    } else {
-      ordersCountResult = await countDayOrders()
-      dayCountResult = ordersCountResult
-    }
+          countDayOrders(),
+        ])
+      } else {
+        ordersCountResult = await countDayOrders()
+        dayCountResult = ordersCountResult
+      }
+
+      return { productionResult, ordersCountResult, dayCountResult }
+    })
 
     const totalOrders = Number((ordersCountResult as { total_orders?: number | string }[])[0]?.total_orders) || 0
     const dayTotalOrders = Number((dayCountResult as { total_orders?: number | string }[])[0]?.total_orders) || 0

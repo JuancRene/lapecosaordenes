@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { getPedidosWithDetails } from "@/lib/database"
+import { withDbRetry } from "@/lib/db-retry"
 import { neon } from "@neondatabase/serverless"
 import {
   isPlaceholderPhone,
@@ -23,7 +24,7 @@ export const revalidate = 0
 
 export async function GET() {
   try {
-    const orders = await getPedidosWithDetails()
+    const orders = await withDbRetry(() => getPedidosWithDetails())
 
     console.log("[v0] Total de pedidos devueltos:", orders.length)
 

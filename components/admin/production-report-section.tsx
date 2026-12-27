@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -289,6 +289,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   const [clientSortOrder, setClientSortOrder] = useState<"name" | "id">("name")
   const [selectedDate, setSelectedDate] = useState<string>("")
   const [productionData, setProductionData] = useState<ProductionItem[]>([])
+  const loadedProductionQueryRef = useRef<{ date: string; shift: "morning" | "afternoon" | "both" } | null>(null)
   const [ordersData, setOrdersData] = useState<Order[]>([])
   const [loading, setLoading] = useState(false)
   const [totalOrders, setTotalOrders] = useState(0)
@@ -299,6 +300,10 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
   const [showPrintDialog, setShowPrintDialog] = useState(false)
   const [printShift, setPrintShift] = useState<"morning" | "afternoon" | "both">("both")
   const [productShift, setProductShift] = useState<"morning" | "afternoon" | "both">("both")
+  const selectedDateRef = useRef(selectedDate)
+  const productShiftRef = useRef(productShift)
+  selectedDateRef.current = selectedDate
+  productShiftRef.current = productShift
   const [showProductSelectionDialog, setShowProductSelectionDialog] = useState(false)
   const [productFilterType, setProductFilterType] = useState<"all" | "categories" | "individual">("all")
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
@@ -459,42 +464,51 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     const today = new Date()
     const dateString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
     setSelectedDate(dateString)
+    selectedDateRef.current = dateString
     fetchProductionData(dateString)
     fetchOrdersData(dateString)
     fetchDetailedProductsData(dateString)
 
     const interval = setInterval(() => {
-      if (selectedDate && selectedDate.match(/^\d{4}-\d{2}-\d{2}$/)) {
-        fetchProductionData(selectedDate, productShift)
-        fetchOrdersData(selectedDate)
-        fetchDetailedProductsData(selectedDate, productShift)
+      const date = selectedDateRef.current
+      const shift = productShiftRef.current
+      if (date && date.match(/^\d{4}-\d{2}-\d{2}$/)) {
+        fetchProductionData(date, shift, { background: true })
+        fetchOrdersData(date)
+        fetchDetailedProductsData(date, shift)
       }
     }, 15000)
 
     const handleOrdersUpdate = () => {
       console.log("[v0] Orders updated event received, refreshing production data...")
-      if (selectedDate) {
-        fetchProductionData(selectedDate, productShift)
-        fetchOrdersData(selectedDate)
-        fetchDetailedProductsData(selectedDate, productShift)
+      const date = selectedDateRef.current
+      const shift = productShiftRef.current
+      if (date) {
+        fetchProductionData(date, shift, { background: true })
+        fetchOrdersData(date)
+        fetchDetailedProductsData(date, shift)
       }
     }
 
     const handleClientsUpdate = () => {
       console.log("[v0] Clients updated event received, refreshing production data...")
-      if (selectedDate) {
-        fetchProductionData(selectedDate, productShift)
-        fetchOrdersData(selectedDate)
-        fetchDetailedProductsData(selectedDate, productShift)
+      const date = selectedDateRef.current
+      const shift = productShiftRef.current
+      if (date) {
+        fetchProductionData(date, shift, { background: true })
+        fetchOrdersData(date)
+        fetchDetailedProductsData(date, shift)
       }
     }
 
     const handleFocus = () => {
       console.log("[v0] Window focused, refreshing production data...")
-      if (selectedDate && selectedDate.match(/^\d{4}-\d{2}-\d{2}$/)) {
-        fetchProductionData(selectedDate, productShift)
-        fetchOrdersData(selectedDate)
-        fetchDetailedProductsData(selectedDate, productShift)
+      const date = selectedDateRef.current
+      const shift = productShiftRef.current
+      if (date && date.match(/^\d{4}-\d{2}-\d{2}$/)) {
+        fetchProductionData(date, shift, { background: true })
+        fetchOrdersData(date)
+        fetchDetailedProductsData(date, shift)
       }
     }
 
@@ -525,13 +539,21 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
     }
   }, [selectedDate])
 
-  const fetchProductionData = async (date: string, shift: "morning" | "afternoon" | "both" = "both") => {
+  const fetchProductionData = async (
+    date: string,
+    shift: "morning" | "afternoon" | "both" = "both",
+    options?: { background?: boolean },
+  ) => {
     if (!date || !date.match(/^\d{4}-\d{2}-\d{2}$/)) {
       console.error("[v0] Invalid date format:", date)
       return
     }
 
-    setLoading(true)
+    const loadedQuery = loadedProductionQueryRef.current
+    const keepPreviousOnError =
+      options?.background === true && loadedQuery?.date === date && loadedQuery?.shift === shift
+
+    if (!keepPreviousOnError) setLoading(true)
     try {
       const shiftParam = shift !== "both" ? `&shift=${shift}` : ""
       const response = await fetch(`/api/admin/production-report?date=${date}${shiftParam}`)
@@ -543,7 +565,13 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
       const dayOrders = Number(data.dayTotalOrders)
       setTotalOrders(orders)
       setDayTotalOrders(Number.isFinite(dayOrders) ? dayOrders : orders)
+      loadedProductionQueryRef.current = { date, shift }
     } catch (error) {
+      if (keepPreviousOnError) {
+        console.error("[v0] Background production report refresh failed:", error)
+        return
+      }
+
       toast({
         title: "Error",
         description: "No se pudo cargar el reporte de producción",
@@ -553,7 +581,7 @@ export default function ProductionReportSection({ onBack }: ProductionReportSect
       setTotalOrders(0)
       setDayTotalOrders(0)
     } finally {
-      setLoading(false)
+      if (!keepPreviousOnError) setLoading(false)
     }
   }
 
