@@ -1,16 +1,19 @@
 import { NextResponse } from "next/server"
 import { neon } from "@neondatabase/serverless"
+import { withDbRetry } from "@/lib/db-retry"
 
 const sql = neon(process.env.DATABASE_URL!)
 
 // GET - Obtener todas las configuraciones
 export async function GET() {
   try {
-    const settings = await sql`
+    const settings = await withDbRetry(
+      () => sql`
       SELECT clave, valor, descripcion, fecha_actualizacion
       FROM configuracion
       ORDER BY clave
-    `
+    `,
+    )
 
     return NextResponse.json(settings, {
       headers: {
