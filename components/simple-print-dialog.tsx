@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button"
 import { Printer, X } from "lucide-react"
 import { isPlaceholderPhone } from "@/lib/order-ids"
+import { displayKg, isUnweighedKg } from "@/lib/kg-weight"
 
 interface SimplePrintDialogProps {
   isOpen: boolean
@@ -67,6 +68,8 @@ export function SimplePrintDialog({ isOpen, onClose, orderId, onReturnToStart }:
     const letraGrande = tipoEntrega === "envio" ? "E" : "R"
 
     const total = Math.round(Number(orderData.order.total || 0))
+    const hasUnweighedKg = (orderData.details || []).some((item: any) => isUnweighedKg(item))
+    const totalLabel = hasUnweighedKg ? "Pendiente" : `$${total.toLocaleString("es-AR")}`
 
     const direccion = orderData.order.cliente_direccion || ""
 
@@ -251,14 +254,15 @@ export function SimplePrintDialog({ isOpen, onClose, orderId, onReturnToStart }:
                   const cantidad = Math.round(Number(item.cantidad || 0))
                   cantidadDisplay = `${cantidad}u`
                 } else {
-                  const pesoSolicitado = Number(item.peso || item.cantidad || 0)
+                  const pesoSolicitado = displayKg(item) || Number(item.peso || item.cantidad || 0)
                   cantidadDisplay = `${pesoSolicitado.toFixed(3)} kg`
                 }
                 const subtotal = Math.round(Number(item.subtotal || 0))
+                const precioLabel = isUnweighedKg(item) ? "A pesar" : `$${subtotal}`
                 return `
                 <div class="producto-item">
                   <span class="producto-nombre">${cantidadDisplay} ${item.producto_nombre}</span>
-                  <span class="producto-precio">$${subtotal}</span>
+                  <span class="producto-precio">${precioLabel}</span>
                 </div>
               `
               })
@@ -269,7 +273,7 @@ export function SimplePrintDialog({ isOpen, onClose, orderId, onReturnToStart }:
           
           <div class="total">
             <span>TOTAL</span>
-            <span>$${total.toLocaleString("es-AR")}</span>
+            <span>${totalLabel}</span>
           </div>
           
           <div class="separador"></div>
@@ -331,6 +335,8 @@ export function SimplePrintDialog({ isOpen, onClose, orderId, onReturnToStart }:
     const tipoEntrega = orderData.order.tipo_entrega || "retiro"
     const letraGrande = tipoEntrega === "envio" ? "E" : "R"
     const total = Math.round(Number(orderData.order.total || 0))
+    const hasUnweighedKg = (orderData.details || []).some((item: any) => isUnweighedKg(item))
+    const totalLabel = hasUnweighedKg ? "Pendiente" : `$${total.toLocaleString("es-AR")}`
 
     const direccion = orderData.order.cliente_direccion || ""
 
@@ -398,10 +404,11 @@ export function SimplePrintDialog({ isOpen, onClose, orderId, onReturnToStart }:
               const cantidad = Math.round(Number(item.cantidad || 0))
               cantidadDisplay = `${cantidad}u`
             } else {
-              const pesoSolicitado = Number(item.peso || item.cantidad || 0)
+              const pesoSolicitado = displayKg(item) || Number(item.peso || item.cantidad || 0)
               cantidadDisplay = `${pesoSolicitado.toFixed(3)} kg`
             }
             const subtotal = Math.round(Number(item.subtotal || 0))
+            const unweighedKg = isUnweighedKg(item)
             return (
               <div
                 key={index}
@@ -410,7 +417,7 @@ export function SimplePrintDialog({ isOpen, onClose, orderId, onReturnToStart }:
                 <span>
                   {cantidadDisplay} {item.producto_nombre}
                 </span>
-                <span>${subtotal}</span>
+                <span>{unweighedKg ? "A pesar" : `$${subtotal}`}</span>
               </div>
             )
           })}
@@ -420,7 +427,7 @@ export function SimplePrintDialog({ isOpen, onClose, orderId, onReturnToStart }:
 
         <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "bold", fontSize: "12px" }}>
           <span>TOTAL</span>
-          <span>${total.toLocaleString("es-AR")}</span>
+          <span>{totalLabel}</span>
         </div>
 
         <div style={{ borderTop: "1px solid #000", margin: "6px 0" }}></div>

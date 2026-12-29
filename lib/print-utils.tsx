@@ -1,6 +1,7 @@
 import { phoneLabel } from "./order-ids"
 import { asClientTextTrimmed, formatClientLabelOrSplit } from "./client-fields"
 import { getDeliveryTimestampText } from "./delivery-date"
+import { displayKg, isUnweighedKg } from "./kg-weight"
 
 function ticketClientName(order: {
   nombre_cliente?: unknown
@@ -515,14 +516,14 @@ export async function generateTicketHTML(
                   const unidadDisplay = isUnit ? "U" : "KG"
                   const productName = (item.producto_nombre || "PRODUCTO").toUpperCase()
                   const cantidad = Number(item.cantidad || 0)
-                  const quantityDisplay = `${isUnit ? Math.round(cantidad) : cantidad.toFixed(2)} ${unidadDisplay}`
+                  const kgCantidad = isUnit ? cantidad : displayKg(item)
+                  const quantityDisplay = `${isUnit ? Math.round(cantidad) : kgCantidad.toFixed(2)} ${unidadDisplay}`
 
-                  const pesoReal = item.peso_real
                   const subtotal = Number(item.subtotal || 0)
                   const precio = Number(item.precio || 0)
+                  const unweighedKg = isUnweighedKg(item)
 
-                  let isItemPending = false
-                  if (!item.vendido_por_unidad && item.unidad_venta === "kg" && !pesoReal) isItemPending = true
+                  let isItemPending = unweighedKg
                   if (subtotal === 0 || precio === 0 || !Number.isFinite(subtotal) || !Number.isFinite(precio))
                     isItemPending = true
 
@@ -531,13 +532,20 @@ export async function generateTicketHTML(
                   <div class="item-name">${quantityDisplay} ${productName}</div>
                   ${item.observaciones ? `<div class="item-details">Obs: ${item.observaciones.toUpperCase()}</div>` : ""}
                   ${
-                    showPrices
+                    showPrices && !unweighedKg
                       ? `
                   <div class="item-price">
                     <span>Total:</span>
                     <span style="font-weight: bold;">
                       $${subtotal.toFixed(2)}
                     </span>
+                  </div>
+                  `
+                      : showPrices && isItemPending
+                        ? `
+                  <div class="item-price">
+                    <span>Total:</span>
+                    <span style="font-weight: bold;">A pesar</span>
                   </div>
                   `
                       : ""
@@ -1053,14 +1061,14 @@ export async function generateTicketHTMLFromData(
                   const unidadDisplay = isUnit ? "U" : "KG"
                   const productName = (item.producto_nombre || "PRODUCTO").toUpperCase()
                   const cantidad = Number(item.cantidad || 0)
-                  const quantityDisplay = `${isUnit ? Math.round(cantidad) : cantidad.toFixed(2)} ${unidadDisplay}`
+                  const kgCantidad = isUnit ? cantidad : displayKg(item)
+                  const quantityDisplay = `${isUnit ? Math.round(cantidad) : kgCantidad.toFixed(2)} ${unidadDisplay}`
 
-                  const pesoReal = item.peso_real
                   const subtotal = Number(item.subtotal || 0)
                   const precio = Number(item.precio || 0)
+                  const unweighedKg = isUnweighedKg(item)
 
-                  let isItemPending = false
-                  if (!item.vendido_por_unidad && item.unidad_venta === "kg" && !pesoReal) isItemPending = true
+                  let isItemPending = unweighedKg
                   if (subtotal === 0 || precio === 0 || !Number.isFinite(subtotal) || !Number.isFinite(precio))
                     isItemPending = true
 
@@ -1069,13 +1077,20 @@ export async function generateTicketHTMLFromData(
                   <div class="item-name">${quantityDisplay} ${productName}</div>
                   ${item.observaciones ? `<div class="item-details">Obs: ${item.observaciones.toUpperCase()}</div>` : ""}
                   ${
-                    showPrices
+                    showPrices && !unweighedKg
                       ? `
                   <div class="item-price">
                     <span>Total:</span>
                     <span style="font-weight: bold;">
                       $${subtotal.toFixed(2)}
                     </span>
+                  </div>
+                  `
+                      : showPrices && isItemPending
+                        ? `
+                  <div class="item-price">
+                    <span>Total:</span>
+                    <span style="font-weight: bold;">A pesar</span>
                   </div>
                   `
                       : ""

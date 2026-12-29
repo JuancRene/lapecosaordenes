@@ -18,6 +18,7 @@ import { useToast } from "@/hooks/use-toast"
 import { formatArgentinaDateTime } from "@/lib/date-utils"
 import { phoneLabel } from "@/lib/order-ids"
 import { formatClientLabel } from "@/lib/client-fields"
+import { displayKg, isUnweighedKg } from "@/lib/kg-weight"
 
 interface OrderDetailsDialogProps {
   open: boolean
@@ -117,12 +118,11 @@ export function OrderDetailsDialog({ open, onOpenChange, order, onStatusUpdate }
   const getTotal = () => {
     const hasPending = orderDetails.some((item) => {
       const isKgProduct = !item.vendido_por_unidad && item.unidad_venta === "kg"
-      const hasNoPesoReal = item.peso_real === null || item.peso_real === undefined
       const hasNoValidPrice = !item.precio || item.precio === null || Number(item.precio) === 0
       const hasNoValidSubtotal = !item.subtotal || item.subtotal === null || isNaN(Number(item.subtotal))
 
-      // A kg product is pending if it has no peso_real OR no valid price/subtotal
-      return isKgProduct && (hasNoPesoReal || hasNoValidPrice || hasNoValidSubtotal)
+      // Un kg sin pesar (peso_real vacío o <= 0) deja el total pendiente
+      return isUnweighedKg(item) || (isKgProduct && (hasNoValidPrice || hasNoValidSubtotal))
     })
 
     // If order is not completed and has pending prices, return null to show "Pendiente"
@@ -257,7 +257,10 @@ export function OrderDetailsDialog({ open, onOpenChange, order, onStatusUpdate }
                   const hasValidPrice = item.precio != null && !isNaN(Number(item.precio)) && Number(item.precio) > 0
                   const hasValidSubtotal = item.subtotal != null && !isNaN(Number(item.subtotal))
                   const isKgProduct = !item.vendido_por_unidad && item.unidad_venta === "kg"
-                  const isPendingPrice = isKgProduct && (!hasValidPrice || !hasValidSubtotal || item.peso_real === null)
+                  const unweighedKg = isUnweighedKg(item)
+                  const kgToShow = isKgProduct ? displayKg(item) : Number(item.cantidad || 0)
+                  const isPendingPrice =
+                    unweighedKg || (isKgProduct && (!hasValidPrice || !hasValidSubtotal))
 
                   return (
                     <div key={item.id_detalle} className="bg-muted/50 p-4 rounded-lg">
@@ -268,14 +271,17 @@ export function OrderDetailsDialog({ open, onOpenChange, order, onStatusUpdate }
                             Cantidad:{" "}
                             {item.vendido_por_unidad || item.unidad_venta === "unidad"
                               ? `${Math.round(Number(item.cantidad || 0))} unidad`
-                              : `${Number(item.peso_real || item.cantidad || 0).toFixed(3)} kg`}
+                              : `${kgToShow.toFixed(3)} kg`}
                           </p>
+                          {unweighedKg && (
+                            <p className="text-xs text-muted-foreground">A pesar</p>
+                          )}
                           {item.observaciones && (
                             <p className="text-sm text-muted-foreground">Observaciones: {item.observaciones}</p>
                           )}
                         </div>
                         <div className="text-right">
-                          {order.estado !== "completado" && isPendingPrice ? (
+                          {unweighedKg || (order.estado !== "completado" && isPendingPrice) ? (
                             <div className="space-y-2">
                               <Badge variant="secondary" className="bg-amber-100 text-amber-800">
                                 Pendiente
@@ -288,7 +294,7 @@ export function OrderDetailsDialog({ open, onOpenChange, order, onStatusUpdate }
                                   {formatPrice(Number(item.precio))} ×{" "}
                                   {item.vendido_por_unidad || item.unidad_venta === "unidad"
                                     ? Math.round(Number(item.cantidad || 0))
-                                    : Number(item.peso_real || item.cantidad || 0).toFixed(3)}
+                                    : kgToShow.toFixed(3)}
                                 </p>
                               )}
                               <p className="font-bold text-primary">
