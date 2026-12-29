@@ -23,6 +23,7 @@ import { BarcodeScannerInterface } from "@/components/barcode-scanner-interface"
 import { MissingPhoneDialog } from "@/components/missing-phone-dialog"
 import { isPlaceholderPhone } from "@/lib/order-ids"
 import { asClientText, formatClientLabel, normalizeClients } from "@/lib/client-fields"
+import { displayKg, isMissingPesoReal, isUnweighedKg } from "@/lib/kg-weight"
 
 interface OrderInterfaceProps {
   employee: Empleado
@@ -44,6 +45,7 @@ interface CartItem {
   precio?: number // Price for the item in cart
   peso_real?: number // Real weight, might be different from 'peso' if displayed in different units
   unidad_venta?: string // Unit of sale
+  vendido_por_unidad?: boolean
   subtotal?: number // Subtotal for the item
 }
 
@@ -684,7 +686,11 @@ export default function OrderInterface({
           item.subtotal && productPrice && Math.abs(item.subtotal - quantity * productPrice) > 0.01
 
         const itemPrecio =
-          tipoPrecio === "peso" && !item.peso_real ? undefined : item.precio ? Number(item.precio) : undefined
+          tipoPrecio === "peso" && isMissingPesoReal(item.peso_real)
+            ? undefined
+            : item.precio
+              ? Number(item.precio)
+              : undefined
 
         const cartItem = {
           produto: {
@@ -698,13 +704,19 @@ export default function OrderInterface({
           cantidad: saleUnit === "unidad" || saleUnit === "porcion" ? quantity : undefined,
           quantidade: saleUnit === "unidad" || saleUnit === "porcion" ? quantity : undefined, // Use quantidade for non-kg sales
           observaciones: item.observaciones || "",
-          peso: saleUnit === "kg" ? item.peso_real : undefined, // Store actual weight in kg
+          peso:
+            saleUnit === "kg"
+              ? isUnweighedKg(item)
+                ? Number(quantity) || 0
+                : Number(item.peso_real) || Number(quantity) || 0
+              : undefined, // Ordered kg until weighed; real kg after weighing
           unit: saleUnit === "kg" ? "kg" : "u",
           saleUnit: saleUnit,
           scannedPrice: hasScannedPrice ? item.subtotal : undefined,
           precio: itemPrecio,
           peso_real: saleUnit === "kg" ? item.peso_real || quantity : undefined, // Store actual weight in kg
           unidad_venta: item.unidad_venta || undefined,
+          vendido_por_unidad: item.vendido_por_unidad,
           subtotal: item.subtotal || undefined,
         }
 
@@ -1035,7 +1047,7 @@ export default function OrderInterface({
   const getCartTotal = () => {
     const productsTotal = cart.reduce((total, item) => {
       // For items sold by unit from weight-based products that haven't been weighed
-      if (item.saleUnit === "unidad" && item.produto.tipo_precio === "peso" && !item.peso_real) {
+      if (item.saleUnit === "unidad" && item.produto.tipo_precio === "peso" && isMissingPesoReal(item.peso_real)) {
         // Price not determined until weighed - contribute 0 to total
         return total + 0
       }
@@ -1048,13 +1060,17 @@ export default function OrderInterface({
       let itemTotal = 0
       if (item.produto.tipo_precio === "peso") {
         // For weight-based items sold by kg
-        if (!item.scannedPrice && !item.peso_real) {
+        if (!item.scannedPrice && isMissingPesoReal(item.peso_real)) {
           // No price determined yet - contribute 0 to total
           itemTotal = 0
         } else {
           itemTotal = item.scannedPrice
             ? item.scannedPrice
-            : (item.peso_real || item.cantidad) * Number(item.produto.precio_unitario)
+            : displayKg({
+                ...item,
+                cantidad: item.peso || item.cantidad,
+                unidad_venta: item.unidad_venta || (item.saleUnit === "kg" ? "kg" : item.unidad_venta),
+              }) * Number(item.produto.precio_unitario)
         }
       } else {
         // For unit-based items with determined price
@@ -1835,7 +1851,7 @@ cantidad: item.cantidad,
         itemSubtotal = 0
       } else if (item.produto.tipo_precio === "peso") {
         // For weight-based products, calculate based on peso_real (in kg) and price per kg
-        const pesoKg = item.peso_real || 0
+        const pesoKg = isMissingPesoReal(item.peso_real) ? 0 : Number(item.peso_real)
         const precioUnitario = Number(item.produto.precio_unitario) || 0
         itemSubtotal = pesoKg * precioUnitario
       } else {
@@ -3408,12 +3424,23 @@ id_producto: item.produto.id_produto,
                                           </span>
                                         </>
                                       ) : item.produto.tipo_precio === "peso" ? (
+                                        isUnweighedKg({
+                                          ...item,
+                                          cantidad: item.peso || item.cantidad,
+                                          unidad_venta: item.unidad_venta || (item.saleUnit === "kg" ? "kg" : item.unidad_venta),
+                                        }) ? (
+                                          <>
+                                            {item.peso || item.cantidad || 0} {item.unidad_venta || "kg"}
+                                            <span className="ml-2 text-xs text-gray-500">A pesar</span>
+                                          </>
+                                        ) : (
                                         <>
                                           {item.peso || item.cantidad || 0} {item.unidad_venta || "kg"} ×{" "}
                                           <span className="text-gray-300">
                                             ${formatPrice(item.produto.precio_unitario || 0)}
                                           </span>
                                         </>
+                                        )
                                       ) : item.produto.tipo_precio === "porcion" ? (
                                         <>
                                           {item.quantidade || item.cantidad} porción
@@ -3443,7 +3470,7 @@ id_producto: item.produto.id_produto,
                                         <span className="text-sm text-amber-400 font-semibold">Pendiente</span>
                                       ) : item.produto.tipo_precio === "peso" &&
                                         !item.scannedPrice &&
-                                        !item.peso_real ? (
+                                        isMissingPesoReal(item.peso_real) ? (
                                         <span className="text-sm text-amber-400 font-semibold">Pendiente</span>
                                       ) : (
                                         `$${formatPrice(item.subtotal || 0)}`
@@ -4603,12 +4630,23 @@ id_producto: item.produto.id_produto,
                                       </span>
                                     </>
                                   ) : item.produto.tipo_precio === "peso" ? (
+                                    isUnweighedKg({
+                                      ...item,
+                                      cantidad: item.peso || item.cantidad,
+                                      unidad_venta: item.unidad_venta || (item.saleUnit === "kg" ? "kg" : item.unidad_venta),
+                                    }) ? (
+                                      <>
+                                        {item.peso || item.cantidad || 0} {item.unidad_venta || "kg"}
+                                        <span className="ml-2 text-xs text-gray-500">A pesar</span>
+                                      </>
+                                    ) : (
                                     <>
                                       {item.peso || item.cantidad || 0} {item.unidad_venta || "kg"} ×{" "}
                                       <span className="text-gray-300">
                                         ${formatPrice(item.produto.precio_unitario || 0)}
                                       </span>
                                     </>
+                                    )
                                   ) : item.produto.tipo_precio === "porcion" ? (
                                     <>
                                       {item.quantidade || item.cantidad} porción
@@ -4636,7 +4674,7 @@ id_producto: item.produto.id_produto,
                                 <div className="font-bold text-xl text-red-400">
                                   {item.saleUnit === "unidad" && item.produto.tipo_precio === "peso" ? (
                                     <span className="text-sm text-amber-400 font-semibold">Pendiente</span>
-                                  ) : item.produto.tipo_precio === "peso" && !item.scannedPrice && !item.peso_real ? (
+                                  ) : item.produto.tipo_precio === "peso" && !item.scannedPrice && isMissingPesoReal(item.peso_real) ? (
                                     <span className="text-sm text-amber-400 font-semibold">Pendiente</span>
                                   ) : (
                                     `$${formatPrice(item.subtotal || 0)}`

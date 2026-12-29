@@ -83,4 +83,27 @@ describe("HTML del ticket", () => {
     expect(html).toContain("Turno mañana")
     expect(html).not.toContain("Fecha de envío:")
   })
+
+  it("muestra la cantidad pedida de un kg sin pesar y no usa peso_real 0.000", async () => {
+    const html = await generateTicketHTMLFromData(
+      pickupOrder,
+      [
+        {
+          id_detalle: 2,
+          id_producto: 2,
+          producto_nombre: "Asado",
+          cantidad: "4.000",
+          peso_real: "0.000",
+          subtotal: "0.00",
+          precio: "29900.00",
+          unidad_venta: "kg",
+          vendido_por_unidad: false,
+        },
+      ],
+      1,
+      false,
+    )
+    expect(html).toContain("4.00 KG")
+    expect(html).not.toContain("0.00 KG")
+  })
 })

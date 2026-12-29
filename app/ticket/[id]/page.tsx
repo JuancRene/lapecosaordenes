@@ -2,6 +2,7 @@
 
 import { getPedidoById, getDetallePedido } from "@/lib/database"
 import { TicketClient } from "./ticket-client"
+import { displayKg, isUnweighedKg } from "@/lib/kg-weight"
 
 type DetallePedido = {
   producto_nombre: string
@@ -9,6 +10,9 @@ type DetallePedido = {
   precio?: number
   subtotal?: number
   observaciones?: string
+  unidad_venta?: string
+  vendido_por_unidad?: boolean
+  peso_real?: number | string | null
 }
 
 type Pedido = {
@@ -62,6 +66,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
 
     const tipoLetra = order.estado === "para enviar" ? "E" : order.estado === "para retirar" ? "R" : ""
     const ticketNumber = order.id_pedido.toString().padStart(6, "0")
+    const hasUnweighedKg = details.some((item) => isUnweighedKg(item))
 
     return (
       <>
@@ -108,11 +113,17 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             <div style={{ borderTop: "2px solid black", margin: "4px 0" }} />
 
             <div className="mb-2">
-              {details.map((item, index) => (
+              {details.map((item, index) => {
+                const unweighedKg = isUnweighedKg(item)
+                const cantidadLabel =
+                  item.unidad_venta === "kg" && !item.vendido_por_unidad
+                    ? displayKg(item).toFixed(3)
+                    : item.cantidad?.toFixed(0)
+                return (
                 <div key={index} className="flex justify-between mb-1" style={{ fontSize: "11px" }}>
                   <span className="flex-1">
                     <span>
-                      {item.cantidad?.toFixed(0)} {item.producto_nombre}
+                      {cantidadLabel} {item.producto_nombre}
                     </span>
                     {item.observaciones?.trim() && (
                       <span className="block" style={{ fontSize: "10px", fontWeight: 600 }}>
@@ -120,16 +131,19 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
                       </span>
                     )}
                   </span>
-                  <span style={{ fontWeight: "600", marginLeft: "8px" }}>${formatPrice(item.subtotal)}</span>
+                  <span style={{ fontWeight: "600", marginLeft: "8px" }}>
+                    {unweighedKg ? "A pesar" : `$${formatPrice(item.subtotal)}`}
+                  </span>
                 </div>
-              ))}
+                )
+              })}
             </div>
 
             <div style={{ borderTop: "2px solid black", margin: "4px 0" }} />
 
             <div className="flex justify-between mb-2" style={{ fontSize: "16px", fontWeight: "900" }}>
               <span>TOTAL</span>
-              <span>${formatPrice(order.total)}</span>
+              <span>{hasUnweighedKg ? "Pendiente" : `$${formatPrice(order.total)}`}</span>
             </div>
 
             <div style={{ borderTop: "2px solid black", margin: "4px 0" }} />

@@ -13,6 +13,7 @@ import type { Pedido, DetallePedido } from "@/lib/database"
 import { useToast } from "@/hooks/use-toast"
 import { phoneLabel } from "@/lib/order-ids"
 import { formatClientFullName } from "@/lib/client-fields"
+import { displayKg, isUnweighedKg } from "@/lib/kg-weight"
 
 export default function OrderEditPage() {
   const params = useParams()
@@ -241,7 +242,8 @@ export default function OrderEditPage() {
                   <span className="font-medium">Estado:</span> {order.estado}
                 </p>
                 <p>
-                  <span className="font-medium">Total actual:</span> ${(order.total || 0).toFixed(2)}
+                  <span className="font-medium">Total actual:</span>{" "}
+                  {orderDetails.some((item) => isUnweighedKg(item)) ? "Pendiente" : `$${(order.total || 0).toFixed(2)}`}
                 </p>
               </div>
             </div>
@@ -264,9 +266,10 @@ export default function OrderEditPage() {
                     <div className="flex-1">
                       <h4 className="font-medium">{item.producto_nombre}</h4>
                       <p className="text-sm text-muted-foreground">
-                        Cantidad: {item.cantidad}
+                        Cantidad: {isUnweighedKg(item) ? displayKg(item) : item.cantidad}
                         {item.vendido_por_unidad || item.unidad_venta === "unidad" ? " unidad" : " kg"}
                       </p>
+                      {isUnweighedKg(item) && <p className="text-xs text-muted-foreground">A pesar</p>}
                       {item.observaciones && (
                         <p className="text-sm text-muted-foreground">Observaciones: {item.observaciones}</p>
                       )}
@@ -320,20 +323,21 @@ export default function OrderEditPage() {
                   <div>
                     <h4 className="font-medium">{item.producto_nombre}</h4>
                     <p className="text-sm text-muted-foreground">
-                      Cantidad: {item.cantidad}
+                      Cantidad: {isUnweighedKg(item) || (item.unidad_venta === "kg" && !item.vendido_por_unidad) ? displayKg(item) : item.cantidad}
                       {item.vendido_por_unidad || item.unidad_venta === "unidad" ? " unidad" : " kg"}
                     </p>
+                    {isUnweighedKg(item) && <p className="text-xs text-muted-foreground">A pesar</p>}
                     {item.observaciones && <p className="text-sm text-muted-foreground">Obs: {item.observaciones}</p>}
                   </div>
                   <div className="text-right">
-                    {!item.vendido_por_unidad && item.unidad_venta === "kg" && !item.precio ? (
+                    {isUnweighedKg(item) || (!item.vendido_por_unidad && item.unidad_venta === "kg" && !item.precio) ? (
                       <Badge variant="secondary" className="bg-amber-100 text-amber-800">
                         Pendiente
                       </Badge>
                     ) : (
                       <div className="text-sm">
                         <p>
-                          ${(item.precio || 0).toFixed(2)} × {item.cantidad}
+                          ${(item.precio || 0).toFixed(2)} × {item.unidad_venta === "kg" && !item.vendido_por_unidad ? displayKg(item) : item.cantidad}
                         </p>
                         <p className="font-bold text-primary">${(item.subtotal || 0).toFixed(2)}</p>
                       </div>
@@ -347,7 +351,9 @@ export default function OrderEditPage() {
 
             <div className="flex justify-between items-center text-lg font-bold">
               <span>Total:</span>
-              <span className="text-primary">${(order.total || 0).toFixed(2)}</span>
+              <span className="text-primary">
+                {orderDetails.some((item) => isUnweighedKg(item)) ? "Pendiente" : `$${(order.total || 0).toFixed(2)}`}
+              </span>
             </div>
           </CardContent>
         </Card>

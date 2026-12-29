@@ -17,6 +17,7 @@ import { ArrowLeft, Trash2, Search, ShoppingCart, Edit2, ChevronUp, ChevronDown 
 import { OrderHistoryButton } from "@/components/order-history-button"
 import type { Produto } from "@/lib/database"
 import { formatPrice } from "@/lib/utils"
+import { displayKg, isUnweighedKg } from "@/lib/kg-weight"
 
 interface OrderItem {
   id_detalle?: number
@@ -353,6 +354,12 @@ export function EditOrderClient({
               const vendidoPorUnidad = d.vendido_por_unidad === true || d.unidad_venta === "unidad"
               const pesoReal = d.peso_real != null && d.peso_real !== "" ? Number.parseFloat(d.peso_real) : undefined
               const tipoPrecio = product.tipo_precio || "unidad"
+              const unweighedKg = isUnweighedKg({
+                unidad_venta: d.unidad_venta,
+                vendido_por_unidad: vendidoPorUnidad,
+                peso_real: d.peso_real,
+                cantidad: d.cantidad,
+              })
 
               // SIMPLE RULE: If `unidad_venta` is "unidad", NEVER show as pending.
               // Also, if price is explicitly null or the product is sold by weight and not yet weighed.
@@ -362,8 +369,7 @@ export function EditOrderClient({
                   : d.precio === "pendiente" ||
                     d.precio === "Pendiente" ||
                     d.precio === null || // Explicitly treat null price as pending if not unit sale
-                    (tipoPrecio === "peso" && !vendidoPorUnidad && d.peso_real === null) || // If sold by weight, and not yet weighed
-                    (tipoPrecio === "peso" && !vendidoPorUnidad && d.peso_real === undefined) || // If sold by weight, and not yet weighed
+                    unweighedKg ||
                     (tipoPrecio === "peso" && vendidoPorUnidad && !pesoReal) // Original condition for sold by unit and not weighed
 
               // Determine saleUnit
@@ -384,7 +390,7 @@ export function EditOrderClient({
               const storedSubtotal = d.subtotal != null && d.subtotal !== "" ? Number(d.subtotal) : null
               const isWeight = tipoPrecio === "peso" || tipoPrecio === "kilo"
               let subtotal: number | null = null
-              if (vendidoPorUnidad && isWeight && pesoReal == null) {
+              if (unweighedKg || (vendidoPorUnidad && isWeight && pesoReal == null)) {
                 subtotal = null
               } else if (storedSubtotal != null && Number.isFinite(storedSubtotal)) {
                 subtotal = storedSubtotal
@@ -831,8 +837,8 @@ export function EditOrderClient({
       // If subtotal is null
       if (item.subtotal == null) return true
 
-      // If it's a kg product without peso_real (not yet weighed)
-      if (item.saleUnit === "kg" && item.produto.tipo_precio === "peso" && item.peso_real == null) return true
+      // If it's a kg product without a real weight yet (null, empty or <= 0)
+      if (item.saleUnit === "kg" && isUnweighedKg({ ...item, unidad_venta: item.unidad_venta || "kg" })) return true
 
       if (item.saleUnit === "unidad" && item.produto.tipo_precio === "peso" && item.peso_real == null) return true
 
@@ -2214,13 +2220,19 @@ export function EditOrderClient({
                               {item.produto.nome}
                             </h4>
                             <div className="text-sm text-gray-400 font-medium">
-                              {item.unidad_venta === "unidad" ? (
+                              {item.unidad_venta === "unidad" || item.saleUnit === "unidad" ? (
                                 <>
                                   {item.quantidade || item.cantidad} u × ${formatPrice(item.precio || 0)}
                                 </>
+                              ) : isUnweighedKg({ ...item, unidad_venta: item.unidad_venta || "kg" }) ? (
+                                <>
+                                  {displayKg({ ...item, unidad_venta: item.unidad_venta || "kg" })} kg
+                                  <span className="ml-2 text-xs text-gray-500">A pesar</span>
+                                </>
                               ) : (
                                 <>
-                                  {item.peso_real || item.cantidad || 0} kg × ${formatPrice(item.precio || 0)}
+                                  {displayKg({ ...item, unidad_venta: item.unidad_venta || "kg" })} kg × $
+                                  {formatPrice(item.precio || 0)}
                                 </>
                               )}
                             </div>
