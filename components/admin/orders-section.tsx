@@ -14,6 +14,7 @@ import { getDeliveryDateValue, getDeliveryShift } from "@/lib/delivery-date"
 import { phoneLabel } from "@/lib/order-ids"
 import { formatClientLabelOrSplit } from "@/lib/client-fields"
 import { orderMatchesSearch } from "@/lib/order-search"
+import { displayKg, isUnweighedKg } from "@/lib/kg-weight"
 
 interface OrderItem {
   id: number
@@ -22,6 +23,9 @@ interface OrderItem {
   precio_unitario: number
   subtotal: number
   producto_tipo_precio?: string
+  unidad_venta?: string
+  vendido_por_unidad?: boolean
+  peso_real?: number | string | null
 }
 
 interface Order {
@@ -185,6 +189,9 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                 precio_unitario: item.precio, // Map precio to precio_unitario
                 subtotal: item.subtotal,
                 producto_tipo_precio: item.producto_tipo_precio,
+                unidad_venta: item.unidad_venta,
+                vendido_por_unidad: item.vendido_por_unidad,
+                peso_real: item.peso_real,
               }
             }) || [],
         }
@@ -958,18 +965,27 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
                 <h3 className="font-semibold mb-3">Productos</h3>
                 <div className="space-y-2">
                   {selectedOrder.items && selectedOrder.items.length > 0 ? (
-                    selectedOrder.items.map((item) => (
+                    selectedOrder.items.map((item) => {
+                      const unweighedKg = isUnweighedKg(item)
+                      const cantidadLabel = unweighedKg
+                        ? `${displayKg(item)} kg`
+                        : item.unidad_venta === "kg" && !item.vendido_por_unidad
+                          ? `${displayKg(item)} kg`
+                          : item.cantidad
+                      return (
                       <div key={item.id} className="flex justify-between items-center p-3 bg-muted/50 rounded-lg">
                         <div className="flex-1">
                           <p className="font-medium">{item.nombre}</p>
                           <p className="text-sm text-muted-foreground">
-                            Cantidad: {item.cantidad}
-                            {item.precio_unitario > 0 && ` × ${formatPrice(item.precio_unitario)}`}
+                            Cantidad: {cantidadLabel}
+                            {!unweighedKg && item.precio_unitario > 0 && ` × ${formatPrice(item.precio_unitario)}`}
                           </p>
+                          {unweighedKg && <p className="text-xs text-muted-foreground">A pesar</p>}
                         </div>
-                        <p className="font-semibold">{formatPrice(item.subtotal)}</p>
+                        <p className="font-semibold">{unweighedKg ? "Pendiente" : formatPrice(item.subtotal)}</p>
                       </div>
-                    ))
+                      )
+                    })
                   ) : (
                     <p className="text-sm text-muted-foreground">No hay productos en este pedido</p>
                   )}
@@ -978,7 +994,11 @@ export default function OrdersSection({ user, onBack, onEditOrder }: OrdersSecti
 
               <div className="border-t pt-4 flex justify-between items-center">
                 <p className="text-lg font-semibold">Total</p>
-                <p className="text-2xl font-bold text-primary">{formatPrice(Number(selectedOrder.total || 0))}</p>
+                <p className="text-2xl font-bold text-primary">
+                  {selectedOrder.items?.some((item) => isUnweighedKg(item))
+                    ? "Pendiente"
+                    : formatPrice(Number(selectedOrder.total || 0))}
+                </p>
               </div>
 
               <div className="flex justify-end gap-3 pt-4">

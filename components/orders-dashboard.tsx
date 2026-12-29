@@ -27,6 +27,7 @@ import { phoneLabel } from "@/lib/order-ids"
 import { formatClientLabelOrSplit } from "@/lib/client-fields"
 import { orderMatchesSearch } from "@/lib/order-search"
 import { isActiveOrderStatus } from "@/lib/order-history"
+import { isMissingPesoReal, isUnweighedKg } from "@/lib/kg-weight"
 import { useToast } from "@/hooks/use-toast"
 import { OrderDetailsDialog } from "@/components/order-details-dialog"
 import { formatPrice } from "@/lib/utils"
@@ -458,17 +459,19 @@ export function OrdersDashboard({ employee, onBack, onEditOrder, onBarcodeScanne
                   detalle.tipo_precio === "peso" ||
                   detalle.tipo_precio === "kilo"
 
+                const soldByUnit = detalle.vendido_por_unidad || detalle.unidad_venta === "unidad"
                 const hasMissingData =
-                  detalle.peso_real === null ||
-                  detalle.peso_real === undefined ||
+                  isUnweighedKg(detalle) ||
+                  (!soldByUnit && isByWeight && isMissingPesoReal(detalle.peso_real)) ||
+                  (soldByUnit && (detalle.peso_real === null || detalle.peso_real === undefined)) ||
                   !detalle.precio ||
-                  detalle.precio === 0 ||
+                  Number(detalle.precio) === 0 ||
                   detalle.subtotal === null ||
                   detalle.subtotal === undefined ||
-                  detalle.subtotal === 0 ||
-                  Number.isNaN(detalle.subtotal)
+                  Number(detalle.subtotal) === 0 ||
+                  Number.isNaN(Number(detalle.subtotal))
 
-                return isByWeight && hasMissingData
+                return (isByWeight || isUnweighedKg(detalle) || detalle.unidad_venta === "kg") && hasMissingData
               })
 
             return (
